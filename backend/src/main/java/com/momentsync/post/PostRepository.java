@@ -75,7 +75,7 @@ public class PostRepository {
                 case "topicId" -> "EXISTS (SELECT 1 FROM post_tag pt JOIN tag t ON t.id=pt.tag_id WHERE pt.post_id=p.id AND t.status='ACTIVE' AND pt.tag_id=:topicId)";
                 case "mediaType" -> "EXISTS (SELECT 1 FROM post_media m WHERE m.post_id=p.id AND m.media_type=:mediaType)";
                 case "publishedFrom" -> "p.created_at>=:publishedFrom";
-                case "publishedTo" -> "p.created_at<:publishedTo";
+                case "publishedTo" -> "p.created_at<=:publishedTo";
                 case "eventFrom" -> "p.event_date>=:eventFrom";
                 default -> "p.event_date<=:eventTo";
             };
@@ -90,7 +90,9 @@ public class PostRepository {
                     parameter = id;
                 } else if (field.endsWith("From") || field.endsWith("To")) {
                     var date = LocalDate.parse(value);
-                    parameter = field.equals("publishedTo") ? date.plusDays(1) : date;
+                    if (date.getYear() < 1000 || date.getYear() > 9999)
+                        throw ApiException.invalid("日期年份须为 1000–9999");
+                    parameter = field.equals("publishedTo") ? date.atTime(23, 59, 59, 999_999_000) : date;
                 }
             } catch (NumberFormatException | DateTimeException invalid) {
                 throw ApiException.invalid("无效的筛选参数 " + field);

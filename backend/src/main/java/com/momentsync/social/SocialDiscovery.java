@@ -142,10 +142,7 @@ class SocialDiscovery {
                                         rs.getString(3),
                                         rs.getString(4),
                                         rs.getString(6)));
-        var match =
-                similarity.recommend(viewer).stream()
-                        .filter(x -> x.userId().equals(Long.toString(other)))
-                        .findFirst();
+        var match = similarity.compare(viewer, other);
         var nickname =
                 jdbc.queryForObject(
                         "SELECT nickname FROM `user` WHERE id=:other", params, String.class);

@@ -101,7 +101,9 @@ VALUES(?,?,?,?,?,?,?)
     private LocalDateTime eventTime(String value) {
         if (value == null || value.isBlank()) return null;
         try {
-            return LocalDateTime.parse(value.strip().replace(' ', 'T'));
+            var time = LocalDateTime.parse(value.strip().replace(' ', 'T'));
+            if (time.getYear() < 1000 || time.getYear() > 9999) throw ApiException.invalid("活动年份须为 1000–9999");
+            return time;
         } catch (java.time.format.DateTimeParseException invalid) {
             throw ApiException.invalid("活动时间格式为 yyyy-MM-dd HH:mm");
         }

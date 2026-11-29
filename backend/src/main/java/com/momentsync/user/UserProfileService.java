@@ -49,7 +49,7 @@ class UserProfileService {
                 .orElseThrow(() -> new ApiException(404, 40401, "用户不存在或不可用"));
         var counts = profiles.relationshipCounts(userId);
         var relationship = relationships.relationships(viewerId, List.of(userId)).get(userId);
-        var match = similarity.recommend(viewerId).stream().filter(x -> x.userId().equals(profile.id())).findFirst();
+        var match = similarity.compare(viewerId, userId);
         return new PublicProfile(profile.id(), profile.nickname(), profile.avatarUrl(), profile.bio(),
                 profiles.interests(userId), counts.followingCount(), counts.followerCount(), counts.friendCount(),
                 relationship.following(), relationship.followedBy(), relationship.mutual(), relationship.friend(), match.map(SimilarityService.Match::similarityPercent).orElse(0),

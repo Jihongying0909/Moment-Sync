@@ -65,6 +65,25 @@ class Week2SocialIntegrationTest {
     }
 
     @Test
+    void rejectsLossyNumericConversions() throws Exception {
+        as(3, post("/api/posts/1/reactions").content("{\"type\":0}"))
+                .andExpect(status().isBadRequest());
+        as(3, post("/api/posts/1/comments").content("{\"content\":\"回复\",\"parentId\":1.5}"))
+                .andExpect(status().isBadRequest());
+        as(3, post("/api/buddies").content("{\"title\":\"自习\",\"capacity\":2.5}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void acceptsLastDatabaseDayAndRejectsUnsupportedYears() throws Exception {
+        as(2, get("/api/posts/search?publishedTo=9999-12-31"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isNotEmpty());
+        as(2, get("/api/posts/search?eventFrom=0001-01-01")).andExpect(status().isBadRequest());
+        as(2, post("/api/buddies").content("{\"title\":\"自习\",\"activityTime\":\"0001-01-01 12:00\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void editsRatingsAndFiltersHiddenFavorites() throws Exception {
         for (int score : new int[] {3, 3, 4}) {
             as(3, put("/api/posts/1/rating").content("{\"score\":" + score + "}"))

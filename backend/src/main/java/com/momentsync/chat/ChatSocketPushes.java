@@ -60,19 +60,27 @@ class ChatSocketPushes {
         enqueue(() -> notificationCount(event.userId()));
     }
 
-    void counts(long user) {
+    void initialCounts(ChatSocketSessions.Connection connection, long user) {
         enqueue(() -> {
-            chatCount(user);
-            notificationCount(user);
+            sessions.sendAuthenticated(connection, () -> chatCountFrame(user));
+            sessions.sendAuthenticated(connection, () -> notificationCountFrame(user));
         });
     }
 
     private void chatCount(long user) {
-        sessions.push(user, () -> ChatSocketFrame.success("CHAT_UNREAD_COUNT", null, Map.of("count", messages.unreadCount(user))));
+        sessions.push(user, () -> chatCountFrame(user));
     }
 
     private void notificationCount(long user) {
-        sessions.push(user, () -> ChatSocketFrame.success("NOTIFICATION_UNREAD_COUNT", null, Map.of("count", notifications.unreadCount(user))));
+        sessions.push(user, () -> notificationCountFrame(user));
+    }
+
+    private ChatSocketFrame chatCountFrame(long user) {
+        return ChatSocketFrame.success("CHAT_UNREAD_COUNT", null, Map.of("count", messages.unreadCount(user)));
+    }
+
+    private ChatSocketFrame notificationCountFrame(long user) {
+        return ChatSocketFrame.success("NOTIFICATION_UNREAD_COUNT", null, Map.of("count", notifications.unreadCount(user)));
     }
 
     private void enqueue(Runnable task) {

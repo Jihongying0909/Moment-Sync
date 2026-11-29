@@ -2,7 +2,7 @@ package com.momentsync.social;
 
 import com.momentsync.post.PostVisibility;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,9 +12,9 @@ import java.util.*;
 @Service
 @Transactional(readOnly = true)
 public class SimilarityService {
-    private final JdbcTemplate jdbc;
+    private final NamedParameterJdbcTemplate jdbc;
 
-    SimilarityService(JdbcTemplate jdbc) {
+    SimilarityService(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -39,9 +39,21 @@ public class SimilarityService {
     private record Profile(String nickname, Map<Feature, Set<String>> features) {}
 
     public List<Match> recommend(long viewer) {
+        return matches(viewer, List.of());
+    }
+
+    public Optional<Match> compare(long viewer, long other) {
+        if (viewer == other) return Optional.empty();
+        return matches(viewer, List.of(viewer, other)).stream().findFirst();
+    }
+
+    private List<Match> matches(long viewer, List<Long> participants) {
+        var params = Map.of("participants", participants);
         var profiles = new LinkedHashMap<Long, Profile>();
         jdbc.query(
-                "SELECT id,nickname FROM `user` WHERE status='ACTIVE' ORDER BY id",
+                "SELECT id,nickname FROM `user` WHERE status='ACTIVE'"
+                        + (participants.isEmpty() ? "" : " AND id IN (:participants)") + " ORDER BY id",
+                params,
                 (RowCallbackHandler)
                         rs ->
                                 profiles.put(
@@ -51,34 +63,40 @@ public class SimilarityService {
         load(
                 profiles,
                 Feature.TAG,
+                participants, "i.user_id",
                 "SELECT i.user_id,t.name FROM user_interest_tag i JOIN tag t ON t.id=i.tag_id WHERE"
                     + " t.status='ACTIVE'");
         load(
                 profiles,
                 Feature.TAG,
+                participants, "p.user_id",
                 "SELECT p.user_id,t.name FROM post p JOIN post_tag x ON x.post_id=p.id JOIN tag t"
                     + " ON t.id=x.tag_id WHERE t.status='ACTIVE' AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.CIRCLE,
+                participants, "m.user_id",
                 "SELECT m.user_id,c.name FROM circle_member m JOIN circle c ON c.id=m.circle_id"
                     + " WHERE c.status='ACTIVE'");
         load(
                 profiles,
                 Feature.LOCATION,
+                participants, "p.user_id",
                 "SELECT p.user_id,p.campus_location FROM post p WHERE p.campus_location IS NOT NULL"
                     + " AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.INTERACTION,
+                participants, "c.user_id",
                 "SELECT c.user_id,p.id FROM comment c JOIN post p ON p.id=c.post_id WHERE"
                     + " c.status='PUBLISHED' AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.INTERACTION,
+                participants, "r.user_id",
                 "SELECT r.user_id,p.id FROM post_reaction r JOIN post p ON p.id=r.post_id WHERE"
                     + " r.reaction_type<>'FAVORITE' AND "
                         + PostVisibility.PUBLIC);
@@ -114,9 +132,10 @@ public class SimilarityService {
         return List.copyOf(result);
     }
 
-    private void load(Map<Long, Profile> profiles, Feature feature, String sql) {
+    private void load(Map<Long, Profile> profiles, Feature feature, List<Long> participants, String userColumn, String sql) {
         jdbc.query(
-                sql,
+                sql + (participants.isEmpty() ? "" : " AND " + userColumn + " IN (:participants)"),
+                Map.of("participants",participants),
                 (RowCallbackHandler)
                         rs -> {
                             Profile profile = profiles.get(rs.getLong(1));
