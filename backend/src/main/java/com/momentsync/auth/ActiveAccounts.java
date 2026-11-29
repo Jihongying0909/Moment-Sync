@@ -7,6 +7,8 @@ import java.util.Optional;
 import com.momentsync.web.ApiException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class ActiveAccounts {
@@ -39,6 +41,15 @@ public class ActiveAccounts {
         if (findRole(userId).isEmpty()) {
             throw new ApiException(401, 40101, "登录已失效，请重新登录");
         }
+    }
+
+    /** Caller must already hold this user row through UserLocks, before locking conversation rows.
+     * Locking reads bypass an older caller transaction's REPEATABLE READ snapshot. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireActiveLocked(long userId) {
+        var role = jdbc.sql("SELECT role FROM `user` WHERE id=:id AND status='ACTIVE' AND role IN ('USER','ADMIN') FOR UPDATE")
+                .param("id", userId).query(String.class).optional();
+        if (role.isEmpty()) throw new ApiException(401, 40101, "登录已失效，请重新登录");
     }
 
     // Login holds this row until token issuance, so a changed password cannot obtain a fresh-version token.

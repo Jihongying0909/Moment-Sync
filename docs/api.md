@@ -647,13 +647,77 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | --- | --- | --- | --- |
 | 实时聊天连接（握手参数或首帧携带 JWT） | WebSocket | `/ws/chat` | 需登录 |
 | 会话列表 / 发起单聊或勾选好友拉群聊 | GET / POST | `/api/chats/conversations` | 需登录 |
-| 群聊改名 / 邀请好友入群 / 移出成员 / 退群 | PATCH / POST / DELETE | `/api/chats/conversations/{id}/members` | 群成员 / 群主 |
+| 成员名册 / 群聊改名 / 邀请好友 / 退群 | GET / PATCH / POST / DELETE | `/api/chats/conversations/{id}/members` | 当前成员；改名仅群主 |
+| 群主移出其他成员 | DELETE | `/api/chats/conversations/{id}/members/{userId}` | 当前群主 |
 | 历史消息分页 / HTTP 发送消息兜底 / 标记已读 | GET / POST / PUT | `/api/chats/conversations/{id}/messages` | 会话成员 |
 | 站内通知列表 / 未读总数 / 一键已读 | GET / PUT | `/api/notifications`、`/api/notifications/read-all` | 需登录 |
 
+#### 聊天 HTTP（已实现）
+
+所有接口均需 Bearer JWT。身份只取 `CurrentUserProvider`，请求中的 `senderId` 等身份字段不能覆盖当前用户。所有 ID 输入/输出均为正整数字符串；禁止数字 JSON、空串、前导零、负数和超出 BIGINT 范围。枚举大小写严格，日期为 `yyyy-MM-dd HH:mm:ss`。
+
+| 方法和路径（前缀 `/api/chats/conversations`） | 请求 | 响应 `data` / 规则 |
+| --- | --- | --- |
+| GET 空路径 | `page=1&pageSize=20`，pageSize 1–50 | `{items,total,page,pageSize}`；仅当前成员会话；最后消息时间降序，同时间会话 ID 降序 |
+| POST 空路径 | `{"type":"DIRECT","userId":"3"}` | 单聊会话；对方须为当前启用的双向好友且不能是自己，已有私聊返回原会话 |
+| POST 空路径 | `{"type":"GROUP","name":"复习小组","memberIds":["3","4"]}` | 群聊会话；1–49 位不同的启用好友，加创建者最多 50 人，创建者为 OWNER |
+| GET `/{id}/members` | 无 | 最多 50 人名册 `[{user:{id,nickname,avatarUrl},role,active}]`，按用户 ID 升序；私聊也可读取自己的名册 |
+| PATCH `/{id}/members` | `{"name":"新的群名称"}` | null；仅群主，群名称非空白、最多 100 Unicode 字符 |
+| POST `/{id}/members` | `{"userIds":["4","5"]}` | null；任意当前群成员可邀请自己的启用好友，1–49 个不同 ID；已在群中者幂等，不重置加入边界或已读位置 |
+| DELETE `/{id}/members` | 无 | null；退出当前群聊 |
+| DELETE `/{id}/members/{userId}` | 无 | null；群主移出其他成员，支持移出禁用账号；移出自己应使用退群接口 |
+| GET `/{id}/messages` | `beforeId` 可选、`pageSize=20`（1–50） | `{items,hasMore,nextBeforeId}`，按消息 ID 倒序；有下一页时把 `nextBeforeId` 原样传入 `beforeId` |
+| POST `/{id}/messages` | `{"messageType":"TEXT","content":"你好"}` | 新消息；非空白且最多 2000 Unicode 字符 |
+| POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，须已真实上传；不请求外部 URL |
+| POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 预留帖子卡片接入，当前无解析器时 `503/50301`，不写消息 |
+| PUT `/{id}/messages` | `{"lastReadMessageId":"123"}` | `{lastReadMessageId,unreadCount}`；必须为本会话、本轮成员期间的真实消息，单调递增 |
+
+会话对象示例：
+
+```json
+{"id":"8","type":"DIRECT","name":null,"ownerId":null,"avatarUrl":null,"peer":{"id":"3","nickname":"小频","avatarUrl":null},"readOnly":false,"unreadCount":1,"lastMessage":{"id":"123","conversationId":"8","senderId":"3","messageType":"TEXT","content":"你好","refPostId":null,"postCard":null,"cardAvailable":false,"createdAt":"2026-11-29 15:00:00"},"lastMessageAt":"2026-11-29 15:00:00"}
+```
+
+群聊 `peer=null`，`ownerId` 为当前群主 ID。没有本轮成员可见消息时 `lastMessage/lastMessageAt=null`。未读数仅统计别人发送、且消息 ID 大于已读位置和加入边界的消息；自己发送的消息不计入未读。历史游标使用独占 `id<beforeId`，分页期间新增消息不会造成旧消息重复或跳过。无下一页时 `nextBeforeId=null`；不使用偏移量分页历史。
+
+私聊使用排序后的 `minId:maxId` 唯一键，用户行锁使并发发起得到同一会话及两条成员记录。解除好友后双方仍可读历史、标已读，列表 `readOnly=true`；发送、再次发起私聊和实时投递均受当前好友关系限制。私聊不能执行群聊管理操作。群聊发送与踢人/退群/邀请使用同一会话行锁；所有写入先按 ID 升序锁用户，再锁会话，不在传输层复制规则。写入授权使用 `ActiveAccounts.requireActiveLocked`、`UserRelationshipService.friendsLocked` 的当前锁定读取（已有事务且已持有全部相关用户锁），成员/名册/加入边界也用当前锁定读取，避免外层 MySQL REPEATABLE READ 旧快照沿用已撤销权限。
+
+新邀请、被踢后重新邀请、退群后重新加入均记录加入时当前最大消息 ID，且把初始已读位置设为该边界。历史、最后消息、未读和实时投递仅允许消息 `id>joined_after_message_id`。重新加入只保留**最新一轮成员期间**的可访问历史，上一轮成员期间的消息也不再显示；数据库消息本身保留。重复邀请已有成员不改变这些位置。群主离开时原子转移给当前剩余成员中 ID 最小者（包含禁用账号；禁用期间仍不能操作，恢复后可继续管理）；无人剩余则 owner 置 null、成员清空，群结束且不可访问，原消息不删除。
+
+错误约定：参数/枚举/长度错误 `400/40001`；已存在会话的非成员、非群主、非好友操作 `403/40301`；不存在会话或指定消息、跨会话/加入边界之前/未来已读 ID `404/40401`。未知会话返回 404，已存在会话的非成员返回 403。登录失效 `401/40101`，认证时发现已禁用 `403/40302`。`POST_CARD` 尚未接入返回 `503/50301`，解析器拒绝发送者访问返回 `403/40301`。群名/成员管理操作用于私聊时返回 `400/40001`。
+
+#### 跨模块聊天入口与提交事件
+
+直接注入公开 `ChatConversations`、`ChatMembers`、`ChatMessages`；服务负责账号、成员、好友、边界、内容、事务和锁顺序。CAX 搭子模块可调用同样的入口，例如（调用者身份必须来自已验证的账号）：
+
+```java
+ChatConversation conversation = conversations.openDirect(currentUserId, buddyOwnerId);
+ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.id()),
+        new SendChatMessage("TEXT", "一起自习吗？", null));
+// 需要多人会话时：conversations.createGroup(currentUserId, "自习搭子", activeFriendIds);
+```
+
+公开服务方法：`ChatConversations.openDirect/createGroup/list/get`，`ChatMembers.list/rename/invite/leave/kick`，`ChatMessages.send/history/markRead/unreadCount`。写入加入调用者事务；消息插入与会话最后消息时间在同一事务。领域发布 `ChatMessageCommitted(conversationId,messageId)`、`ChatReadCommitted(userId)`、`ChatConversationsChanged(userIds)`，事件只携带标识符，不携带发送者预览快照。成员变更事件也包含被移出的用户，便于失效其会话列表。
+
+推送消费者必须使用 `@TransactionalEventListener(phase=AFTER_COMMIT)`，事务回滚不推送。使用 `ChatMessages.deliveryRecipients(conversationId)` 枚举当前成员，然后逐个调用 `delivery(recipientId,conversationId,messageId)`；后者重新校验账号、当前成员、私聊当前好友关系和本轮加入边界，被撤销的接收者返回 `Optional.empty()`，每位接收者分别解析帖子卡片。不得广播发送者的返回 DTO。`deliveryRecipients/delivery/unreadCount` 使用 REQUIRES_NEW 只读事务，让提交事件消费者看到最新状态；列表刷新应在提交后的异步消费者中调用，`list/get` 等普通领域读取会加入调用者事务，也能读取同一事务刚创建的会话。`unreadCount(userId)` 用单条聚合 SQL 统计全部当前会话，规则与列表一致，解除好友的历史未读仍统计。
+
+#### 帖子卡片接入状态
+
+已完成：消息持久化引用、发送者可访问性检查的接入点、按查看者批量解析的读/列表/投递路径、默认关闭与旧快照脱敏。卡片数据库只存 `ref_post_id` 和空正文，客户端提供的标题、正文、媒体或预览快照不参与持久化。读取遇到未接入、已删除或不可见的引用，保留消息记录，返回 `content:"帖子暂不可用"`、`postCard:null`、`cardAvailable:false`，不泄露标题、正文、媒体。
+
+待接入：LZH 的共享帖子可见性入口。当前没有生产 `ChatPostCards` bean，也不复制 PUBLIC/CONNECTIONS/PRIVATE 规则或调用旧 `PostRepository.findPublic`。未来适配器实现 `ChatPostCards.resolve(long viewerId, Collection<Long> postIds) -> Map<Long,PostCardPreview>`，调用 LZH 权威可见性入口批量返回可访问的 ID；缺失 ID 表示不可访问。`PostCardPreview` 仅含 `id/title/imageUrl/author`，图片必须为权威模块给出的安全预览。集成测试中的 `TestCards` 是仅测试的显式权限集替身，不是生产规则。WebSocket 传输属于后续 Task4，本节不宣称已实现。
+
+#### 聊天数据库升级
+
+- 全新数据库：只运行当前 `database/schema.sql`，可选 `database/seed.sql`；无需运行任何第二周增量脚本。
+- 第一周 V1 数据库：依次运行 `migrate_v1_to_v2.sql` → 当前 `schema.sql` → `migrate_week2_account.sql`。当前 schema 已创建含加入边界的新聊天表；**不要再运行**聊天增量脚本。
+- 旧 V2 数据库：按需运行一次 `migrate_week2_account.sql`（账号版本列），并运行一次 `migrate_week2_chat.sql`（`chat_member.joined_after_message_id BIGINT NOT NULL DEFAULT 0`）；如果账号升级已完成，只运行聊天增量。增量前应确认列尚不存在，脚本按版本执行一次。存量成员默认边界 0，保留原历史，消息不重写。
+
+聊天集成测试默认使用真实 Spring/JDBC H2。可用 `CHAT_TEST_DB_URL/CHAT_TEST_DB_USER/CHAT_TEST_DB_PASSWORD` 指向专用 MySQL `moment_week2_test_*` 数据库，其他数据库名会被拒绝。测试仅清理自己的聊天和用户夹具关联数据，不清空全库；卡片测试替身只在测试配置注册。
+
 #### 站内通知（已实现）
 
-聊天接口仍待后续批次实现。通知 HTTP 全部需登录，从 `CurrentUserProvider` 取当前用户，不接受请求指定通知接收者。`GET /api/notifications?category=RELATION&page=1&pageSize=20` 按创建时间、通知 ID 倒序分页，省略 `category` 返回全部。分类只支持 `INTERACTION/COMMENT/RELATION/SYSTEM`，大小写严格；非法分类、分页返回 `400/40001`。
+通知 HTTP 全部需登录，从 `CurrentUserProvider` 取当前用户，不接受请求指定通知接收者。`GET /api/notifications?category=RELATION&page=1&pageSize=20` 按创建时间、通知 ID 倒序分页，省略 `category` 返回全部。分类只支持 `INTERACTION/COMMENT/RELATION/SYSTEM`，大小写严格；非法分类、分页返回 `400/40001`。
 
 ```json
 {"code":0,"message":"success","data":{"items":[{"id":"18","type":"FOLLOW","category":"RELATION","actor":{"id":"3","nickname":"小频","avatarUrl":null},"targetType":"USER","targetId":"3","content":"有用户关注了你","isRead":false,"createdAt":"2026-11-29 12:30:00"}],"total":1,"page":1,"pageSize":20}}

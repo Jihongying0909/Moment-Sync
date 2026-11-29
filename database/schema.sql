@@ -245,6 +245,7 @@ CREATE TABLE IF NOT EXISTS chat_member (
   user_id BIGINT NOT NULL,
   role VARCHAR(20) NOT NULL DEFAULT 'MEMBER',
   last_read_message_id BIGINT NOT NULL DEFAULT 0,
+  joined_after_message_id BIGINT NOT NULL DEFAULT 0,
   joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (conversation_id, user_id),
   CONSTRAINT fk_chatm_conv FOREIGN KEY (conversation_id) REFERENCES chat_conversation(id),

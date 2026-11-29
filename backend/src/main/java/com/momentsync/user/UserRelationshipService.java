@@ -3,11 +3,13 @@ package com.momentsync.user;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 import com.momentsync.web.ApiException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 /** Canonical active-account relationship queries; each batch uses one SQL statement. */
 @Service
@@ -30,6 +32,26 @@ public class UserRelationshipService {
 
     public boolean isFriend(long first, long second) {
         return relationships(first, java.util.List.of(second)).get(second).friend();
+    }
+
+    /** Current friendship guards for transactional writers. Lock viewer and all targets with UserLocks first,
+     * before any conversation rows. Actual joined rows are locking reads, including both friendship directions;
+     * an outer caller's older REPEATABLE READ snapshot cannot authorize a revoked friendship. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Set<Long> friendsLocked(long viewer, Collection<Long> otherIds) {
+        if (viewer <= 0 || otherIds == null || otherIds.size() > 100
+                || otherIds.stream().anyMatch(id -> id == null || id <= 0)) {
+            throw ApiException.invalid("用户 ID 必须为正整数，每批最多 100 项");
+        }
+        if (otherIds.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.sql("""
+                SELECT f.friend_id FROM friendship f
+                JOIN friendship r ON r.user_id=f.friend_id AND r.friend_id=f.user_id
+                JOIN `user` u ON u.id=f.friend_id JOIN `user` v ON v.id=f.user_id
+                WHERE f.user_id=:viewer AND f.friend_id IN (:ids) AND f.friend_id<>:viewer
+                AND u.status='ACTIVE' AND u.role IN ('USER','ADMIN')
+                AND v.status='ACTIVE' AND v.role IN ('USER','ADMIN') FOR UPDATE
+                """).param("viewer", viewer).param("ids", otherIds).query(Long.class).list());
     }
 
     public Map<Long, Relationship> relationships(long viewer, Collection<Long> otherIds) {
