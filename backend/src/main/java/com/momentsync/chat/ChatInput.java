@@ -8,6 +8,12 @@ import com.momentsync.web.ApiException;
 final class ChatInput {
     private ChatInput() {}
 
+    static SendChatMessage message(JsonNode body) {
+        String postId = text(body, "refPostId", false);
+        return new SendChatMessage(text(body, "messageType", true), text(body, "content", false),
+                postId == null ? null : id(postId));
+    }
+
     static void object(JsonNode body) {
         if (body == null || !body.isObject()) throw ApiException.invalid("请求体必须为 JSON 对象");
     }

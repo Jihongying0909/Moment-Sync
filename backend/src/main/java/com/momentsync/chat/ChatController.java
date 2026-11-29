@@ -88,10 +88,7 @@ class ChatController {
 
     @PostMapping("/{id}/messages")
     ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody JsonNode body) {
-        String postId = ChatInput.text(body, "refPostId", false);
-        var command = new SendChatMessage(ChatInput.text(body, "messageType", true), ChatInput.text(body, "content", false),
-                postId == null ? null : ChatInput.id(postId));
-        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), command));
+        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), ChatInput.message(body)));
     }
 
     @PutMapping("/{id}/messages")

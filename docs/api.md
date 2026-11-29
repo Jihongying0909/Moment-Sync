@@ -562,7 +562,7 @@ GET /api/admin/statistics
 
 `following/followedBy/friend` 均相对当前访问者，`mutual` 为双向关注。自己访问自己时关系标记均为 false；关系计数仅统计启用账号且排除自己。主页不含用户名、角色、密码、凭据版本。不存在、禁用或不可用用户返回 `404/40401`；无效路径参数 `400/40001`。所有需登录接口共享 `401/40101` 与 `403/40302` 认证约定。
 
-账号版本升级：已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。后续 WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
+账号版本升级：已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
 
 #### 关注与好友
 
@@ -655,7 +655,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 
 | 功能 | 方法 / 协议 | 路径 | 权限 |
 | --- | --- | --- | --- |
-| 实时聊天连接（握手参数或首帧携带 JWT） | WebSocket | `/ws/chat` | 需登录 |
+| 实时聊天连接（仅首帧 AUTH 携带 JWT） | WebSocket | `/ws/chat` | 需登录 |
 | 会话列表 / 发起单聊或勾选好友拉群聊 | GET / POST | `/api/chats/conversations` | 需登录 |
 | 成员名册 / 群聊改名 / 邀请好友 / 退群 | GET / PATCH / POST / DELETE | `/api/chats/conversations/{id}/members` | 当前成员；改名仅群主 |
 | 群主移出其他成员 | DELETE | `/api/chats/conversations/{id}/members/{userId}` | 当前群主 |
@@ -715,7 +715,7 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 
 已完成：消息持久化引用、发送者可访问性检查的接入点、按查看者批量解析的读/列表/投递路径、默认关闭与旧快照脱敏。卡片数据库只存 `ref_post_id` 和空正文，客户端提供的标题、正文、媒体或预览快照不参与持久化。读取遇到未接入、已删除或不可见的引用，保留消息记录，返回 `content:"帖子暂不可用"`、`postCard:null`、`cardAvailable:false`，不泄露标题、正文、媒体。
 
-待接入：LZH 的共享帖子可见性入口。当前没有生产 `ChatPostCards` bean，也不复制 PUBLIC/CONNECTIONS/PRIVATE 规则或调用旧 `PostRepository.findPublic`。未来适配器实现 `ChatPostCards.resolve(long viewerId, Collection<Long> postIds) -> Map<Long,PostCardPreview>`，调用 LZH 权威可见性入口批量返回可访问的 ID；缺失 ID 表示不可访问。`PostCardPreview` 仅含 `id/title/imageUrl/author`，图片必须为权威模块给出的安全预览。集成测试中的 `TestCards` 是仅测试的显式权限集替身，不是生产规则。WebSocket 传输属于后续 Task4，本节不宣称已实现。
+待接入：LZH 的共享帖子可见性入口。当前没有生产 `ChatPostCards` bean，也不复制 PUBLIC/CONNECTIONS/PRIVATE 规则或调用旧 `PostRepository.findPublic`。未来适配器实现 `ChatPostCards.resolve(long viewerId, Collection<Long> postIds) -> Map<Long,PostCardPreview>`，调用 LZH 权威可见性入口批量返回可访问的 ID；缺失 ID 表示不可访问。`PostCardPreview` 仅含 `id/title/imageUrl/author`，图片必须为权威模块给出的安全预览。集成测试中的 `TestCards` 是仅测试的显式权限集替身，不是生产规则。WebSocket 传输已在下文实时传输节实现；生产帖子卡片可见性适配仍待接入。
 
 #### 聊天数据库升级
 
@@ -724,6 +724,43 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 - 旧 V2 数据库：按需运行一次 `migrate_week2_account.sql`（账号版本列），并运行一次 `migrate_week2_chat.sql`（`chat_member.joined_after_message_id BIGINT NOT NULL DEFAULT 0`）；如果账号升级已完成，只运行聊天增量。增量前应确认列尚不存在，脚本按版本执行一次。存量成员默认边界 0，保留原历史，消息不重写。
 
 聊天集成测试默认使用真实 Spring/JDBC H2。可用 `CHAT_TEST_DB_URL/CHAT_TEST_DB_USER/CHAT_TEST_DB_PASSWORD` 指向专用 MySQL `moment_week2_test_*` 数据库，其他数据库名会被拒绝。测试仅清理自己的聊天和用户夹具关联数据，不清空全库；卡片测试替身只在测试配置注册。MySQL 唯一索引并发回归需测试用户具备 `TRIGGER` 权限；启用 binlog 的隔离测试实例需允许创建触发器（如 `log_bin_trust_function_creators=1`）。该回归只使用测试私有门控触发器和命名锁，均在 finally 中清理。
+
+#### WebSocket 实时传输（已实现）
+
+连接 `ws://localhost:8080/ws/chat`（上线用 `wss://`）。握手 GET 仅建立连接，**首条消息必须是 AUTH**；不接受 URL token，也不把握手 Authorization 头当作登录。无 Origin 的小程序客户端可连接；浏览器 Origin 必须在 `CORS_ALLOWED_ORIGINS` 中。默认 10 秒未认证关闭。令牌与 HTTP 相同，验证签名、issuer、exp、账号状态、角色和 credential_version；每次已认证命令及每次向该连接投递（含计数、会话失效提示）均重新校验。禁用返回 `40302`，失效、过期或凭据版本撤销返回 `40101`，随后关闭 `1008`。认证后不允许再次 AUTH 或改绑账号。到期令牌和未认证超时连接由定时维护主动关闭。
+
+客户端命令字段直接置于 JSON 对象顶层；所有 ID 必须是正整数字符串。`requestId` 可省略，提供时须为 1–64 字符字符串，响应原样关联；服务端主动推送不含 requestId。客户端 `senderId/userId` 不作为身份依据。命令示例：
+
+```json
+{"type":"AUTH","requestId":"auth-1","token":"<登录返回的 JWT>"}
+{"type":"SEND","requestId":"send-1","conversationId":"42","messageType":"TEXT","content":"你好"}
+{"type":"SEND","requestId":"send-2","conversationId":"42","messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<已上传文件>"}
+{"type":"SEND","requestId":"send-3","conversationId":"42","messageType":"POST_CARD","refPostId":"12"}
+{"type":"READ","requestId":"read-1","conversationId":"42","lastReadMessageId":"101"}
+{"type":"PING","requestId":"ping-1"}
+```
+
+服务端统一信封 `{type,requestId?,code,message,data?}`，成功 `code=0`，错误类型 `ERROR` 使用现有业务错误码；null 的可选字段省略。准确示例（AUTH_OK 的 expiresAt 为 UTC ISO 8601）：
+
+```json
+{"type":"AUTH_OK","requestId":"auth-1","code":0,"message":"成功","data":{"userId":"7","expiresAt":"2026-11-29T10:00:00Z"}}
+{"type":"READ_OK","requestId":"read-1","code":0,"message":"成功","data":{"lastReadMessageId":"101","unreadCount":0}}
+{"type":"PONG","requestId":"ping-1","code":0,"message":"成功"}
+{"type":"CHAT_UNREAD_COUNT","code":0,"message":"成功","data":{"count":2}}
+{"type":"NOTIFICATION_UNREAD_COUNT","code":0,"message":"成功","data":{"count":1}}
+{"type":"CONVERSATIONS_CHANGED","code":0,"message":"成功"}
+{"type":"ERROR","requestId":"send-1","code":40301,"message":"无权访问该会话或执行该操作"}
+```
+
+`ACK.data` 为本次 SEND 的完整 ChatMessage（与 HTTP POST 响应 data 相同）；`MESSAGE.data` 为投递对象当前有权查看的 ChatMessage，字段、字符串 ID、时间格式与 HTTP 历史一致。ACK 仅确认一次写入，MESSAGE 推送给发送者及其他当前可投递成员的所有已认证连接。ACK 与 MESSAGE 可能交错，客户端按服务端消息 `data.id` 去重；不得将 ACK 与 MESSAGE 各插入一条。文本作为纯文本展示，不执行 HTML/脚本。PING/PONG 是 JSON 应用命令。
+
+SEND、READ 复用 HTTP 的同一业务与事务。HTTP 兜底发消息也触发 MESSAGE；只有事务提交后才进入有界异步推送队列，回滚无消息或通知推送。每位接收者在投递前分别重新读取当前权限和加入边界、分别渲染帖子卡片；不会把发送者的卡片预览广播给其他人。排队后被踢、退群、解除好友或重新加入的用户，不会收到已失去权限或旧成员期间的 MESSAGE。成员变化向受影响用户发送通用 CONVERSATIONS_CHANGED（含被移除者），不携带原群名册和私有详情；客户端刷新自己的会话列表。被移除者仍能用该连接参与其他会话。解除好友后的私聊历史仍可通过 HTTP 读取并标已读。
+
+AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重新查询聊天未读数，通知写入及一键已读重新查询通知未读数，不累计客户端本地估值。计数与消息帧可交错。推送是在线提示；连接断开、队列满或慢客户端失败时不回滚已提交操作。重连先 AUTH，再用 HTTP 补历史、会话列表与未读数；仅在确认发送结果后重试业务发送（当前没有客户端幂等键）。多实例部署需另行加入跨实例事件分发，当前推送注册表仅在单应用实例内。
+
+资源上限默认：全局 1000 连接、每用户 5 连接、文本完整消息 16 KiB（含 UTF-8 字节检查；分片不能绕过）、单连接发送缓冲 64 KiB、发送超时 5 秒。超额连接关闭 1008；每用户认证超额先返回 `42901`。过大消息关闭 1009，二进制关闭 1003；不支持 STOMP/SockJS。格式错误、数组、错误字段类型或枚举返回 `40001`；未认证时还会关闭 1008，已认证时可修正后继续。后台推送固定 2 个工作线程、队列最多 256 个任务；队列满丢弃实时提示，HTTP/历史可恢复。部署配置和可复现测试见 backend/README.md。
+
+帖子卡片的生产可见性适配仍等待 LZH 权威入口；目前生产 SEND POST_CARD 返回 `50301`，历史中已有卡片以“帖子暂不可用”隐藏预览。测试用可见性替身仅验证逐接收者渲染，不代表生产接入完成。
 
 #### 站内通知（已实现）
 
@@ -755,7 +792,7 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
         NotificationType.COMMENT, "POST", postId, "有用户评论了你的印记"));
 ```
 
-写入或已读变化在同一事务发布公开 record `NotificationChanged(long userId)`；消费推送必须用 `@TransactionalEventListener(phase=AFTER_COMMIT)`，事务回滚不推送。本模块没有聊天/WebSocket 依赖，也不会在提交前直接推送。未来推送监听器应交给有界异步执行器，调用公开 `unreadCount(userId)` 查询新计数；此方法使用 REQUIRES_NEW 只读事务，避免 AFTER_COMMIT 仍绑定原事务资源时读到旧快照。不要缓存事件发布时的未读数。
+写入或已读变化在同一事务发布公开 record `NotificationChanged(long userId)`；消费推送必须用 `@TransactionalEventListener(phase=AFTER_COMMIT)`，事务回滚不推送。本模块没有聊天/WebSocket 依赖，也不会在提交前直接推送。WebSocket 推送监听器已交给有界异步执行器，调用公开 `unreadCount(userId)` 查询新计数；此方法使用 REQUIRES_NEW 只读事务，避免 AFTER_COMMIT 仍绑定原事务资源时读到旧快照。不要缓存事件发布时的未读数。
 
 ### 6. 「拾光助手」智能 Agent 与 Web 后台扩展
 

@@ -52,6 +52,9 @@ class SecurityConfiguration {
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/register"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/admin/auth/login"));
 
+    private static final RequestMatcher CHAT_SOCKET = PathPatternRequestMatcher.withDefaults()
+            .matcher(HttpMethod.GET, "/ws/chat");
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountAuthentication accounts,
                                             ObjectMapper json, UrlBasedCorsConfigurationSource cors)
@@ -75,6 +78,7 @@ class SecurityConfiguration {
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/files/images/*").permitAll()
                         .requestMatchers(LOGIN_ENDPOINTS).permitAll()
+                        .requestMatchers(CHAT_SOCKET).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
@@ -82,7 +86,7 @@ class SecurityConfiguration {
                         .accessDeniedHandler((request, response, exception) ->
                                 writeError(response, json, 403, 40301, "没有操作权限")))
                 .oauth2ResourceServer(server -> server.authenticationEntryPoint(unauthorized)
-                        .bearerTokenResolver(request -> LOGIN_ENDPOINTS.matches(request) ? null : bearerTokens.resolve(request))
+                        .bearerTokenResolver(request -> (LOGIN_ENDPOINTS.matches(request) || CHAT_SOCKET.matches(request)) ? null : bearerTokens.resolve(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(accounts::authenticate)))
                 .build();
     }
