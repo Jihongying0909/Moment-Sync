@@ -78,9 +78,16 @@ class RelationshipNotificationIntegrationTest {
                 if (!statement.isBlank()) jdbc.execute(statement);
             }
         }
+        cleanSocialRows();
         for (long id = 1001; id <= 1006; id++) {
-            jdbc.update("INSERT INTO `user`(id,username,password_hash,nickname,role,status) VALUES (?,?,? ,?,'USER','ACTIVE')",
-                    id, "relationship-" + id, "unusable-test-password", "同学" + id);
+            int updated = jdbc.update("""
+                    UPDATE `user` SET username=?,password_hash=?,nickname=?,role='USER',status='ACTIVE',
+                    avatar_url=NULL,bio=NULL,credential_version=0 WHERE id=?
+                    """, "relationship-" + id, "unusable-test-password", "同学" + id, id);
+            if (updated == 0) {
+                jdbc.update("INSERT INTO `user`(id,username,password_hash,nickname,role,status) VALUES (?,?,?,?,'USER','ACTIVE')",
+                        id, "relationship-" + id, "unusable-test-password", "同学" + id);
+            }
         }
     }
 
@@ -222,12 +229,12 @@ class RelationshipNotificationIntegrationTest {
             assertThat(race(() -> requestAs(1001, "{\"receiverId\":\"1002\"}").andReturn().getResponse().getStatus(),
                     () -> requestAs(1002, "{\"receiverId\":\"1001\"}").andReturn().getResponse().getStatus()))
                     .containsExactlyInAnyOrder(200, 409);
-            long id = jdbc.queryForObject("SELECT id FROM friend_request WHERE sender_id>=1000", Long.class);
+            long id = jdbc.queryForObject("SELECT id FROM friend_request WHERE sender_id BETWEEN 1001 AND 1006", Long.class);
             long receiver = jdbc.queryForObject("SELECT receiver_id FROM friend_request WHERE id=?", Long.class, id);
             assertThat(race(() -> decide(receiver, id, "ACCEPT").andReturn().getResponse().getStatus(),
                     () -> decide(receiver, id, "ACCEPT").andReturn().getResponse().getStatus())).containsExactly(200, 200);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id>=1000", Long.class)).isEqualTo(2);
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id>=1000 AND type='FRIEND_ACCEPTED'", Long.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id BETWEEN 1001 AND 1006", Long.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id BETWEEN 1001 AND 1006 AND type='FRIEND_ACCEPTED'", Long.class)).isEqualTo(1);
             assertThat(race(() -> { social.unfriend(1001, 1002); return 200; },
                     () -> decide(receiver, id, "ACCEPT").andReturn().getResponse().getStatus())).containsExactly(200, 200);
             assertThat(relationships.isFriend(1001, 1002)).isFalse();
@@ -242,7 +249,7 @@ class RelationshipNotificationIntegrationTest {
             long id = request(1001, 1002);
             assertThat(race(() -> decide(1002, id, "ACCEPT").andReturn().getResponse().getStatus(),
                     () -> { social.unfriend(1001, 1002); return 200; })).containsExactly(200, 200);
-            long count = jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id>=1000", Long.class);
+            long count = jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id BETWEEN 1001 AND 1006", Long.class);
             assertThat(count).isIn(0L, 2L);
             assertThat(relationships.isFriend(1001, 1002)).isEqualTo(relationships.isFriend(1002, 1001));
         } finally { cleanSocialRows(); }
@@ -352,10 +359,10 @@ class RelationshipNotificationIntegrationTest {
         } finally { executor.shutdownNow(); }
     }
     private void cleanSocialRows() {
-        jdbc.update("DELETE FROM notification WHERE user_id>=1000");
-        jdbc.update("DELETE FROM user_follow WHERE follower_id>=1000 OR followee_id>=1000");
-        jdbc.update("DELETE FROM friendship WHERE user_id>=1000 OR friend_id>=1000");
-        jdbc.update("DELETE FROM friend_request WHERE sender_id>=1000 OR receiver_id>=1000");
+        jdbc.update("DELETE FROM notification WHERE user_id BETWEEN 1001 AND 1006");
+        jdbc.update("DELETE FROM user_follow WHERE follower_id BETWEEN 1001 AND 1006 OR followee_id BETWEEN 1001 AND 1006");
+        jdbc.update("DELETE FROM friendship WHERE user_id BETWEEN 1001 AND 1006 OR friend_id BETWEEN 1001 AND 1006");
+        jdbc.update("DELETE FROM friend_request WHERE sender_id BETWEEN 1001 AND 1006 OR receiver_id BETWEEN 1001 AND 1006");
     }
     private NotificationCommand command(long receiver, Long actor, NotificationType type) { return new NotificationCommand(receiver, actor, type, null, null, "通知正文"); }
     private String auth(long user) { return "Bearer " + tokens.issue(user); }
