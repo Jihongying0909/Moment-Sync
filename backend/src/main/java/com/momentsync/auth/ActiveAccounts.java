@@ -19,6 +19,15 @@ public class ActiveAccounts {
         this.jdbc = jdbc;
     }
 
+    Optional<AccountState> findState(long userId) {
+        return jdbc.sql("SELECT role, status, credential_version FROM `user` WHERE id = :id")
+                .param("id", userId)
+                .query((rs, row) -> new AccountState(rs.getString("role"), rs.getString("status"), rs.getLong("credential_version")))
+                .optional();
+    }
+
+    record AccountState(String role, String status, long credentialVersion) {}
+
     Optional<String> findRole(long userId) {
         return jdbc.sql("SELECT role FROM `user` WHERE id = :id AND status = 'ACTIVE'")
                 .param("id", userId)
@@ -32,11 +41,12 @@ public class ActiveAccounts {
         }
     }
 
+    // Login holds this row until token issuance, so a changed password cannot obtain a fresh-version token.
     Optional<LoginAccount> findLoginAccount(String username) {
         return jdbc.sql("SELECT " + PROFILE_COLUMNS
-                        + ", password_hash FROM `user` WHERE username = :username AND status = 'ACTIVE'")
+                        + ", password_hash, status FROM `user` WHERE username = :username FOR UPDATE")
                 .param("username", username)
-                .query((rs, rowNumber) -> new LoginAccount(rs.getLong("id"), profile(rs), rs.getString("password_hash")))
+                .query((rs, rowNumber) -> new LoginAccount(rs.getLong("id"), profile(rs), rs.getString("password_hash"), rs.getString("status")))
                 .optional()
                 .filter(account -> supportedRole(account.user()));
     }
@@ -70,6 +80,6 @@ public class ActiveAccounts {
         return "USER".equals(account.role()) || "ADMIN".equals(account.role());
     }
 
-    record LoginAccount(long id, AccountResponse user, String passwordHash) {
+    record LoginAccount(long id, AccountResponse user, String passwordHash, String status) {
     }
 }

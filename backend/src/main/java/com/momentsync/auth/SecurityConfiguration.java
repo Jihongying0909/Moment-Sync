@@ -49,6 +49,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 class SecurityConfiguration {
     private static final RequestMatcher LOGIN_ENDPOINTS = new OrRequestMatcher(
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/register"),
             PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/admin/auth/login"));
 
     @Bean
@@ -56,6 +57,10 @@ class SecurityConfiguration {
                                             ObjectMapper json, UrlBasedCorsConfigurationSource cors)
             throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
+            if (exception instanceof org.springframework.security.authentication.DisabledException) {
+                writeError(response, json, 403, 40302, "当前账号已被禁用");
+                return;
+            }
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeError(response, json, 401, 40101, "请先登录");
         };

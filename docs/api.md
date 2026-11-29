@@ -107,11 +107,13 @@
 }
 ```
 
+JWT 包含当前数据库 `credential_version`。密码修改后旧 JWT 立即失效；历史无版本声明的 JWT 仅在账号版本仍为 0 时有效。每次认证重新校验账号状态与角色，禁用立即生效。
+
 `token` 有效期为 2 小时，前端保存原始令牌，在后续请求中使用 `Authorization: Bearer <token>`。`user.id` 为字符串，`avatarUrl` 未配置时为 `null`，`role` 为 `USER` 或 `ADMIN`。
 
 ### 当前用户信息
 
-`GET /api/users/me` 需要 Bearer JWT，无请求体和查询参数。`data` 直接返回用户信息，不包装在 `user` 字段下。
+`GET /api/users/me` 需要 Bearer JWT，无请求体和查询参数。`data` 直接返回用户信息，不包装在 `user` 字段下。保留 `id/username/nickname/avatarUrl/role`，新增 `bio`（可为 null）和 `interests`（`[{"id":"1","name":"学习"}]`，按 ID 升序，仅启用标签）。
 
 ```http
 GET /api/users/me
@@ -137,10 +139,11 @@ Authorization: Bearer <JWT>
 | 接口 | HTTP 状态 / 业务码 | 场景 |
 | --- | --- | --- |
 | 两个登录接口 | `400 / 40001` | JSON 格式错误、账号或密码缺失、字段类型错误、长度超限 |
-| 两个登录接口 | `401 / 40101` | 账号或密码不正确，或账号不可使用 |
+| 两个登录接口 | `401 / 40101` | 账号或密码不正确，或账号不存在/不可使用（禁用见 40302） |
 | 管理员登录 | `403 / 40301` | 账号密码正确，但账号没有管理员权限 |
 | 两个登录接口 | `415 / 41501` | 请求使用不支持的 `Content-Type`，例如 `text/plain` |
-| 当前用户信息 | `401 / 40101` | 令牌缺失、无效、过期，或账号已禁用 |
+| 当前用户信息 | `401 / 40101` | 令牌缺失、无效、过期或密码已修改 |
+| 登录 / 需登录接口 | `403 / 40302` | 密码正确但账号被禁用，或有效 JWT 所属账号被禁用 |
 | 所有账号接口 | `500 / 50001` | 服务暂时不可用 |
 
 ## 已实现接口
@@ -273,7 +276,7 @@ Authorization: Bearer <JWT>
 | HTTP 状态 | 业务码 | 场景 |
 | --- | --- | --- |
 | `400` | `40001` | JSON 格式或字段类型错误，标题/正文缺失或超限，可选字段超限，图片引用无效，标签无效或已停用，分页或路径 ID 无效 |
-| `401` | `40101` | 缺少有效登录身份、Token 失效或账号被禁用 |
+| `401` | `40101` | 缺少有效登录身份、Token 失效或密码已修改 |
 | `404` | `40401` | 详情对应的印记不存在或不可见 |
 | `415` | `41501` | 发布请求使用不支持的 Content-Type |
 | `422` | `42201` | 标题或正文命中敏感词，页面展示响应 `message` |
@@ -289,7 +292,7 @@ Authorization: Bearer <JWT>
 
 | HTTP 状态 | 业务错误码 | 场景 |
 | --- | --- | --- |
-| `401` | `40101` | 缺少有效 JWT、JWT 已过期或账号已禁用 |
+| `401` | `40101` | 缺少有效 JWT、JWT 已过期或密码已修改 |
 | `403` | `40301` | 当前账号为启用的普通用户 |
 | `500` | `50001` | 服务端异常 |
 
@@ -512,6 +515,54 @@ GET /api/admin/statistics
 | 发起好友申请 / 申请列表 | POST / GET | `/api/friends/requests` | 需登录 |
 | 审批好友申请（通过/拒绝） | PATCH | `/api/friends/requests/{id}` | 需登录 |
 | 好友列表 / 解除好友 | GET / DELETE | `/api/friends`、`/api/friends/{friendId}` | 需登录 |
+
+本批已实现注册、修改密码、资料替换、当前用户扩展及公开主页；关注与好友接口待下一批实现。同频度由 CAX 模块计算，本模块主页不返回虚构同频分数。
+
+#### 注册
+
+`POST /api/auth/register` 公开，JSON 必填字符串 `username/password/nickname`。用户名、昵称去除首尾空白，非空，分别最多 50 个 Unicode 字符。密码保留原样，至少 8 个 Unicode 字符，最多 72 个 UTF-8 字节，不能为空白。角色固定为 `USER`，客户端传入角色不会赋予权限。成功 HTTP 200，`data` 与登录相同（`token` 和 `user`）。密码仅存 BCrypt 哈希。
+
+```json
+{"username":"student_new","password":"example-password","nickname":"新同学"}
+```
+
+字段缺失、类型错误、长度不符返回 `400/40001`；数据库唯一约束拒绝重名返回 `409/40901`。用户名重名遵循数据库排序规则（默认 utf8mb4_unicode_ci）。注册也忽略请求中遗留的 Bearer 令牌。
+
+#### 修改密码
+
+`PUT /api/users/me/password` 需登录，请求：
+
+```json
+{"oldPassword":"old-password","newPassword":"new-password"}
+```
+
+两个字段必须为字符串。原密码非空且最多 72 个 UTF-8 字节；新密码同注册的 8 字符/72 字节限制。成功响应 `{"code":0,"message":"success","data":null}`，客户端清除旧令牌并重新登录。校验原密码后，在同一事务中按原哈希条件更新密码并递增版本，所有旧令牌返回 `401/40101`。原密码错误同样返回 `401/40101`；并发凭据变化返回 `409/40901`，请重新登录重试。输入错误 `400/40001`，禁用账号 `403/40302`。
+
+#### 完整替换资料与兴趣
+
+`PUT /api/users/me/profile` 需登录，采用完整替换语义：昵称必填，省略或 null 的头像、简介会清空；省略或 null 的 `tagIds` 会清空兴趣。
+
+```json
+{"nickname":"小光","avatarUrl":"/uploads/avatar.png","bio":"校园摄影与自习","tagIds":["1","2"]}
+```
+
+昵称去除首尾空白后非空、最多 50 字符。头像、简介仅接受字符串或 null，去除首尾空白后分别最多 500/300 字符；空串按 null 处理。头像支持 HTTP(S)（有主机且无用户信息）或单斜杠开头站内路径，不接受其他协议。`tagIds` 最多 5 项，ID 为正整数 BIGINT 字符串，去重后替换；不存在或停用标签返回 `400/40001`。资料和兴趣在同一事务更新，任何失败整体回滚。成功 `data` 与 `GET /api/users/me` 一致。
+
+```json
+{"code":0,"message":"success","data":{"id":"2","username":"student_a","nickname":"小光","avatarUrl":"/uploads/avatar.png","role":"USER","bio":"校园摄影与自习","interests":[{"id":"1","name":"学习"},{"id":"2","name":"摄影"}]}}
+```
+
+#### 公开主页
+
+`GET /api/users/{id}/profile` 需登录，路径 ID 为正整数 BIGINT。成功例：
+
+```json
+{"code":0,"message":"success","data":{"id":"3","nickname":"小频","avatarUrl":null,"bio":null,"interests":[],"followingCount":1,"followerCount":1,"friendCount":1,"following":true,"followedBy":true,"mutual":true,"friend":true}}
+```
+
+`following/followedBy/friend` 均相对当前访问者，`mutual` 为双向关注。自己访问自己时关系标记均为 false；关系计数仅统计启用账号且排除自己。主页不含用户名、角色、密码、凭据版本。不存在、禁用或不可用用户返回 `404/40401`；无效路径参数 `400/40001`。所有需登录接口共享 `401/40101` 与 `403/40302` 认证约定。
+
+已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。后续 WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
 
 ### 2. 多媒体印记扩展、评分、回响与二级评论
 
