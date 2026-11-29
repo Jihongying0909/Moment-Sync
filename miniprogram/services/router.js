@@ -1,14 +1,38 @@
-// 统一路由表与导航器。自动区分 TabBar 页面与普通页面栈，处理登录后原路径回跳。
+// 统一路由表与导航器（V2 四栏 TabBar + 个人记忆馆 + 拾光助手 + 社交/消息扩展路由）。
+// 自动区分 TabBar 页面与普通页面栈，处理登录后原路径回跳。
+
 const ROUTES = Object.freeze({
+  // 底部四栏 Tab 页
   HOME: '/modules/post/pages/home/index',
+  SOCIAL: '/modules/social/pages/hub/index',
+  CHAT: '/modules/chat/pages/inbox/index',
+  PROFILE: '/pages/profile/index',
+
+  // 核心印记、搜索与账号页
   PUBLISH: '/modules/post/pages/publish/index',
   DETAIL: '/modules/post/pages/detail/index',
   SEARCH: '/modules/search-comment/pages/search/index',
   LOGIN: '/pages/login/index',
-  PROFILE: '/pages/profile/index'
+
+  // 个人记忆馆四件套（段晨鸣）
+  TIMELINE: '/modules/memory/pages/timeline/index',
+  STORIES: '/modules/memory/pages/stories/index',
+  STORY_DETAIL: '/modules/memory/pages/story-detail/index',
+  STORY_EDITOR: '/modules/memory/pages/story-editor/index',
+  CAPSULES: '/modules/memory/pages/capsules/index',
+  ANNUAL_REPORT: '/modules/memory/pages/annual-report/index',
+
+  // 拾光助手 Agent（段晨鸣）
+  AGENT_CHAT: '/modules/agent/pages/chat/index',
+
+  // 预留扩展页路由约定（供江可妮、郑凯柔、吉虹颖接入，对应页面建成后再注册进 app.json）
+  USER_PROFILE: '/pages/user-profile/index',
+  CIRCLE_DETAIL: '/modules/social/pages/circle-detail/index',
+  TOPIC_DETAIL: '/modules/social/pages/topic-detail/index',
+  CHAT_ROOM: '/modules/chat/pages/room/index'
 });
 
-const TAB_PATHS = new Set([ROUTES.HOME, ROUTES.PROFILE]);
+const TAB_PATHS = new Set([ROUTES.HOME, ROUTES.SOCIAL, ROUTES.CHAT, ROUTES.PROFILE]);
 
 function stripQuery(url) {
   return String(url || '').split('?')[0];
@@ -18,7 +42,7 @@ function isTabPath(url) {
   return TAB_PATHS.has(stripQuery(url));
 }
 
-function isValidPostId(id) {
+function isValidEntityId(id) {
   const text = String(id ?? '').trim();
   return /^[1-9]\d*$/.test(text) ? text : '';
 }
@@ -62,13 +86,25 @@ function createRouter(deps = {}) {
     });
   }
 
-  function openHome(options = {}) {
+  function openTab(route, options = {}) {
     if (options.relaunch) {
-      return callWxNav('reLaunch', ROUTES.HOME);
+      return callWxNav('reLaunch', route);
     }
-    return callWxNav('switchTab', ROUTES.HOME).then((ok) => (
-      ok ? true : callWxNav('reLaunch', ROUTES.HOME)
+    return callWxNav('switchTab', route).then((ok) => (
+      ok ? true : callWxNav('reLaunch', route)
     ));
+  }
+
+  function openHome(options = {}) {
+    return openTab(ROUTES.HOME, options);
+  }
+
+  function openSocial(options = {}) {
+    return openTab(ROUTES.SOCIAL, options);
+  }
+
+  function openChat(options = {}) {
+    return openTab(ROUTES.CHAT, options);
   }
 
   function openProfile() {
@@ -77,22 +113,85 @@ function createRouter(deps = {}) {
     ));
   }
 
-  function openPublish() {
-    return callWxNav('navigateTo', ROUTES.PUBLISH);
+  function openPublish(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.PUBLISH}${serializeQuery(query)}`);
   }
 
-  function openSearch() {
-    return callWxNav('navigateTo', ROUTES.SEARCH);
+  function openSearch(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.SEARCH}${serializeQuery(query)}`);
   }
 
   function openDetail(id) {
-    const postId = isValidPostId(id);
+    const postId = isValidEntityId(id);
     if (!postId) {
       const error = new Error('印记 ID 无效');
       error.code = 'INVALID_ID';
       return Promise.reject(error);
     }
     return callWxNav('navigateTo', `${ROUTES.DETAIL}?id=${encodeURIComponent(postId)}`);
+  }
+
+  function openTimeline(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.TIMELINE}${serializeQuery(query)}`);
+  }
+
+  function openStories() {
+    return callWxNav('navigateTo', ROUTES.STORIES);
+  }
+
+  function openStoryDetail(id) {
+    const storyId = isValidEntityId(id);
+    if (!storyId) {
+      const error = new Error('故事集 ID 无效');
+      error.code = 'INVALID_ID';
+      return Promise.reject(error);
+    }
+    return callWxNav('navigateTo', `${ROUTES.STORY_DETAIL}?id=${encodeURIComponent(storyId)}`);
+  }
+
+  function openStoryEditor(id) {
+    if (id !== undefined && id !== null && id !== '') {
+      const storyId = isValidEntityId(id);
+      if (!storyId) {
+        const error = new Error('故事集 ID 无效');
+        error.code = 'INVALID_ID';
+        return Promise.reject(error);
+      }
+      return callWxNav('navigateTo', `${ROUTES.STORY_EDITOR}?id=${encodeURIComponent(storyId)}`);
+    }
+    return callWxNav('navigateTo', ROUTES.STORY_EDITOR);
+  }
+
+  function openCapsules() {
+    return callWxNav('navigateTo', ROUTES.CAPSULES);
+  }
+
+  function openAnnualReport(year) {
+    const query = year ? { year: String(year) } : {};
+    return callWxNav('navigateTo', `${ROUTES.ANNUAL_REPORT}${serializeQuery(query)}`);
+  }
+
+  function openAgentChat(prompt) {
+    const query = prompt ? { prompt: String(prompt) } : {};
+    return callWxNav('navigateTo', `${ROUTES.AGENT_CHAT}${serializeQuery(query)}`);
+  }
+
+  function openUserProfile(id) {
+    const userId = isValidEntityId(id);
+    if (!userId) {
+      const error = new Error('用户 ID 无效');
+      error.code = 'INVALID_ID';
+      return Promise.reject(error);
+    }
+    return callWxNav('navigateTo', `${ROUTES.USER_PROFILE}?id=${encodeURIComponent(userId)}`).then((ok) => {
+      if (!ok) {
+        const api = getWx();
+        if (api && typeof api.showToast === 'function') {
+          api.showToast({ title: '他人主页接入中', icon: 'none' });
+        }
+      }
+      return ok;
+    });
   }
 
   function openLogin() {
@@ -123,10 +222,20 @@ function createRouter(deps = {}) {
     isTabPath,
     currentPageUrl,
     openHome,
+    openSocial,
+    openChat,
     openProfile,
     openPublish,
     openSearch,
     openDetail,
+    openTimeline,
+    openStories,
+    openStoryDetail,
+    openStoryEditor,
+    openCapsules,
+    openAnnualReport,
+    openAgentChat,
+    openUserProfile,
     openLogin,
     redirectAfterLogin
   };

@@ -1,0 +1,79 @@
+<view class="notebook">
+  <view class="inbox-header">
+    <view>
+      <view class="eyebrow">拾光同频 / 即时消息</view>
+      <view class="heading">消息<text class="marker">信箱</text></view>
+    </view>
+    <view class="ws-pill ws-{{wsState}}">{{wsLabel}}</view>
+  </view>
+  <view class="subtitle">好友单聊、拉群对话与站内互动、胶囊到期通知都在这里汇合。</view>
+
+  <view class="segment-bar">
+    <view
+      class="segment-item {{activeTab === 'conversations' ? 'active' : ''}}"
+      data-tab="conversations"
+      bindtap="onSwitchTab"
+    >
+      聊天会话{{chatUnread > 0 ? ' (' + chatUnread + ')' : ''}}
+    </view>
+    <view
+      class="segment-item {{activeTab === 'notifications' ? 'active' : ''}}"
+      data-tab="notifications"
+      bindtap="onSwitchTab"
+    >
+      站内通知{{notificationUnread > 0 ? ' (' + notificationUnread + ')' : ''}}
+    </view>
+  </view>
+
+  <view wx:if="{{!authenticated}}" class="paper state">
+    <view class="state-title">登录后查看聊天与通知</view>
+    <view class="muted">登录后自动连接实时消息服务并同步未读角标。</view>
+    <button class="button primary state-btn" bindtap="onGoLogin">前往登录</button>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{activeTab === 'notifications' && notificationUnread > 0}}" class="notif-toolbar">
+      <text class="muted">未读通知 {{notificationUnread}} 条</text>
+      <button class="button mini-btn" bindtap="onMarkAllRead">一键全部已读</button>
+    </view>
+
+    <view wx:if="{{loading}}" class="paper state">正在同步消息信箱…</view>
+
+    <view wx:elif="{{error}}" class="paper state error">
+      <view>{{error}}</view>
+      <button class="button state-btn" bindtap="loadAll">重试</button>
+    </view>
+
+    <block wx:elif="{{activeTab === 'conversations'}}">
+      <view wx:if="{{conversations.length === 0}}" class="paper state">
+        <view class="state-title">还没有聊天会话</view>
+        <view class="muted">和好友建立联系后即可在此发起单聊或拉群聊。</view>
+      </view>
+      <view wx:else class="msg-list">
+        <view wx:for="{{conversations}}" wx:key="id" class="paper msg-card">
+          <view class="msg-head">
+            <text class="msg-title">{{item.title}}</text>
+            <text wx:if="{{item.unreadCount > 0}}" class="unread-badge">{{item.unreadCount}}</text>
+          </view>
+          <view class="muted msg-preview">{{item.lastMessage}}</view>
+        </view>
+      </view>
+    </block>
+
+    <block wx:else>
+      <view wx:if="{{notifications.length === 0}}" class="paper state">
+        <view class="state-title">暂无站内通知</view>
+        <view class="muted">新的评论回复、好友申请与时光胶囊开启提醒会显示在这里。</view>
+      </view>
+      <view wx:else class="msg-list">
+        <view wx:for="{{notifications}}" wx:key="id" class="paper msg-card {{item.isRead ? '' : 'unread-card'}}">
+          <view class="msg-head">
+            <text class="msg-title">{{item.title}}</text>
+            <text class="muted msg-time">{{item.createdAt}}</text>
+          </view>
+          <view class="muted msg-preview">{{item.content}}</view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

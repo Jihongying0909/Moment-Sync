@@ -1,0 +1,48 @@
+<view class="notebook">
+  <view class="eyebrow">拾光同频 / 校园广场</view>
+  <view class="heading">找到<text class="marker">同频</text>的人</view>
+  <view class="subtitle">加入兴趣圈子、发现校园搭子，和同频同学共享时光线。</view>
+
+  <view class="segment-bar">
+    <view
+      wx:for="{{tabs}}"
+      wx:key="key"
+      class="segment-item {{activeTab === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onSwitchTab"
+    >
+      {{item.label}}
+    </view>
+  </view>
+
+  <view wx:if="{{!authenticated}}" class="paper state">
+    <view class="state-title">登录后解锁同频广场</view>
+    <view class="muted">查看同频圈子、校园搭子与个性化同频推荐。</view>
+    <button class="button primary state-btn" bindtap="onGoLogin">前往登录</button>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{loading}}" class="paper state">正在翻阅同频广场…</view>
+
+    <view wx:elif="{{error}}" class="paper state error">
+      <view>{{error}}</view>
+      <button class="button state-btn" bindtap="loadActiveTab">重新加载</button>
+    </view>
+
+    <view wx:elif="{{items.length === 0}}" class="paper state">
+      <view class="state-title">当前栏目还没有内容</view>
+      <view class="muted">等待圈子、搭子或同频推荐数据就绪，也可以问问拾光助手。</view>
+      <button class="button primary state-btn" bindtap="onOpenAgent">✨ 让拾光助手帮我找同频</button>
+    </view>
+
+    <view wx:else class="hub-list">
+      <view wx:for="{{items}}" wx:key="id" class="paper hub-card">
+        <view class="hub-card-head">
+          <text class="hub-card-title">{{item.title}}</text>
+          <text wx:if="{{item.badge}}" class="hub-badge">{{item.badge}}</text>
+        </view>
+        <view wx:if="{{item.subtitle}}" class="muted hub-card-sub">{{item.subtitle}}</view>
+      </view>
+    </view>
+  </block>
+</view>
