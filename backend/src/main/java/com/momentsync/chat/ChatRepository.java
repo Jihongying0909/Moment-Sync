@@ -28,6 +28,13 @@ class ChatRepository {
                 .param("id", id).query((rs, row) -> conversation(rs)).optional();
     }
 
+    boolean insertDirectIfAbsent(String key) {
+        // Insert before locking lookup: absent unique-key FOR UPDATE reads can deadlock disjoint pairs in one gap.
+        // IGNORE only handles a duplicate canonical key; all other inserted values are valid server constants/defaults.
+        return jdbc.sql("INSERT IGNORE INTO chat_conversation(type,direct_key) VALUES('DIRECT',:key)")
+                .param("key", key).update() == 1;
+    }
+
     Optional<Conversation> direct(String key) {
         return jdbc.sql("SELECT * FROM chat_conversation WHERE direct_key=:key FOR UPDATE")
                 .param("key", key).query((rs, row) -> conversation(rs)).optional();

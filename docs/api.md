@@ -680,7 +680,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 
 群聊 `peer=null`，`ownerId` 为当前群主 ID。没有本轮成员可见消息时 `lastMessage/lastMessageAt=null`。未读数仅统计别人发送、且消息 ID 大于已读位置和加入边界的消息；自己发送的消息不计入未读。历史游标使用独占 `id<beforeId`，分页期间新增消息不会造成旧消息重复或跳过。无下一页时 `nextBeforeId=null`；不使用偏移量分页历史。
 
-私聊使用排序后的 `minId:maxId` 唯一键，用户行锁使并发发起得到同一会话及两条成员记录。解除好友后双方仍可读历史、标已读，列表 `readOnly=true`；发送、再次发起私聊和实时投递均受当前好友关系限制。私聊不能执行群聊管理操作。群聊发送与踢人/退群/邀请使用同一会话行锁；所有写入先按 ID 升序锁用户，再锁会话，不在传输层复制规则。写入授权使用 `ActiveAccounts.requireActiveLocked`、`UserRelationshipService.friendsLocked` 的当前锁定读取（已有事务且已持有全部相关用户锁），成员/名册/加入边界也用当前锁定读取，避免外层 MySQL REPEATABLE READ 旧快照沿用已撤销权限。
+私聊使用排序后的 `minId:maxId` 唯一键，先以服务端固定字段 `INSERT IGNORE`，再对已有行执行当前锁定读取，避免不同好友对在同一唯一索引空隙中先查后插导致死锁。用户行锁使同一好友对并发发起得到同一会话及两条成员记录；仅实际插入成功的事务创建成员并发布会话事件。解除好友后双方仍可读历史、标已读，列表 `readOnly=true`；发送、再次发起私聊和实时投递均受当前好友关系限制。私聊不能执行群聊管理操作。群聊发送与踢人/退群/邀请使用同一会话行锁；所有写入先按 ID 升序锁用户，再锁会话，不在传输层复制规则。写入授权使用 `ActiveAccounts.requireActiveLocked`、`UserRelationshipService.friendsLocked` 的当前锁定读取（已有事务且已持有全部相关用户锁），成员/名册/加入边界也用当前锁定读取，避免外层 MySQL REPEATABLE READ 旧快照沿用已撤销权限。
 
 新邀请、被踢后重新邀请、退群后重新加入均记录加入时当前最大消息 ID，且把初始已读位置设为该边界。历史、最后消息、未读和实时投递仅允许消息 `id>joined_after_message_id`。重新加入只保留**最新一轮成员期间**的可访问历史，上一轮成员期间的消息也不再显示；数据库消息本身保留。重复邀请已有成员不改变这些位置。退群先收集候选成员并按升序锁住候选用户，再锁会话；在当前锁定名册中选择继任者。等待期间若新加入的继任者未在预锁集合中，返回 `409/40901`，不提交退群或群主变化，调用方应在新事务中重试。该流程也适用于等待期间成为群主的退群成员。群主离开时原子转移给当前剩余成员中 ID 最小者（包含禁用账号；禁用期间仍不能操作，恢复后可继续管理）；无人剩余则 owner 置 null、成员清空，群结束且不可访问，原消息不删除。
 
@@ -713,7 +713,7 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 - 第一周 V1 数据库：依次运行 `migrate_v1_to_v2.sql` → 当前 `schema.sql` → `migrate_week2_account.sql`。当前 schema 已创建含加入边界的新聊天表；**不要再运行**聊天增量脚本。
 - 旧 V2 数据库：按需运行一次 `migrate_week2_account.sql`（账号版本列），并运行一次 `migrate_week2_chat.sql`（`chat_member.joined_after_message_id BIGINT NOT NULL DEFAULT 0`）；如果账号升级已完成，只运行聊天增量。增量前应确认列尚不存在，脚本按版本执行一次。存量成员默认边界 0，保留原历史，消息不重写。
 
-聊天集成测试默认使用真实 Spring/JDBC H2。可用 `CHAT_TEST_DB_URL/CHAT_TEST_DB_USER/CHAT_TEST_DB_PASSWORD` 指向专用 MySQL `moment_week2_test_*` 数据库，其他数据库名会被拒绝。测试仅清理自己的聊天和用户夹具关联数据，不清空全库；卡片测试替身只在测试配置注册。
+聊天集成测试默认使用真实 Spring/JDBC H2。可用 `CHAT_TEST_DB_URL/CHAT_TEST_DB_USER/CHAT_TEST_DB_PASSWORD` 指向专用 MySQL `moment_week2_test_*` 数据库，其他数据库名会被拒绝。测试仅清理自己的聊天和用户夹具关联数据，不清空全库；卡片测试替身只在测试配置注册。MySQL 唯一索引并发回归需测试用户具备 `TRIGGER` 权限；启用 binlog 的隔离测试实例需允许创建触发器（如 `log_bin_trust_function_creators=1`）。该回归只使用测试私有门控触发器和命名锁，均在 finally 中清理。
 
 #### 站内通知（已实现）
 

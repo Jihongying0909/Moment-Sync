@@ -45,12 +45,9 @@ public class ChatConversations {
         accounts.requireActiveLocked(viewer);
         access.requireFriendLocked(viewer, peer);
         String key = Math.min(viewer, peer) + ":" + Math.max(viewer, peer);
-        var existing = repository.direct(key);
-        long id;
-        if (existing.isPresent()) {
-            id = existing.orElseThrow().id();
-        } else {
-            id = repository.create("DIRECT", key, null, null);
+        boolean created = repository.insertDirectIfAbsent(key);
+        long id = repository.direct(key).orElseThrow(ChatAccess::missing).id();
+        if (created) {
             repository.addMember(id, viewer, "MEMBER", 0);
             repository.addMember(id, peer, "MEMBER", 0);
             events.publishEvent(new ChatConversationsChanged(List.of(viewer, peer)));
