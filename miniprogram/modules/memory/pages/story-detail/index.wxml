@@ -1,0 +1,133 @@
+<view class="notebook">
+  <view wx:if="{{loading && !story}}" class="paper state">正在翻开故事集…</view>
+
+  <view wx:elif="{{error && !story}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadStory">重新加载</button>
+  </view>
+
+  <block wx:elif="{{story}}">
+    <view class="paper story-hero">
+      <image wx:if="{{story.coverUrl}}" class="hero-cover" src="{{story.coverUrl}}" mode="aspectFill" />
+      <view class="hero-body">
+        <view class="hero-top">
+          <text class="badge">{{story.visibilityLabel}}</text>
+          <text class="muted">共 {{story.posts.length}} 篇印记</text>
+        </view>
+        <view class="hero-title">{{story.title}}</view>
+        <view wx:if="{{story.description}}" class="muted hero-desc">{{story.description}}</view>
+
+        <view wx:if="{{story.isOwner}}" class="hero-actions">
+          <button class="button mini-btn" bindtap="onEditStory">编辑信息</button>
+          <button class="button danger mini-btn" disabled="{{busyAction}}" bindtap="onDeleteStory">删除故事集</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 好友共建区 -->
+    <view class="section-header">
+      <text class="section-title">共建协作者 ({{story.collaborators.length}})</text>
+      <view wx:if="{{story.isOwner}}" class="section-action" bindtap="onToggleFriendPanel">
+        {{friendPanelOpen ? '收起' : '＋ 邀请好友共建'}}
+      </view>
+    </view>
+
+    <view class="paper collab-card">
+      <view wx:if="{{story.collaborators.length === 0}}" class="muted">
+        当前为个人故事集，创建者可邀请好友一起添加与编排印记。
+      </view>
+      <view wx:else class="collab-chips">
+        <view wx:for="{{story.collaborators}}" wx:key="userId" class="collab-chip">
+          <text class="collab-avatar">{{item.initial}}</text>
+          <text class="collab-name">{{item.nickname}}</text>
+          <text
+            wx:if="{{story.isOwner}}"
+            class="collab-remove"
+            data-userid="{{item.userId}}"
+            bindtap="onRemoveCollaborator"
+          >×</text>
+        </view>
+      </view>
+
+      <view wx:if="{{friendPanelOpen}}" class="sub-panel">
+        <view class="sub-panel-title">从好友中选择协作者</view>
+        <view wx:if="{{friendsLoading}}" class="muted">正在加载好友列表…</view>
+        <view wx:elif="{{friendsError}}" class="error">{{friendsError}}</view>
+        <view wx:elif="{{friends.length === 0}}" class="muted">还没有已添加的好友，先去同频广场认识新同学吧。</view>
+        <view wx:else class="picker-list">
+          <view wx:for="{{friends}}" wx:key="userId" class="picker-row">
+            <text class="picker-name">{{item.nickname}}</text>
+            <text wx:if="{{item.joined}}" class="muted">已在共建</text>
+            <button
+              wx:else
+              class="button primary mini-btn"
+              disabled="{{busyAction}}"
+              data-userid="{{item.userId}}"
+              bindtap="onAddCollaborator"
+            >邀请</button>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 收录的印记编排区 -->
+    <view class="section-header">
+      <text class="section-title">收录印记</text>
+      <view wx:if="{{story.canEdit}}" class="section-action" bindtap="onTogglePostPanel">
+        {{postPanelOpen ? '收起' : '＋ 添加印记'}}
+      </view>
+    </view>
+
+    <view wx:if="{{postPanelOpen}}" class="paper sub-panel-standalone">
+      <view class="sub-panel-title">从我的时光轴选择要收录的印记</view>
+      <view wx:if="{{postsLoading}}" class="muted">正在加载个人印记…</view>
+      <view wx:elif="{{postsError}}" class="error">{{postsError}}</view>
+      <view wx:elif="{{candidatePosts.length === 0}}" class="muted">暂无可收录的个人印记。</view>
+      <view wx:else class="picker-list">
+        <view wx:for="{{candidatePosts}}" wx:key="id" class="picker-row">
+          <view class="picker-post-info">
+            <view class="picker-name">{{item.title}}</view>
+            <view class="muted picker-date">{{item.displayDate}}</view>
+          </view>
+          <text wx:if="{{item.added}}" class="muted">已收录</text>
+          <button
+            wx:else
+            class="button primary mini-btn"
+            disabled="{{busyAction}}"
+            data-postid="{{item.id}}"
+            bindtap="onAddPostToStory"
+          >收录</button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{story.posts.length === 0}}" class="paper state">
+      <view class="state-title">这本故事集还是空的</view>
+      <view class="muted">点击上方「＋ 添加印记」，把校园里的精彩瞬间串成完整故事。</view>
+    </view>
+
+    <view wx:else class="card-stack">
+      <view wx:for="{{story.posts}}" wx:key="id" class="paper post-item">
+        <view class="post-click-area" data-id="{{item.id}}" bindtap="onOpenPost">
+          <view class="post-head">
+            <text class="post-order">#{{index + 1}}</text>
+            <text class="post-title">{{item.title}}</text>
+          </view>
+          <view wx:if="{{item.excerpt}}" class="muted post-excerpt">{{item.excerpt}}</view>
+          <image wx:if="{{item.imageUrl}}" class="post-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
+          <view class="post-meta muted">
+            <text>{{item.displayDate}}</text>
+            <text wx:if="{{item.campusLocation}}"> · 📍 {{item.campusLocation}}</text>
+          </view>
+        </view>
+        <view wx:if="{{story.canEdit}}" class="post-remove-row">
+          <text
+            class="remove-link"
+            data-postid="{{item.id}}"
+            bindtap="onRemovePostFromStory"
+          >从故事集移出</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

@@ -1,0 +1,137 @@
+/* 个人记忆馆公共手账样式（延续全局 #f7f3e8 / #fffdf6 / #4d5146 / #dce7cf / #f2e4ad / #e5987e 规范） */
+
+.memory-tabs {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 24rpx;
+}
+.memory-tab {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 6rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  background: #fffdf6;
+  color: #5b5f54;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.memory-tab.active {
+  background: #dce7cf;
+  color: #26301f;
+  box-shadow: 3rpx 3rpx 0 #4d5146;
+}
+
+.section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 26rpx 4rpx 14rpx;
+}
+.section-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #2d3029;
+}
+.section-sub {
+  font-size: 22rpx;
+  color: #77796e;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 20rpx;
+}
+.pill {
+  padding: 10rpx 20rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #fffdf6;
+  color: #4d5146;
+  font-size: 24rpx;
+}
+.pill.active {
+  background: #f2e4ad;
+  color: #26301f;
+  font-weight: 600;
+}
+
+.badge {
+  display: inline-block;
+  padding: 4rpx 14rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #dce7cf;
+  color: #26301f;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+.badge-warm {
+  background: #f2e4ad;
+}
+.badge-coral {
+  background: #e5987e;
+  color: #fffdf6;
+}
+
+.card-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
+}
+
+.state-title {
+  margin-bottom: 10rpx;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.state-btn {
+  margin-top: 22rpx;
+}
+
+.mini-btn {
+  width: auto;
+  height: 60rpx;
+  line-height: 56rpx;
+  padding: 0 22rpx;
+  font-size: 24rpx;
+}
+
+.form-label {
+  margin: 18rpx 0 10rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #2d3029;
+}
+.form-input {
+  width: 100%;
+  height: 82rpx;
+  line-height: 82rpx;
+  box-sizing: border-box;
+  padding: 0 22rpx;
+  background: #ffffff;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  color: #302d28;
+  font-size: 28rpx;
+}
+.form-textarea-box {
+  padding: 16rpx 20rpx;
+  background: #ffffff;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  box-sizing: border-box;
+}
+.form-textarea {
+  display: block;
+  width: 100%;
+  min-height: 140rpx;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #302d28;
+  font-size: 28rpx;
+  line-height: 42rpx;
+}
