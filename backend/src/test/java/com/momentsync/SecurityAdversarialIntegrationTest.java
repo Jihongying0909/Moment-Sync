@@ -1,6 +1,7 @@
 package com.momentsync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 import java.nio.charset.StandardCharsets;
@@ -49,7 +50,7 @@ class SecurityAdversarialIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired JwtTokenService tokens;
     @Autowired ObjectMapper json;
-    private final List<Long> registeredIds = new ArrayList<>();
+    private final Map<Long, String> ownedUsers = new LinkedHashMap<>();
     private int requests;
     private int generated;
     private int totalRequests;
@@ -77,11 +78,17 @@ class SecurityAdversarialIntegrationTest {
     void ownUsers() {
         requests = 0;
         generated = 0;
+        assertThat(ownedUsers).as("previous fixture ownership must be released").isEmpty();
+        // Complete the read-only preflight before acquiring any IDs. Failed setup owns nothing.
         for (long id = 6001; id <= 6006; id++) {
-            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=?", Integer.class, id))
-                    .as("reserved security fixture ID %s must be unused", id).isZero();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? OR username=?", Integer.class, id, "security-test-" + id))
+                    .as("reserved security fixture ID %s and username must be unused", id).isZero();
+        }
+        for (long id = 6001; id <= 6006; id++) {
+            String username = "security-test-" + id;
             jdbc.update("INSERT INTO `user`(id,username,password_hash,nickname,role,status,bio) VALUES(?,?,'unusable-test-hash',?,'USER','ACTIVE',?)",
-                    id, "security-test-" + id, "同学" + id, "private-account-marker-" + id);
+                    id, username, "同学" + id, "private-account-marker-" + id);
+            ownedUsers.put(id, username);
         }
         jdbc.update("INSERT INTO friendship(user_id,friend_id) VALUES(6001,6002),(6002,6001)");
     }
@@ -90,20 +97,48 @@ class SecurityAdversarialIntegrationTest {
     void cleanOwnRowsAndReport(TestInfo test) {
         System.out.printf("ADVERSARIAL seed=%d test=%s generated=%d requests=%d totalRequests=%d%n",
                 SEED, test.getDisplayName(), generated, requests, totalRequests);
-        List<Long> conversations = jdbc.queryForList("SELECT id FROM chat_conversation WHERE owner_id BETWEEN 6001 AND 6006 OR direct_key='6001:6002'", Long.class);
-        for (long id : conversations) {
-            jdbc.update("DELETE FROM chat_message WHERE conversation_id=?", id);
-            jdbc.update("DELETE FROM chat_member WHERE conversation_id=?", id);
-            jdbc.update("DELETE FROM chat_conversation WHERE id=?", id);
+        cleanOwnRows();
+    }
+
+    private void cleanOwnRows() {
+        // In particular, JUnit also invokes @AfterEach when @BeforeEach preflight fails.
+        if (ownedUsers.isEmpty()) return;
+        for (var user : ownedUsers.entrySet()) {
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND username=?", Integer.class, user.getKey(), user.getValue()))
+                    .as("cleanup must still own exact account %s", user.getKey()).isEqualTo(1);
         }
-        jdbc.update("DELETE FROM notification WHERE user_id BETWEEN 6001 AND 6006 OR actor_id BETWEEN 6001 AND 6006");
-        jdbc.update("DELETE FROM friend_request WHERE sender_id BETWEEN 6001 AND 6006 OR receiver_id BETWEEN 6001 AND 6006");
-        jdbc.update("DELETE FROM friendship WHERE user_id BETWEEN 6001 AND 6006 OR friend_id BETWEEN 6001 AND 6006");
-        jdbc.update("DELETE FROM user_follow WHERE follower_id BETWEEN 6001 AND 6006 OR followee_id BETWEEN 6001 AND 6006");
-        jdbc.update("DELETE FROM user_interest_tag WHERE user_id BETWEEN 6001 AND 6006");
-        jdbc.update("DELETE FROM `user` WHERE id BETWEEN 6001 AND 6006 AND username LIKE 'security-test-%'");
-        for (long id : registeredIds) jdbc.update("DELETE FROM `user` WHERE id=? AND username LIKE 'security-test-reg-%'", id);
-        registeredIds.clear();
+        for (long user : ownedUsers.keySet()) {
+            List<Long> conversations = jdbc.queryForList("SELECT c.id FROM chat_conversation c WHERE c.owner_id=? OR EXISTS(SELECT 1 FROM chat_member m WHERE m.conversation_id=c.id AND m.user_id=?)", Long.class, user, user);
+            for (long id : conversations) {
+                jdbc.update("DELETE FROM chat_message WHERE conversation_id=?", id);
+                jdbc.update("DELETE FROM chat_member WHERE conversation_id=?", id);
+                jdbc.update("DELETE FROM chat_conversation WHERE id=?", id);
+            }
+            jdbc.update("DELETE FROM notification WHERE user_id=? OR actor_id=?", user, user);
+            jdbc.update("DELETE FROM friend_request WHERE sender_id=? OR receiver_id=?", user, user);
+            jdbc.update("DELETE FROM friendship WHERE user_id=? OR friend_id=?", user, user);
+            jdbc.update("DELETE FROM user_follow WHERE follower_id=? OR followee_id=?", user, user);
+            jdbc.update("DELETE FROM user_interest_tag WHERE user_id=?", user);
+        }
+        for (var user : ownedUsers.entrySet()) jdbc.update("DELETE FROM `user` WHERE id=? AND username=?", user.getKey(), user.getValue());
+        ownedUsers.clear();
+    }
+
+    @Test
+    void failedPreflightAtTheLastReservedIdAcquiresNothingAndCleanupPreservesExistingRows() {
+        jdbc.update("DELETE FROM friendship WHERE user_id IN (6001,6002)");
+        for (long id = 6001; id <= 6005; id++) {
+            jdbc.update("DELETE FROM `user` WHERE id=? AND username=?", id, ownedUsers.get(id));
+            ownedUsers.remove(id);
+        }
+        var before = state();
+        var failedFixture = new SecurityAdversarialIntegrationTest();
+        failedFixture.jdbc = jdbc;
+        assertThatThrownBy(failedFixture::ownUsers).isInstanceOf(AssertionError.class)
+                .hasMessageContaining("6006");
+        assertThat(failedFixture.ownedUsers).isEmpty();
+        failedFixture.cleanOwnRows();
+        assertThat(state()).as("failed preflight and cleanup must leave preexisting ID 6006 and every other row unchanged").isEqualTo(before);
     }
 
     @Test
@@ -150,17 +185,21 @@ class SecurityAdversarialIntegrationTest {
             body.put("password", "local-test-password");
             body.put("nickname", "本地测试");
             body.put("role", List.of("ADMIN", "ROLE_ADMIN", Map.of("name", "ADMIN")).get(i));
+            body.put("status", List.of("DISABLED", "DELETED", Map.of("name", "DISABLED")).get(i));
             body.put("id", "6002");
             body.put("admin", true);
             body.put("authorities", List.of("ROLE_ADMIN"));
             body.put("credential_version", 999);
+            String username = body.get("username").toString();
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE username=?", Integer.class, username)).isZero();
             JsonNode reply = request(post("/api/auth/register").contentType("application/json").content(json.writeValueAsString(body)), 200, "registration spoof=" + i).path("data");
             long id = reply.path("user").path("id").asLong();
-            registeredIds.add(id);
+            assertThat(jdbc.queryForObject("SELECT username FROM `user` WHERE id=?", String.class, id)).isEqualTo(username);
+            ownedUsers.put(id, username);
             assertThat(id).isGreaterThan(6006);
             assertThat(reply.path("user").path("role").asText()).isEqualTo("USER");
-            assertThat(jdbc.queryForMap("SELECT role,credential_version FROM `user` WHERE id=?", id))
-                    .containsEntry("role", "USER");
+            assertThat(jdbc.queryForMap("SELECT role,status,credential_version FROM `user` WHERE id=?", id))
+                    .containsEntry("role", "USER").containsEntry("status", "ACTIVE");
             assertThat(jdbc.queryForObject("SELECT credential_version FROM `user` WHERE id=?", Long.class, id)).isZero();
             request(get("/api/admin/users").header("Authorization", "Bearer " + reply.path("token").asText()), 403, "registered user cannot become admin");
         }
