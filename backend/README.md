@@ -113,7 +113,7 @@ Spring 配置前缀 `moment.chat.websocket` 的可调项如下；均须为正整
 | `maintenance-interval-ms` | 1000 | 超时与到期回收间隔 |
 | `max-payload-bytes` | 16384 | 完整文本消息上限，包含分片和 UTF-8 检查 |
 | `send-buffer-bytes` | 65536 | 每连接并发发送缓冲上限 |
-| `send-timeout-ms` | 5000 | 慢连接发送限制 |
+| `send-timeout-ms` | 5000 | Tomcat 原生单次阻塞发送上限，同时用于并发发送超时检查 |
 
 提交后推送使用固定 2 个线程和 256 个排队任务，满队列丢弃提示并记录通用日志；失败连接不阻止其他接收者投递。连接状态与事件分发目前限单应用实例。客户端按服务端消息 ID 去重，断线重连后先认证，再通过 HTTP 补历史和列表/未读数。ACK 和 MESSAGE 到达顺序不固定。网络不稳时继续使用 HTTP 发送、历史、标已读；不要在不知道发送是否成功时盲目重发，以免重复消息。
 
@@ -122,7 +122,7 @@ Spring 配置前缀 `moment.chat.websocket` 的可调项如下；均须为正整
 ### WebSocket 集成测试
 
 ```bash
-mvn -f backend/pom.xml -Dtest=ChatWebSocketIntegrationTest,ChatWebSocketPostCardIntegrationTest test
+mvn -f backend/pom.xml -Dtest=ChatWebSocketIntegrationTest,ChatWebSocketPostCardIntegrationTest,ChatWebSocketNativeLimitsIntegrationTest test
 ```
 
 测试会启动绑定 `127.0.0.1` 的随机端口真实服务，通过 JDK HttpClient WebSocket 客户端验证首帧鉴权、JWT/账号撤销、跨用户访问、多人并发推送、HTTP 发送推送、已读/通知计数、回滚、排队期间踢人/退群/重新入群/解除好友、每接收者卡片隐藏、格式/大小/Origin/连接上限和队列满时恢复。

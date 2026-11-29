@@ -12,6 +12,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.momentsync.web.ApiException;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
+import jakarta.websocket.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -20,12 +21,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.NativeWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 
 /** Owns admission, atomic identity binding, bounded writes, and connection cleanup. */
 @Component
 class ChatSocketSessions {
     private static final Logger log = LoggerFactory.getLogger(ChatSocketSessions.class);
+    private static final String BLOCKING_SEND_TIMEOUT = "org.apache.tomcat.websocket.BLOCKING_SEND_TIMEOUT";
     private final Map<String, Connection> connections = new HashMap<>();
     private final ChatSocketLimits limits;
     private final ChatSocketAuthentication authentication;
@@ -49,6 +52,13 @@ class ChatSocketSessions {
     boolean register(WebSocketSession session) {
         session.setTextMessageSizeLimit(limits.maxPayloadBytes());
         session.setBinaryMessageSizeLimit(limits.maxPayloadBytes());
+        // The decorator checks elapsed time on contention; Tomcat must also bound a lone blocking write.
+        if (session instanceof NativeWebSocketSession nativeSession) {
+            Session transport = nativeSession.getNativeSession(Session.class);
+            if (transport != null) {
+                transport.getUserProperties().put(BLOCKING_SEND_TIMEOUT, (long) limits.sendTimeoutMs());
+            }
+        }
         synchronized (connections) {
             if (connections.size() < limits.maxConnections()) {
                 connections.put(session.getId(), new Connection(session, limits));
