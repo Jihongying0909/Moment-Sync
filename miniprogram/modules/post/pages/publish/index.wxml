@@ -14,6 +14,11 @@
     </view>
     <view class="counter">{{contentLength}} / 2000</view>
 
+    <view class="polish-bar">
+      <text class="muted polish-hint">想润色表达或自动推荐标签、心情？</text>
+      <button class="button polish-btn" disabled="{{submitting || uploading}}" bindtap="onOpenPolish">✨ 拾光润色</button>
+    </view>
+
     <view class="divider"></view>
 
     <media-picker path="{{imagePath}}" disabled="{{submitting}}" bind:change="onImageChange" bind:error="onImageError" />
@@ -36,4 +41,15 @@
     {{uploading ? '上传图片中…' : (submitting ? '发布中…' : '发布印记')}}
   </button>
   <view class="muted submit-note">发布失败时内容会保留，可直接重试。</view>
+
+  <polish-modal
+    visible="{{polishVisible}}"
+    title="{{title}}"
+    content="{{content}}"
+    mood="{{mood}}"
+    campus-location="{{campusLocation}}"
+    tag-ids="{{tagIds}}"
+    bind:close="onClosePolish"
+    bind:apply="onApplyPolish"
+  />
 </view>

@@ -1,0 +1,130 @@
+.polish-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 900;
+  background: rgba(38, 48, 31, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24rpx;
+  box-sizing: border-box;
+}
+.polish-dialog {
+  width: 100%;
+  max-height: 82vh;
+  padding: 28rpx 24rpx 24rpx;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+.polish-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-bottom: 18rpx;
+  border-bottom: 2rpx dashed #cdd2c5;
+}
+.polish-eyebrow {
+  font-size: 22rpx;
+  color: #77796e;
+}
+.polish-heading {
+  margin-top: 4rpx;
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #26301f;
+}
+.polish-close {
+  font-size: 44rpx;
+  line-height: 1;
+  color: #5b5f54;
+  padding: 0 8rpx;
+}
+.polish-state {
+  padding: 40rpx 12rpx;
+  text-align: center;
+}
+.retry-btn {
+  margin-top: 20rpx;
+}
+.polish-body {
+  max-height: 54vh;
+  padding: 18rpx 0;
+}
+.mode-note {
+  margin-bottom: 14rpx;
+  font-size: 22rpx;
+}
+.moderation-box {
+  padding: 16rpx 18rpx;
+  margin-bottom: 18rpx;
+  border: 2rpx solid #9e3d2b;
+  border-radius: 12rpx;
+  background: #fdf0ec;
+}
+.mod-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #9e3d2b;
+}
+.mod-text {
+  margin-top: 6rpx;
+  font-size: 24rpx;
+  color: #5a261c;
+}
+.preview-block {
+  margin-bottom: 18rpx;
+}
+.preview-label {
+  margin-bottom: 8rpx;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #506346;
+}
+.preview-value {
+  padding: 16rpx 18rpx;
+  border: 2rpx dashed #b8bdaf;
+  border-radius: 12rpx;
+  background: #f7f3e8;
+  color: #2d3029;
+  line-height: 1.6;
+}
+.title-val {
+  font-size: 28rpx;
+  font-weight: 700;
+}
+.content-val {
+  font-size: 26rpx;
+  white-space: pre-wrap;
+}
+.rec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+}
+.rec-chip {
+  padding: 6rpx 16rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #dce7cf;
+  font-size: 22rpx;
+  color: #26301f;
+}
+.rec-mood {
+  background: #f2e4ad;
+}
+.rec-circle {
+  background: #fffdf6;
+}
+.polish-footer {
+  display: flex;
+  gap: 16rpx;
+  padding-top: 18rpx;
+  border-top: 2rpx dashed #cdd2c5;
+}
+.foot-btn {
+  flex: 1;
+}

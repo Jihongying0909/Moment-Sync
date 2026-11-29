@@ -1,0 +1,140 @@
+<view class="notebook agent-page">
+  <view class="eyebrow">拾光同频 / 智能陪伴</view>
+  <view class="heading">拾光<text class="marker">助手</text></view>
+  <view class="subtitle">自然语言检索校园印记、整理故事集草稿、发现同频同学。</view>
+
+  <view class="quick-list">
+    <view
+      wx:for="{{quickPrompts}}"
+      wx:key="*this"
+      class="quick-chip"
+      data-prompt="{{item}}"
+      bindtap="onTapQuickPrompt"
+    >
+      ✨ {{item}}
+    </view>
+  </view>
+
+  <view class="chat-stream">
+    <view
+      wx:for="{{messages}}"
+      wx:key="id"
+      class="msg-row {{item.role === 'user' ? 'msg-user' : 'msg-assistant'}}"
+    >
+      <view class="paper bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}}">
+        <view class="bubble-text">{{item.content}}</view>
+        <view wx:if="{{item.fallbackMode}}" class="muted fallback-tag">本地规则模式回复</view>
+
+        <!-- 检索到的印记卡片 -->
+        <view wx:if="{{item.posts && item.posts.length > 0}}" class="sub-cards">
+          <view class="sub-caption">检索到的校园印记</view>
+          <view
+            wx:for="{{item.posts}}"
+            wx:for-item="post"
+            wx:key="id"
+            class="mini-card"
+            data-id="{{post.id}}"
+            bindtap="onOpenPost"
+          >
+            <view class="mini-card-title">{{post.title}}</view>
+            <view wx:if="{{post.excerpt}}" class="muted mini-card-sub">{{post.excerpt}}</view>
+            <view class="muted mini-card-meta">
+              <text>{{post.displayDate}}</text>
+              <text wx:if="{{post.campusLocation}}"> · 📍 {{post.campusLocation}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 同频同学推荐卡片（需显式确认关注） -->
+        <view wx:if="{{item.similarUsers && item.similarUsers.length > 0}}" class="sub-cards">
+          <view class="sub-caption">推荐同频同学</view>
+          <view
+            wx:for="{{item.similarUsers}}"
+            wx:for-item="buddy"
+            wx:key="userId"
+            class="mini-card buddy-card"
+          >
+            <view class="buddy-info" data-userid="{{buddy.userId}}" bindtap="onOpenUser">
+              <view class="buddy-top">
+                <text class="mini-card-title">{{buddy.nickname}}</text>
+                <text wx:if="{{buddy.similarityPercent > 0}}" class="sim-badge">同频 {{buddy.similarityPercent}}%</text>
+              </view>
+              <view wx:if="{{buddy.reason}}" class="muted mini-card-sub">{{buddy.reason}}</view>
+            </view>
+            <button
+              class="button {{buddy.followed ? '' : 'primary'}} follow-btn"
+              disabled="{{buddy.followed || buddy.followingBusy}}"
+              data-msgid="{{item.id}}"
+              data-userid="{{buddy.userId}}"
+              bindtap="onConfirmFollow"
+            >
+              {{buddy.followed ? '已关注' : (buddy.followingBusy ? '处理中…' : '确认关注')}}
+            </button>
+          </view>
+        </view>
+
+        <!-- 故事集草稿确认卡（绝不自动保存，需用户确认后调用 POST /api/stories） -->
+        <view wx:if="{{item.storyDraft}}" class="draft-card">
+          <view class="draft-badge">📖 故事集草稿 · 待确认创建</view>
+          <view class="draft-label">标题（可修改）</view>
+          <input
+            class="draft-input"
+            value="{{item.storyDraft.title}}"
+            disabled="{{item.storyDraft.status !== 'draft'}}"
+            data-msgid="{{item.id}}"
+            bindinput="onDraftTitleInput"
+          />
+          <view wx:if="{{item.storyDraft.description}}" class="muted draft-desc">
+            {{item.storyDraft.description}}
+          </view>
+          <view class="muted draft-count">
+            拟收录 {{item.storyDraft.postIds.length}} 篇印记
+          </view>
+          <view wx:if="{{item.storyDraft.postTitles && item.storyDraft.postTitles.length > 0}}" class="draft-titles">
+            <text wx:for="{{item.storyDraft.postTitles}}" wx:for-item="pt" wx:key="*this" class="draft-title-tag">· {{pt}}</text>
+          </view>
+
+          <button
+            wx:if="{{item.storyDraft.status !== 'saved'}}"
+            class="button primary draft-btn"
+            loading="{{item.storyDraft.status === 'saving'}}"
+            disabled="{{item.storyDraft.status === 'saving'}}"
+            data-msgid="{{item.id}}"
+            bindtap="onConfirmCreateStory"
+          >
+            {{item.storyDraft.status === 'saving' ? '正在创建故事集…' : '确认创建故事集'}}
+          </button>
+          <button
+            wx:else
+            class="button draft-btn"
+            data-storyid="{{item.storyDraft.savedStoryId}}"
+            bindtap="onOpenSavedStory"
+          >
+            ✓ 已创建 · 查看故事集 →
+          </button>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{sending}}" class="paper state sending-box">拾光助手正在翻阅记忆并整理回复…</view>
+    <view wx:if="{{error}}" class="paper state error">{{error}}</view>
+  </view>
+
+  <view class="composer-bar">
+    <input
+      class="composer-input"
+      value="{{inputText}}"
+      maxlength="500"
+      confirm-type="send"
+      placeholder="例如：帮我整理本月摄影印记成故事集…"
+      placeholder-style="color:#95988b;font-size:26rpx;"
+      bindinput="onInput"
+      bindconfirm="onSend"
+    />
+    <button
+      class="button primary composer-send"
+      disabled="{{sending || !inputText}}"
+      bindtap="onSend"
+    >发送</button>
+  </view>
+</view>

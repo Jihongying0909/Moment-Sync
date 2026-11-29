@@ -1,13 +1,18 @@
-// 拾光同频微信小程序宿主入口。
-// 统一初始化环境、鉴权、网络网关、配置缓存与页面路由，并向印记模块与搜索评论模块注入同一套公共适配器。
+// 拾光同频微信小程序宿主入口（V2 完整版）。
+// 统一初始化环境、鉴权、网络网关、配置缓存、WebSocket 实时通信、未读角标与页面路由，
+// 并向印记、搜索评论、个人记忆馆与拾光助手子模块注入同一套公共适配器。
 
 const { resolveEnv } = require('./config/env');
 const { createRouter } = require('./services/router');
 const { createAuthService } = require('./services/auth');
 const { createHttpClient } = require('./services/request');
 const { createConfigService } = require('./services/config');
+const { createWsClient } = require('./services/ws');
+const { createUnreadService } = require('./services/unread');
 const postClient = require('./modules/post/services/client');
 const interactionClient = require('./modules/search-comment/services/client');
+const memoryClient = require('./modules/memory/services/client');
+const agentClient = require('./modules/agent/services/client');
 
 function bootstrapHost(overrides = {}) {
   const env = resolveEnv(overrides);
@@ -29,13 +34,33 @@ function bootstrapHost(overrides = {}) {
     ttlMs: overrides.configTtlMs,
     now: overrides.now
   });
+  const unread = overrides.unread || createUnreadService({
+    http,
+    auth,
+    wx: overrides.wx
+  });
+  const ws = overrides.ws || createWsClient({
+    wsBaseUrl: env.wsBaseUrl,
+    auth,
+    wx: overrides.wx,
+    onPoll: () => unread.refresh()
+  });
+
+  ws.onMessage((frame) => {
+    unread.applyWsEvent(frame);
+  });
 
   auth.bind({
     router,
-    onSessionClear: () => config.invalidate()
+    onSessionClear: () => {
+      config.invalidate();
+      ws.disconnect('session_cleared');
+      unread.reset();
+    }
   });
   http.configure({ baseUrl: env.apiBaseUrl, auth });
   config.bind({ http });
+  unread.bind({ http, auth });
 
   const sharedAdapters = {
     baseUrl: env.apiBaseUrl,
@@ -52,12 +77,40 @@ function bootstrapHost(overrides = {}) {
     loadLocations: () => config.listLocations(),
     openHome: () => router.openHome({ relaunch: true }),
     openPublish: () => router.openPublish(),
-    openSearch: () => router.openSearch()
+    openSearch: () => router.openSearch(),
+    openAgentChat: () => router.openAgentChat()
   }));
 
   interactionClient.configure(sharedAdapters);
 
-  return { env, router, auth, http, config };
+  memoryClient.configure({
+    request: (opts) => http.request(opts),
+    uploadImage: (filePath) => http.uploadImage(filePath),
+    getUser: () => auth.getUser(),
+    openPost: (id) => router.openDetail(id),
+    openStoryDetail: (id) => router.openStoryDetail(id),
+    openStoryEditor: (id) => router.openStoryEditor(id),
+    openUserProfile: (id) => router.openUserProfile(id)
+  });
+
+  agentClient.configure({
+    request: (opts) => http.request(opts),
+    openPost: (id) => router.openDetail(id),
+    openStoryDetail: (id) => router.openStoryDetail(id),
+    openUserProfile: (id) => router.openUserProfile(id)
+  });
+
+  return {
+    env,
+    router,
+    auth,
+    http,
+    config,
+    ws,
+    unread,
+    memory: memoryClient,
+    agent: agentClient
+  };
 }
 
 let activeServices = null;
@@ -83,6 +136,12 @@ if (typeof App === 'function') {
     onLaunch() {
       activeServices = bootstrapHost();
       this.globalData.services = activeServices;
+    },
+    onShow() {
+      const services = this.globalData.services || activeServices;
+      if (services && services.auth && services.auth.isAuthenticated()) {
+        services.unread.refresh().catch(() => {});
+      }
     }
   });
 }
