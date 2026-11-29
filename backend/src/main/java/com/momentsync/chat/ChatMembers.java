@@ -55,15 +55,19 @@ public class ChatMembers {
 
     @Transactional
     public void leave(long viewer, long conversationId) {
-        var conversation = access.mutation(viewer, conversationId, List.of());
+        // Prelock every observed successor before the conversation: owner_id's FK also locks its user row.
+        // Gather for every leaver, because ownership may transfer to them while they wait for these locks.
+        List<Long> candidates = repository.memberIds(conversationId);
+        var conversation = access.mutation(viewer, conversationId, candidates);
         ChatAccess.group(conversation);
         List<Long> previous = repository.memberIds(conversationId, true);
-        repository.removeMember(conversationId, viewer);
-        if (Long.valueOf(viewer).equals(conversation.owner())) {
-            List<Long> remaining = repository.memberIds(conversationId, true);
-            Long next = remaining.isEmpty() ? null : remaining.get(0);
-            repository.transferOwner(conversationId, next);
+        Long next = previous.stream().filter(id -> id != viewer).findFirst().orElse(null);
+        boolean leavingOwner = Long.valueOf(viewer).equals(conversation.owner());
+        if (leavingOwner && next != null && !candidates.contains(next)) {
+            throw new ApiException(409, 40901, "群成员已变化，请重试退群");
         }
+        repository.removeMember(conversationId, viewer);
+        if (leavingOwner) repository.transferOwner(conversationId, next);
         changed(previous);
     }
 

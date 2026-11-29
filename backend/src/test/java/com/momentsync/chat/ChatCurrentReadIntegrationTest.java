@@ -4,6 +4,10 @@ import java.sql.Connection;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import com.momentsync.user.UserLocks;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.concurrent.TimeUnit;
 import com.momentsync.web.ApiException;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,6 +22,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 @SpringBootTest(properties = {"moment.auth.secret=test-only-fixed-secret-for-chat-current", "moment.auth.issuer=moment-chat-current-test"})
 @AutoConfigureMockMvc
 class ChatCurrentReadIntegrationTest extends ChatIntegrationFixture {
+    @Autowired UserLocks userLocks;
     @BeforeEach
     void mysqlOnly() throws Exception {
         try (var connection = dataSource.getConnection()) {
@@ -118,6 +123,89 @@ class ChatCurrentReadIntegrationTest extends ChatIntegrationFixture {
                 assertThat(messages.markRead(2002, direct, id(first)).unreadCount()).isEqualTo(1);
             });
         } finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    void ownerLeaveAndSuccessorSendAcquireUserBeforeConversationWithoutDeadlock() throws Exception {
+        long group = group(2002L);
+        var executor = Executors.newSingleThreadExecutor();
+        var leaving = new AtomicReference<Future<?>>();
+        try {
+            repeatableRead().executeWithoutResult(status -> {
+                userLocks.lockUsers(List.of(2002L));
+                leaving.set(executor.submit(() -> members.leave(2001, group)));
+                awaitOwnerLeaveWait();
+                text(2002, group, "successor sends before owner leaves");
+            });
+            leaving.get().get(10, TimeUnit.SECONDS);
+            assertThat(conversations.get(2002, group).ownerId()).isEqualTo("2002");
+            assertThat(messages.history(2002, group, null, 20).items()).extracting(ChatMessage::content)
+                    .containsExactly("successor sends before owner leaves");
+            assertThat(members.list(2002, group)).extracting(member -> member.user().id()).containsExactly("2002");
+        } finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    void newUnprelockedSuccessorMakesLeaveConflictWithoutRemovingOwner() throws Exception {
+        long group = group(2003L);
+        var executor = Executors.newSingleThreadExecutor();
+        try (var blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            execute(blocker, "SELECT id FROM `user` WHERE id=2001 FOR UPDATE");
+            var leaving = executor.submit(() -> {
+                try { members.leave(2001, group); return 200; }
+                catch (ApiException conflict) { return conflict.status(); }
+            });
+            awaitBlockedUserRead();
+            members.invite(2003, group, List.of(2002L));
+            blocker.commit();
+            assertThat(leaving.get(10, TimeUnit.SECONDS)).isEqualTo(409);
+            assertThat(conversations.get(2001, group).ownerId()).isEqualTo("2001");
+            assertThat(members.list(2001, group)).extracting(member -> member.user().id())
+                    .containsExactly("2001", "2002", "2003");
+            members.leave(2001, group);
+            assertThat(conversations.get(2002, group).ownerId()).isEqualTo("2002");
+        } finally { executor.shutdownNow(); }
+    }
+
+    @Test
+    void memberWhoBecomesOwnerWhileWaitingAlreadyHoldsSuccessorUserLock() throws Exception {
+        long group = group(2002L, 2003L);
+        var executor = Executors.newSingleThreadExecutor();
+        try (var blocker = dataSource.getConnection()) {
+            blocker.setAutoCommit(false);
+            execute(blocker, "SELECT id FROM `user` WHERE id=2001 FOR UPDATE");
+            var leaving = executor.submit(() -> members.leave(2002, group));
+            awaitBlockedUserRead();
+            // Complete the prior owner's leave using the same user-before-conversation lock order.
+            execute(blocker, "SELECT id FROM `user` WHERE id IN (2002,2003) ORDER BY id FOR UPDATE");
+            execute(blocker, "SELECT id FROM chat_conversation WHERE id=" + group + " FOR UPDATE");
+            execute(blocker, "UPDATE chat_conversation SET owner_id=2002 WHERE id=" + group);
+            execute(blocker, "UPDATE chat_member SET role='OWNER' WHERE conversation_id=" + group + " AND user_id=2002");
+            execute(blocker, "DELETE FROM chat_member WHERE conversation_id=" + group + " AND user_id=2001");
+            blocker.commit();
+            leaving.get(10, TimeUnit.SECONDS);
+            assertThat(conversations.get(2003, group).ownerId()).isEqualTo("2003");
+            assertThat(members.list(2003, group)).extracting(member -> member.user().id()).containsExactly("2003");
+        } finally { executor.shutdownNow(); }
+    }
+
+    private void awaitOwnerLeaveWait() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            boolean waiting = jdbc.queryForList("SHOW PROCESSLIST").stream().anyMatch(row -> {
+                Object sql = row.get("Info");
+                if (sql == null) return false;
+                String statement = sql.toString();
+                // The fixed path waits on the successor user before the conversation.
+                // The original path waits on the FK during owner UPDATE while already holding the conversation.
+                return statement.equals("SELECT id FROM `user` WHERE id=2002 FOR UPDATE")
+                        || statement.startsWith("UPDATE chat_conversation SET owner_id=2002 WHERE id=");
+            });
+            if (waiting) return;
+            Thread.onSpinWait();
+        }
+        fail("owner leave did not reach its successor-user wait");
     }
 
     private int sendStatus(long sender, long conversation) {
