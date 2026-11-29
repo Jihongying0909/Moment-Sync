@@ -1,18 +1,21 @@
 package com.momentsync.user;
 
-import java.util.List;
-
+import com.momentsync.social.SimilarityService;
 import com.momentsync.user.UserProfileRepository.Interest;
 import com.momentsync.web.ApiException;
+import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class UserProfileService {
+    private final SimilarityService similarity;
     private final UserProfileRepository profiles;
     private final UserRelationshipService relationships;
 
-    UserProfileService(UserProfileRepository profiles, UserRelationshipService relationships) {
+    UserProfileService(UserProfileRepository profiles, UserRelationshipService relationships, SimilarityService similarity) {
+        this.similarity = similarity;
         this.profiles = profiles;
         this.relationships = relationships;
     }
@@ -46,14 +49,16 @@ class UserProfileService {
                 .orElseThrow(() -> new ApiException(404, 40401, "用户不存在或不可用"));
         var counts = profiles.relationshipCounts(userId);
         var relationship = relationships.relationships(viewerId, List.of(userId)).get(userId);
+        var match = similarity.recommend(viewerId).stream().filter(x -> x.userId().equals(profile.id())).findFirst();
         return new PublicProfile(profile.id(), profile.nickname(), profile.avatarUrl(), profile.bio(),
                 profiles.interests(userId), counts.followingCount(), counts.followerCount(), counts.friendCount(),
-                relationship.following(), relationship.followedBy(), relationship.mutual(), relationship.friend());
+                relationship.following(), relationship.followedBy(), relationship.mutual(), relationship.friend(), match.map(SimilarityService.Match::similarityPercent).orElse(0),
+                match.map(SimilarityService.Match::common).orElse(Map.of()));
     }
 
     record CurrentProfile(String id, String username, String nickname, String avatarUrl, String role,
                           String bio, List<Interest> interests) {}
     record PublicProfile(String id, String nickname, String avatarUrl, String bio, List<Interest> interests,
                          long followingCount, long followerCount, long friendCount,
-                         boolean following, boolean followedBy, boolean mutual, boolean friend) {}
+                         boolean following, boolean followedBy, boolean mutual, boolean friend, int similarityPercent, Map<String,List<String>> common) {}
 }

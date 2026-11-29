@@ -3,7 +3,9 @@
 
 USE moment_sync;
 
-ALTER TABLE `user` ADD COLUMN bio VARCHAR(300) DEFAULT NULL AFTER avatar_url;
+-- 新的 buddy_message 依赖 buddy_post，随下一步 schema.sql 建表。
+ALTER TABLE `user` ADD COLUMN credential_version BIGINT NOT NULL DEFAULT 0 AFTER password_hash,
+  ADD COLUMN bio VARCHAR(300) DEFAULT NULL AFTER avatar_url;
 ALTER TABLE tag ADD COLUMN description VARCHAR(255) DEFAULT NULL AFTER name;
 
 ALTER TABLE post
