@@ -52,23 +52,18 @@ class UserProfileRepository {
         }
     }
 
-    RelationshipSummary relationships(long viewerId, long profileId) {
+    RelationshipCounts relationshipCounts(long profileId) {
         return jdbc.sql("""
                 SELECT
-                  (SELECT COUNT(*) FROM user_follow f JOIN `user` u ON u.id=f.followee_id AND u.status='ACTIVE' WHERE f.follower_id=:id AND f.followee_id<>:id) following_count,
-                  (SELECT COUNT(*) FROM user_follow f JOIN `user` u ON u.id=f.follower_id AND u.status='ACTIVE' WHERE f.followee_id=:id AND f.follower_id<>:id) follower_count,
-                  (SELECT COUNT(*) FROM friendship f JOIN `user` u ON u.id=f.friend_id AND u.status='ACTIVE' WHERE f.user_id=:id AND f.friend_id<>:id) friend_count,
-                  EXISTS(SELECT 1 FROM user_follow WHERE follower_id=:viewer AND followee_id=:id AND :viewer<>:id) following,
-                  EXISTS(SELECT 1 FROM user_follow WHERE follower_id=:id AND followee_id=:viewer AND :viewer<>:id) followed_by,
-                  EXISTS(SELECT 1 FROM friendship WHERE user_id=:viewer AND friend_id=:id AND :viewer<>:id) friend
-                """).param("id", profileId).param("viewer", viewerId)
-                .query((rs, row) -> new RelationshipSummary(rs.getLong("following_count"), rs.getLong("follower_count"),
-                        rs.getLong("friend_count"), rs.getBoolean("following"), rs.getBoolean("followed_by"), rs.getBoolean("friend")))
+                  (SELECT COUNT(*) FROM user_follow f JOIN `user` u ON u.id=f.followee_id AND u.status='ACTIVE' AND u.role IN ('USER','ADMIN') WHERE f.follower_id=:id AND f.followee_id<>:id) following_count,
+                  (SELECT COUNT(*) FROM user_follow f JOIN `user` u ON u.id=f.follower_id AND u.status='ACTIVE' AND u.role IN ('USER','ADMIN') WHERE f.followee_id=:id AND f.follower_id<>:id) follower_count,
+                  (SELECT COUNT(*) FROM friendship f JOIN `user` u ON u.id=f.friend_id AND u.status='ACTIVE' AND u.role IN ('USER','ADMIN') WHERE f.user_id=:id AND f.friend_id<>:id AND EXISTS(SELECT 1 FROM friendship r WHERE r.user_id=f.friend_id AND r.friend_id=:id)) friend_count
+                """).param("id", profileId)
+                .query((rs, row) -> new RelationshipCounts(rs.getLong("following_count"), rs.getLong("follower_count"), rs.getLong("friend_count")))
                 .single();
     }
 
     record Profile(String id, String username, String nickname, String avatarUrl, String bio, String role) {}
     record Interest(String id, String name) {}
-    record RelationshipSummary(long followingCount, long followerCount, long friendCount,
-                               boolean following, boolean followedBy, boolean friend) {}
+    record RelationshipCounts(long followingCount, long followerCount, long friendCount) {}
 }

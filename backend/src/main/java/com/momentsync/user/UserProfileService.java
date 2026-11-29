@@ -10,9 +10,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class UserProfileService {
     private final UserProfileRepository profiles;
+    private final UserRelationshipService relationships;
 
-    UserProfileService(UserProfileRepository profiles) {
+    UserProfileService(UserProfileRepository profiles, UserRelationshipService relationships) {
         this.profiles = profiles;
+        this.relationships = relationships;
     }
 
     @Transactional(readOnly = true)
@@ -42,10 +44,11 @@ class UserProfileService {
         }
         var profile = profiles.find(userId)
                 .orElseThrow(() -> new ApiException(404, 40401, "用户不存在或不可用"));
-        var relationship = profiles.relationships(viewerId, userId);
+        var counts = profiles.relationshipCounts(userId);
+        var relationship = relationships.relationships(viewerId, List.of(userId)).get(userId);
         return new PublicProfile(profile.id(), profile.nickname(), profile.avatarUrl(), profile.bio(),
-                profiles.interests(userId), relationship.followingCount(), relationship.followerCount(), relationship.friendCount(),
-                relationship.following(), relationship.followedBy(), relationship.following() && relationship.followedBy(), relationship.friend());
+                profiles.interests(userId), counts.followingCount(), counts.followerCount(), counts.friendCount(),
+                relationship.following(), relationship.followedBy(), relationship.mutual(), relationship.friend());
     }
 
     record CurrentProfile(String id, String username, String nickname, String avatarUrl, String role,

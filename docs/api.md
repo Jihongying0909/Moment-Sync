@@ -516,7 +516,7 @@ GET /api/admin/statistics
 | 审批好友申请（通过/拒绝） | PATCH | `/api/friends/requests/{id}` | 需登录 |
 | 好友列表 / 解除好友 | GET / DELETE | `/api/friends`、`/api/friends/{friendId}` | 需登录 |
 
-本批已实现注册、修改密码、资料替换、当前用户扩展及公开主页；关注与好友接口待下一批实现。同频度由 CAX 模块计算，本模块主页不返回虚构同频分数。
+本批已实现注册、修改密码、资料替换、当前用户扩展、公开主页、关注与好友接口。同频度由 CAX 模块计算，本模块主页不返回虚构同频分数。
 
 #### 注册
 
@@ -563,6 +563,45 @@ GET /api/admin/statistics
 `following/followedBy/friend` 均相对当前访问者，`mutual` 为双向关注。自己访问自己时关系标记均为 false；关系计数仅统计启用账号且排除自己。主页不含用户名、角色、密码、凭据版本。不存在、禁用或不可用用户返回 `404/40401`；无效路径参数 `400/40001`。所有需登录接口共享 `401/40101` 与 `403/40302` 认证约定。
 
 已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。后续 WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
+
+#### 关注与好友
+
+以下接口全部需登录，仅支持 ACTIVE 的 USER/ADMIN。所有列表使用 `page`（默认 1，1–100000）、`pageSize`（默认 20，1–50）；返回 `data={items,total,page,pageSize}`，时间为 `yyyy-MM-dd HH:mm:ss`，ID 全部为字符串。路径 ID 须为正 BIGINT。输入、分页或枚举无效返回 `400/40001`，目标用户不存在或不可用返回 `404/40401`。
+
+`POST /api/users/{id}/follow` 建立当前用户到目标的关注；`DELETE /api/users/{id}/follow` 取消关注。均返回 `data:null`，重复调用成功且不会重复写入；新增关注边时才向目标发送 FOLLOW 通知，取消后重新关注会产生新通知。不可关注自己（400），目标须启用（404）。`GET /api/users/{id}/following` 与 `GET /api/users/{id}/followers` 返回启用用户，按关注时间、用户 ID 倒序：
+
+```json
+{"code":0,"message":"success","data":{"items":[{"id":"3","nickname":"小频","avatarUrl":null}],"total":1,"page":1,"pageSize":20}}
+```
+
+`POST /api/friends/requests` 请求体如下。`receiverId` 必须为正 BIGINT 的字符串，`message` 可省略或 null，否则必须为字符串且最多 200 个 Unicode 字符。申请和 FRIEND_REQUEST 通知在同一事务提交。
+
+```json
+{"receiverId":"3","message":"一起学习吧"}
+```
+
+```json
+{"code":0,"message":"success","data":{"id":"12","senderId":"2","receiverId":"3","message":"一起学习吧","status":"PENDING","createdAt":"2026-11-29 12:30:00","updatedAt":"2026-11-29 12:30:00"}}
+```
+
+不可申请自己（400）；已是好友、同向重复待处理申请、反向已有待处理申请均返回 `409/40901`。双方用户行按 ID 升序加锁后再检查，避免并发交叉申请。拒绝的申请可以重新发起。
+
+`GET /api/friends/requests?direction=incoming&status=PENDING` 仅查询当前用户收到的申请；`direction=outgoing` 查询本人发出的申请，默认 incoming。省略 `status` 返回所有状态，指定时只支持 `PENDING/ACCEPTED/REJECTED`。分页排序为创建时间、申请 ID 倒序，`items` 的对象结构同创建响应，保留历史申请。
+
+`PATCH /api/friends/requests/{id}` 请求 `{"action":"ACCEPT"}` 或 `{"action":"REJECT"}`，返回更新后的申请对象。仅接收者可审批，其他用户 `403/40301`，申请不存在 `404/40401`。接受时同一事务写入双向 friendship、更新申请并向发起者发送 FRIEND_ACCEPTED 通知；重复相同决定成功且不重复通知，不同决定 `409/40901`。解除好友后重试旧 ACCEPT 仍返回历史 ACCEPTED，但不会重新建立好友关系。审批先按用户 ID 升序锁双方，再锁定并重新读取申请最新状态。
+
+`GET /api/friends` 返回当前用户的启用好友（仅双向 friendship 同时存在才算好友），分页元素结构同关注列表。`DELETE /api/friends/{friendId}` 在同一事务删除双向关系，返回 `data:null`；重复删除成功，也可清理禁用或已不存在目标的残留关系。不可删除自己（400）。删除与审批共享同一用户对锁，保证并发时始终同时存在或同时删除两行。
+
+#### 跨模块关系查询与锁
+
+其他模块注入公开具体类 `UserRelationshipService`，调用 `isFollowing(from,to)`、`isMutual(a,b)`、`isFriend(a,b)` 或 `relationships(viewer,Collection<Long> otherIds)`。批量最多 100 项（含重复输入），正 ID；空集合返回空 Map。一次 SQL 取得整批标记，无 N+1 查询；无效、禁用、非 USER/ADMIN 或不存在账号的标记为 false，自己对自己的标记为 false。`Relationship(following,followedBy,friend)` 为公开 record，`mutual()` 计算双向关注，好友要求两行同时存在。个人主页复用此查询，计数也排除不可用账号与单边好友残留。
+
+```java
+Map<Long, Relationship> flags = relationships.relationships(viewerId, List.of(3L, 4L));
+boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
+```
+
+公开 `UserLocks.lockPair(a,b)` / `lockUsers(Collection<Long>)` 只允许在已有事务中调用（MANDATORY），接受最多 100 个正 ID；去重后按升序逐行锁 `user`，不返回数据库模型，也不检查状态、角色或访问权限。所有关系写入必须先持有用户锁；聊天模块也必须先锁用户，再锁会话，调用方自行校验身份与业务权限。
 
 ### 2. 多媒体印记扩展、评分、回响与二级评论
 
@@ -611,6 +650,38 @@ GET /api/admin/statistics
 | 群聊改名 / 邀请好友入群 / 移出成员 / 退群 | PATCH / POST / DELETE | `/api/chats/conversations/{id}/members` | 群成员 / 群主 |
 | 历史消息分页 / HTTP 发送消息兜底 / 标记已读 | GET / POST / PUT | `/api/chats/conversations/{id}/messages` | 会话成员 |
 | 站内通知列表 / 未读总数 / 一键已读 | GET / PUT | `/api/notifications`、`/api/notifications/read-all` | 需登录 |
+
+#### 站内通知（已实现）
+
+聊天接口仍待后续批次实现。通知 HTTP 全部需登录，从 `CurrentUserProvider` 取当前用户，不接受请求指定通知接收者。`GET /api/notifications?category=RELATION&page=1&pageSize=20` 按创建时间、通知 ID 倒序分页，省略 `category` 返回全部。分类只支持 `INTERACTION/COMMENT/RELATION/SYSTEM`，大小写严格；非法分类、分页返回 `400/40001`。
+
+```json
+{"code":0,"message":"success","data":{"items":[{"id":"18","type":"FOLLOW","category":"RELATION","actor":{"id":"3","nickname":"小频","avatarUrl":null},"targetType":"USER","targetId":"3","content":"有用户关注了你","isRead":false,"createdAt":"2026-11-29 12:30:00"}],"total":1,"page":1,"pageSize":20}}
+```
+
+`actor` 可为 null；目标无引用时 `targetType/targetId` 均为 null。事件字段为 `type`，分类为独立 `category`。事件与分类映射：
+
+| category | type |
+| --- | --- |
+| RELATION | FOLLOW、FRIEND_REQUEST、FRIEND_ACCEPTED |
+| COMMENT | COMMENT、REPLY |
+| INTERACTION | RATING、RESONATE、WARM、FUNNY、CHEER、FAVORITE、REACTION |
+| SYSTEM | REPORT_RESOLVED、CAPSULE_UNLOCKED |
+
+`REACTION` 显式保留 V2 演示数据的旧事件，不改写存量通知。其他业务的通知生产者由各自模块接入，本批只接入关注、好友申请、接受好友。
+
+`GET /api/notifications/unread-count` 返回 `data:{"count":3}`。`PUT /api/notifications/read-all` 无请求体，返回 `data:{"updatedCount":3,"unreadCount":0}`。一键已读先捕获当前用户最大通知 ID，再只更新该用户 `id<=上界` 的未读记录，捕获后新到的通知保留未读。其他用户的列表、数量、已读状态始终不受影响。接口共享 `401/40101` 与 `403/40302` 认证约定。
+
+#### 跨模块通知生产与提交事件
+
+注入公开 `NotificationService`，调用 `send(NotificationCommand)`（REQUIRED 事务，加入调用方事务）。参数为 `userId`、可空 `actorId`、`NotificationType type`、可空 `targetType/targetId`、`content`。接收者必须是启用的 USER/ADMIN，否则 `404/40401`；actor 提供时必须为正整数且存在，否则 `400/40001`。禁止发送给自己（直接跳过、不写行、不发事件）。正文非空白且最多 300 个 Unicode 字符。目标两个字段须同时为空，或为白名单 `USER/FRIEND_REQUEST/POST/COMMENT/REPORT/CAPSULE` 加正整数 ID；引用是否存在及可见性由拥有该目标的业务模块在自身事务中校验，调用通知服务不代替业务授权。无效命令 `400/40001`。
+
+```java
+notifications.send(new NotificationCommand(postOwnerId, commenterId,
+        NotificationType.COMMENT, "POST", postId, "有用户评论了你的印记"));
+```
+
+写入或已读变化在同一事务发布公开 record `NotificationChanged(long userId)`；消费推送必须用 `@TransactionalEventListener(phase=AFTER_COMMIT)`，事务回滚不推送。本模块没有聊天/WebSocket 依赖，也不会在提交前直接推送。未来推送监听器应交给有界异步执行器，调用公开 `unreadCount(userId)` 查询新计数；此方法使用 REQUIRES_NEW 只读事务，避免 AFTER_COMMIT 仍绑定原事务资源时读到旧快照。不要缓存事件发布时的未读数。
 
 ### 6. 「拾光助手」智能 Agent 与 Web 后台扩展
 
