@@ -31,12 +31,8 @@ class SocialRepository {
         return !jdbc.queryForList("SELECT u.id FROM `user` u WHERE u.id=:id AND " + ACTIVE + " FOR UPDATE", java.util.Map.of("id", id), Long.class).isEmpty();
     }
 
-    boolean following(long from, long to) {
-        return !jdbc.queryForList("SELECT follower_id FROM user_follow WHERE follower_id=:from AND followee_id=:to FOR UPDATE", pair(from, to), Long.class).isEmpty();
-    }
-
-    void follow(long from, long to) {
-        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES (:from,:to)", pair(from, to));
+    int follow(long from, long to) {
+        return jdbc.update("INSERT IGNORE INTO user_follow(follower_id,followee_id) VALUES (:from,:to)", pair(from, to));
     }
 
     void unfollow(long from, long to) {
@@ -47,9 +43,6 @@ class SocialRepository {
         return !jdbc.queryForList("SELECT user_id FROM friendship WHERE (user_id=:from AND friend_id=:to) OR (user_id=:to AND friend_id=:from) FOR UPDATE", pair(from, to), Long.class).isEmpty();
     }
 
-    boolean pending(long from, long to) {
-        return !jdbc.queryForList("SELECT id FROM friend_request WHERE status='PENDING' AND ((sender_id=:from AND receiver_id=:to) OR (sender_id=:to AND receiver_id=:from)) FOR UPDATE", pair(from, to), Long.class).isEmpty();
-    }
     RequestRow createRequest(long from, long to, String message) {
         var key = new GeneratedKeyHolder();
         jdbc.update("INSERT INTO friend_request(sender_id,receiver_id,message) VALUES (:from,:to,:message)",
@@ -68,8 +61,8 @@ class SocialRepository {
                 java.util.Map.of("id", id, "status", status));
     }
 
-    void befriend(long from, long to) {
-        jdbc.update("INSERT INTO friendship(user_id,friend_id) VALUES (:from,:to),(:to,:from)", pair(from, to));
+    int befriend(long from, long to) {
+        return jdbc.update("INSERT IGNORE INTO friendship(user_id,friend_id) VALUES (:from,:to),(:to,:from)", pair(from, to));
     }
 
     void unfriend(long from, long to) {

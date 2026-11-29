@@ -172,10 +172,13 @@ CREATE TABLE IF NOT EXISTS friend_request (
   receiver_id BIGINT NOT NULL,
   message VARCHAR(200) DEFAULT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  pending_low BIGINT GENERATED ALWAYS AS (CASE WHEN status='PENDING' THEN LEAST(sender_id,receiver_id) ELSE NULL END),
+  pending_high BIGINT GENERATED ALWAYS AS (CASE WHEN status='PENDING' THEN GREATEST(sender_id,receiver_id) ELSE NULL END),
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_freq_sender FOREIGN KEY (sender_id) REFERENCES `user`(id),
   CONSTRAINT fk_freq_receiver FOREIGN KEY (receiver_id) REFERENCES `user`(id),
+  CONSTRAINT uk_friend_request_pending_pair UNIQUE (pending_low,pending_high),
   INDEX idx_freq_receiver_status (receiver_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

@@ -562,13 +562,13 @@ GET /api/admin/statistics
 
 `following/followedBy/friend` 均相对当前访问者，`mutual` 为双向关注。自己访问自己时关系标记均为 false；关系计数仅统计启用账号且排除自己。主页不含用户名、角色、密码、凭据版本。不存在、禁用或不可用用户返回 `404/40401`；无效路径参数 `400/40001`。所有需登录接口共享 `401/40101` 与 `403/40302` 认证约定。
 
-已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。后续 WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
+账号版本升级：已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。后续 WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
 
 #### 关注与好友
 
 以下接口全部需登录，仅支持 ACTIVE 的 USER/ADMIN。所有列表使用 `page`（默认 1，1–100000）、`pageSize`（默认 20，1–50）；返回 `data={items,total,page,pageSize}`，时间为 `yyyy-MM-dd HH:mm:ss`，ID 全部为字符串。路径 ID 须为正 BIGINT。输入、分页或枚举无效返回 `400/40001`，目标用户不存在或不可用返回 `404/40401`。
 
-`POST /api/users/{id}/follow` 建立当前用户到目标的关注；`DELETE /api/users/{id}/follow` 取消关注。均返回 `data:null`，重复调用成功且不会重复写入；新增关注边时才向目标发送 FOLLOW 通知，取消后重新关注会产生新通知。不可关注自己（400），目标须启用（404）。`GET /api/users/{id}/following` 与 `GET /api/users/{id}/followers` 返回启用用户，按关注时间、用户 ID 倒序：
+`POST /api/users/{id}/follow` 建立当前用户到目标的关注；`DELETE /api/users/{id}/follow` 取消关注。均返回 `data:null`，重复调用成功且不会重复写入；新增关注边时才向目标发送 FOLLOW 通知，取消后重新关注会产生新通知。实现直接按唯一键插入并依据实际新增行数发送通知，不先锁定不存在的关注键。不可关注自己（400），目标须启用（404）。`GET /api/users/{id}/following` 与 `GET /api/users/{id}/followers` 返回启用用户，按关注时间、用户 ID 倒序：
 
 ```json
 {"code":0,"message":"success","data":{"items":[{"id":"3","nickname":"小频","avatarUrl":null}],"total":1,"page":1,"pageSize":20}}
@@ -584,13 +584,23 @@ GET /api/admin/statistics
 {"code":0,"message":"success","data":{"id":"12","senderId":"2","receiverId":"3","message":"一起学习吧","status":"PENDING","createdAt":"2026-11-29 12:30:00","updatedAt":"2026-11-29 12:30:00"}}
 ```
 
-不可申请自己（400）；已是好友、同向重复待处理申请、反向已有待处理申请均返回 `409/40901`。双方用户行按 ID 升序加锁后再检查，避免并发交叉申请。拒绝的申请可以重新发起。
+不可申请自己（400）；已是好友、同向重复待处理申请、反向已有待处理申请均返回 `409/40901`。双方用户行按 ID 升序加锁后检查好友关系，再直接插入申请；数据库以无序用户对的 PENDING 唯一约束拒绝同向/反向重复，不对不存在的待处理范围加锁。拒绝的申请可以重新发起；ACCEPTED 历史在解除好友后也不妨碍新申请。
 
 `GET /api/friends/requests?direction=incoming&status=PENDING` 仅查询当前用户收到的申请；`direction=outgoing` 查询本人发出的申请，默认 incoming。省略 `status` 返回所有状态，指定时只支持 `PENDING/ACCEPTED/REJECTED`。分页排序为创建时间、申请 ID 倒序，`items` 的对象结构同创建响应，保留历史申请。
 
-`PATCH /api/friends/requests/{id}` 请求 `{"action":"ACCEPT"}` 或 `{"action":"REJECT"}`，返回更新后的申请对象。仅接收者可审批，其他用户 `403/40301`，申请不存在 `404/40401`。接受时同一事务写入双向 friendship、更新申请并向发起者发送 FRIEND_ACCEPTED 通知；重复相同决定成功且不重复通知，不同决定 `409/40901`。解除好友后重试旧 ACCEPT 仍返回历史 ACCEPTED，但不会重新建立好友关系。审批先按用户 ID 升序锁双方，再锁定并重新读取申请最新状态。
+`PATCH /api/friends/requests/{id}` 请求 `{"action":"ACCEPT"}` 或 `{"action":"REJECT"}`，返回更新后的申请对象。仅接收者可审批，其他用户 `403/40301`，申请不存在 `404/40401`。接受时同一事务写入双向 friendship、更新申请并向发起者发送 FRIEND_ACCEPTED 通知；重复相同决定成功且不重复通知，不同决定 `409/40901`。解除好友后重试旧 ACCEPT 仍返回历史 ACCEPTED，但不会重新建立好友关系。审批先按用户 ID 升序锁双方，再锁定并重新读取申请最新状态。新接受操作直接尝试插入双向关系，须恰好新增两行；若已存在单边或双边残留，返回 `409/40901` 并回滚本次新增，不静默补齐。此规则避免不同用户对在同一索引空隙中先查缺失好友键再插入导致死锁。
 
 `GET /api/friends` 返回当前用户的启用好友（仅双向 friendship 同时存在才算好友），分页元素结构同关注列表。`DELETE /api/friends/{friendId}` 在同一事务删除双向关系，返回 `data:null`；重复删除成功，也可清理禁用或已不存在目标的残留关系。不可删除自己（400）。删除与审批共享同一用户对锁，保证并发时始终同时存在或同时删除两行。
+
+#### 好友约束升级与并发验证
+
+`friend_request.pending_low/pending_high` 是数据库生成的可空 BIGINT 列：仅 `status='PENDING'` 时分别取 `LEAST(sender_id,receiver_id)`、`GREATEST(sender_id,receiver_id)`，终态自动为 NULL；`uk_friend_request_pending_pair` 对两列唯一。应用不维护重复状态字段；约束允许任意多条已接受/拒绝历史，只限制每对用户一条待处理申请。
+
+- 全新数据库直接运行当前 `database/schema.sql`（可选种子），已包含此约束，无需增量脚本。
+- V1 数据库依次运行 `migrate_v1_to_v2.sql` → 当前 `schema.sql` → `migrate_week2_account.sql`，保留原数据。当前 schema 已创建带约束的好友申请表及带加入边界的聊天表，**不要再运行**好友或聊天增量脚本。
+- 较早 V2 数据库仅在约束尚不存在时运行一次 `database/migrate_week2_relationships.sql`；账号、聊天各自的增量按已有版本另行执行一次。执行前先连接并选定目标数据库（脚本不含 USE）。好友迁移是一个 ALTER，不修改或删除申请历史。若已存在同一无序用户对的多条 PENDING，唯一约束会明确失败；按脚本注释的分组查询定位，人工核对业务状态后再迁移，不自动丢弃重复历史。
+
+关系/通知测试默认真实 H2，可通过 `RELATIONSHIP_TEST_DB_URL/RELATIONSHIP_TEST_DB_USER/RELATIONSHIP_TEST_DB_PASSWORD` 指向独立 `moment_week2_test_*` MySQL 数据库。旧测试库先应用上述好友增量一次；夹具可在同库重复运行，仅清理自有用户 1001–1006 的关联行。MySQL 专用的三个不同用户对并发回归使用 BEFORE INSERT 触发器和 GET_LOCK 门控，要求测试账号有 TRIGGER 权限；启用 binlog 的隔离实例还须已允许创建触发器（如 `log_bin_trust_function_creators=1`）。不要为测试修改共享团队服务器的配置；项目测试代码不修改任何服务器全局变量。触发器与命名锁在 finally 中清理，生产代码没有测试门控或通用死锁重试。
 
 #### 跨模块关系查询与锁
 

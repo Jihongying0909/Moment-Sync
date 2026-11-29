@@ -2,9 +2,11 @@ package com.momentsync;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.sql.Connection;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -142,6 +144,49 @@ class RelationshipNotificationIntegrationTest {
     }
 
     @Test
+    void pendingPairConstraintRejectsReverseAndAllowsTerminalHistory() {
+        long rejected = Long.parseLong(social.request(1001, 1002, "first").id());
+        assertThatThrownBy(() -> social.request(1002, 1001, "reverse"))
+                .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(409));
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO friend_request(sender_id,receiver_id) VALUES (?,?)", 1002, 1001))
+                .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+        social.decide(1002, rejected, "REJECT");
+        long accepted = Long.parseLong(social.request(1002, 1001, "after rejection").id());
+        social.decide(1001, accepted, "ACCEPT");
+        social.unfriend(1001, 1002);
+        long pending = Long.parseLong(social.request(1001, 1002, "after unfriend").id());
+        assertThat(social.requests(1002, "incoming", "PENDING", new PageRequest(1, 20)).items())
+                .extracting(FriendRequestResponse::id).containsExactly(Long.toString(pending));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friend_request WHERE sender_id BETWEEN 1001 AND 1006", Long.class)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friend_request WHERE id IN (?,?) AND pending_low IS NULL AND pending_high IS NULL", Long.class, rejected, accepted)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT pending_low FROM friend_request WHERE id=?", Long.class, pending)).isEqualTo(1001);
+        assertThat(jdbc.queryForObject("SELECT pending_high FROM friend_request WHERE id=?", Long.class, pending)).isEqualTo(1002);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void approvingAnExistingPartialFriendshipRollsBackWithoutRepairOrNotification() {
+        try {
+            long id = Long.parseLong(social.request(1001, 1002, "first").id());
+            jdbc.update("INSERT INTO friendship(user_id,friend_id) VALUES (?,?)", 1001, 1002);
+            assertThatThrownBy(() -> social.decide(1002, id, "ACCEPT"))
+                    .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(409));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id=1001 AND friend_id=1002", Long.class)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM friendship WHERE user_id=1002 AND friend_id=1001", Long.class)).isZero();
+            assertThat(social.requests(1002, "incoming", "PENDING", new PageRequest(1, 20)).total()).isEqualTo(1);
+            assertThat(notifications.unreadCount(1001)).isZero();
+            jdbc.update("INSERT INTO friendship(user_id,friend_id) VALUES (?,?)", 1002, 1001);
+            assertThatThrownBy(() -> social.decide(1002, id, "ACCEPT"))
+                    .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.status()).isEqualTo(409));
+            assertThat(relationships.isFriend(1001, 1002)).isTrue();
+            assertThat(social.requests(1002, "incoming", "PENDING", new PageRequest(1, 20)).total()).isEqualTo(1);
+            assertThat(notifications.unreadCount(1001)).isZero();
+        } finally {
+            cleanSocialRows();
+        }
+    }
+
+    @Test
     void rejectsInvalidScalarTypesEnumsAndBoundsWithoutCreatingRequests() throws Exception {
         for (String body : List.of("[]", "{}", "{\"receiverId\":1002}", "{\"receiverId\":true}",
                 "{\"receiverId\":\"9223372036854775808\"}", "{\"receiverId\":\"1002\",\"message\":1}",
@@ -220,6 +265,55 @@ class RelationshipNotificationIntegrationTest {
         jdbc.update("UPDATE `user` SET status='DISABLED' WHERE id=1003");
         assertThatThrownBy(() -> notifications.send(command(1003, null, NotificationType.CAPSULE_UNLOCKED))).isInstanceOf(ApiException.class);
         assertThatThrownBy(() -> notifications.send(command(999999, null, NotificationType.CAPSULE_UNLOCKED))).isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void disjointNewFollowsCanInsertIntoTheSameIndexGap() throws Exception {
+        try {
+            disjointInserts("user_follow", "NEW.follower_id IN (1001,1003) AND NEW.followee_id IN (1002,1004)",
+                    () -> social.follow(1001, 1002), () -> social.follow(1003, 1004));
+            assertThat(relationships.isFollowing(1001, 1002)).isTrue();
+            assertThat(relationships.isFollowing(1003, 1004)).isTrue();
+            assertThat(notifications.unreadCount(1002)).isEqualTo(1);
+            assertThat(notifications.unreadCount(1004)).isEqualTo(1);
+        } finally {
+            cleanSocialRows();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void disjointNewRequestsCanInsertIntoTheSameIndexGap() throws Exception {
+        try {
+            padFriendshipIndex();
+            disjointInserts("friend_request", "NEW.sender_id IN (1001,1003) AND NEW.receiver_id IN (1002,1004)",
+                    () -> social.request(1001, 1002, "first"), () -> social.request(1003, 1004, "second"));
+            assertThat(social.requests(1002, "incoming", "PENDING", new PageRequest(1, 20)).total()).isEqualTo(1);
+            assertThat(social.requests(1004, "incoming", "PENDING", new PageRequest(1, 20)).total()).isEqualTo(1);
+            assertThat(notifications.unreadCount(1002)).isEqualTo(1);
+            assertThat(notifications.unreadCount(1004)).isEqualTo(1);
+        } finally {
+            cleanSocialRows();
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void disjointApprovalsCanInsertIntoTheSameIndexGap() throws Exception {
+        try {
+            padFriendshipIndex();
+            long first = Long.parseLong(social.request(1001, 1002, "first").id());
+            long second = Long.parseLong(social.request(1003, 1004, "second").id());
+            disjointInserts("friendship", "NEW.user_id IN (1001,1002,1003,1004) AND NEW.friend_id IN (1001,1002,1003,1004)",
+                    () -> social.decide(1002, first, "ACCEPT"), () -> social.decide(1004, second, "ACCEPT"));
+            assertThat(relationships.isFriend(1001, 1002)).isTrue();
+            assertThat(relationships.isFriend(1003, 1004)).isTrue();
+            assertThat(notifications.unreadCount(1001)).isEqualTo(1);
+            assertThat(notifications.unreadCount(1003)).isEqualTo(1);
+        } finally {
+            cleanSocialRows();
+        }
     }
 
     @Test
@@ -346,6 +440,77 @@ class RelationshipNotificationIntegrationTest {
             locks.lockUsers(List.of(1002L, 1001L, 1001L));
             status.setRollbackOnly();
         });
+    }
+
+    private void padFriendshipIndex() {
+        // Keep the tiny seed from choosing a whole-index scan that serializes unrelated reads.
+        // Only owned fixture users are referenced; target pairs still share the gap below friend 1005.
+        for (long from = 1001; from <= 1006; from++) {
+            for (long friend = 1005; friend <= 1006; friend++) {
+                if (from != friend) jdbc.update("INSERT INTO friendship(user_id,friend_id) VALUES (?,?)", from, friend);
+            }
+        }
+    }
+
+    private void disjointInserts(String table, String condition, Runnable first, Runnable second) throws Exception {
+        String gateName = "moment_week2_social_" + table + "_gate";
+        String trigger = "social_test_" + table + "_insert_gate";
+        var executor = Executors.newFixedThreadPool(2);
+        try (var gate = dataSource.getConnection()) {
+            assumeTrue(gate.getMetaData().getDatabaseProductName().equals("MySQL"), "MySQL absent-key gap-lock regression");
+            assertThat(namedLock(gate, gateName, "GET_LOCK", 0)).isEqualTo(1);
+            try {
+                jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+                // Test-only names and predicates: both public calls finish their reads before INSERT can continue.
+                jdbc.execute("CREATE TRIGGER " + trigger + " BEFORE INSERT ON " + table + " FOR EACH ROW BEGIN "
+                        + "DECLARE acquired INT; IF " + condition + " THEN SET acquired=GET_LOCK('" + gateName + "',15); "
+                        + "IF acquired<>1 THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='social test gate timeout'; END IF; "
+                        + "SET acquired=RELEASE_LOCK('" + gateName + "'); END IF; END");
+                var a = executor.submit(first);
+                var b = executor.submit(second);
+                awaitBothInsertGates(table);
+                assertThat(namedLock(gate, gateName, "RELEASE_LOCK", null)).isEqualTo(1);
+                a.get(10, TimeUnit.SECONDS);
+                b.get(10, TimeUnit.SECONDS);
+            } finally {
+                try {
+                    namedLock(gate, gateName, "RELEASE_LOCK", null);
+                } finally {
+                    executor.shutdownNow();
+                    try {
+                        assertThat(executor.awaitTermination(10, TimeUnit.SECONDS)).isTrue();
+                    } finally {
+                        jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+                    }
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private void awaitBothInsertGates(String table) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (System.nanoTime() < deadline) {
+            long waiting = jdbc.queryForList("SHOW PROCESSLIST").stream()
+                    .filter(row -> "User lock".equals(row.get("State")) && row.get("Info") != null
+                            && row.get("Info").toString().contains(table)).count();
+            if (waiting == 2) return;
+            Thread.onSpinWait();
+        }
+        throw new AssertionError("both disjoint " + table + " writes did not reach the test-only INSERT gate");
+    }
+
+    private int namedLock(Connection connection, String name, String operation, Integer timeout) throws Exception {
+        String sql = "SELECT " + operation + "(?" + (timeout == null ? "" : ",?") + ")";
+        try (var statement = connection.prepareStatement(sql)) {
+            statement.setString(1, name);
+            if (timeout != null) statement.setInt(2, timeout);
+            try (var result = statement.executeQuery()) {
+                result.next();
+                return result.getInt(1);
+            }
+        }
     }
 
     private List<Integer> race(Callable<Integer> first, Callable<Integer> second) throws Exception {

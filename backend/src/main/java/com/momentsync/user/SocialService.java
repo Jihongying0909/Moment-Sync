@@ -7,6 +7,7 @@ import com.momentsync.web.ApiException;
 import com.momentsync.web.AuthorResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,10 +26,9 @@ public class SocialService {
     @Transactional
     public void follow(long viewer, long target) {
         lockActivePair(viewer, target);
-        if (social.following(viewer, target)) {
+        if (social.follow(viewer, target) == 0) {
             return;
         }
-        social.follow(viewer, target);
         notifications.send(new NotificationCommand(target, viewer, NotificationType.FOLLOW, "USER", viewer, "有用户关注了你"));
     }
 
@@ -65,10 +65,12 @@ public class SocialService {
         if (social.anyFriendship(sender, receiver)) {
             throw conflict("已是好友");
         }
-        if (social.pending(sender, receiver)) {
+        SocialRepository.RequestRow request;
+        try {
+            request = social.createRequest(sender, receiver, message);
+        } catch (DuplicateKeyException exception) {
             throw conflict("双方已有待处理申请");
         }
-        var request = social.createRequest(sender, receiver, message);
         notifications.send(new NotificationCommand(receiver, sender, NotificationType.FRIEND_REQUEST, "FRIEND_REQUEST", request.id(), "收到好友申请"));
         return request.response();
     }
@@ -105,10 +107,9 @@ public class SocialService {
             throw conflict("好友申请状态冲突");
         }
         if ("ACCEPTED".equals(result)) {
-            if (social.anyFriendship(current.sender(), current.receiver())) {
-                throw conflict("已是好友");
+            if (social.befriend(current.sender(), current.receiver()) != 2) {
+                throw conflict("已存在好友关系，申请状态冲突");
             }
-            social.befriend(current.sender(), current.receiver());
             notifications.send(new NotificationCommand(current.sender(), user, NotificationType.FRIEND_ACCEPTED,
                     "FRIEND_REQUEST", requestId, "好友申请已通过"));
         }
