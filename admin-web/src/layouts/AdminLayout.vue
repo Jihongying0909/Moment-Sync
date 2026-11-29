@@ -39,6 +39,10 @@ onUnmounted(() => window.removeEventListener('admin-session-expired', handleExpi
         <RouterLink to="/" exact-active-class="is-active" @click="closeMobile">数据概览</RouterLink>
         <RouterLink to="/users" active-class="is-active" @click="closeMobile">用户管理</RouterLink>
         <RouterLink to="/posts" active-class="is-active" @click="closeMobile">内容管理</RouterLink>
+        <RouterLink to="/comments" active-class="is-active" @click="closeMobile">评论治理</RouterLink>
+        <RouterLink to="/communities" active-class="is-active" @click="closeMobile">话题与圈子</RouterLink>
+        <RouterLink to="/reports" active-class="is-active" @click="closeMobile">举报审核</RouterLink>
+        <RouterLink to="/security" active-class="is-active" @click="closeMobile">敏感词与日志</RouterLink>
       </nav>
       <div class="sidebar__footer">
         <span>{{ auth.profile?.nickname || auth.profile?.username || '管理员' }}</span>

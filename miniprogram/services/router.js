@@ -29,6 +29,10 @@ const ROUTES = Object.freeze({
   USER_PROFILE: '/pages/user-profile/index',
   CIRCLE_DETAIL: '/modules/social/pages/circle-detail/index',
   TOPIC_DETAIL: '/modules/social/pages/topic-detail/index',
+  CIRCLE_EDITOR: '/modules/social/pages/circle-editor/index',
+  BUDDY_DETAIL: '/modules/social/pages/buddy-detail/index',
+  BUDDY_EDITOR: '/modules/social/pages/buddy-editor/index',
+  DUAL_TIMELINE: '/modules/social/pages/dual-timeline/index',
   CHAT_ROOM: '/modules/chat/pages/room/index'
 });
 
@@ -194,6 +198,28 @@ function createRouter(deps = {}) {
     });
   }
 
+  function openCircleDetail(id) {
+    const value = isValidEntityId(id); if (!value) return Promise.reject(new Error('圈子 ID 无效'));
+    return callWxNav('navigateTo', `${ROUTES.CIRCLE_DETAIL}?id=${encodeURIComponent(value)}`);
+  }
+  function openCircleEditor(id) {
+    const query = id ? `?id=${encodeURIComponent(isValidEntityId(id))}` : '';
+    return callWxNav('navigateTo', `${ROUTES.CIRCLE_EDITOR}${query}`);
+  }
+  function openTopicDetail(id) {
+    const value = isValidEntityId(id); if (!value) return Promise.reject(new Error('话题 ID 无效'));
+    return callWxNav('navigateTo', `${ROUTES.TOPIC_DETAIL}?id=${encodeURIComponent(value)}`);
+  }
+  function openBuddyDetail(id) {
+    const value = isValidEntityId(id); if (!value) return Promise.reject(new Error('搭子 ID 无效'));
+    return callWxNav('navigateTo', `${ROUTES.BUDDY_DETAIL}?id=${encodeURIComponent(value)}`);
+  }
+  function openBuddyEditor() { return callWxNav('navigateTo', ROUTES.BUDDY_EDITOR); }
+  function openDualTimeline(userId) {
+    const value = isValidEntityId(userId); if (!value) return Promise.reject(new Error('用户 ID 无效'));
+    return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}`);
+  }
+
   function openLogin() {
     if (stripQuery(currentPageUrl()) === ROUTES.LOGIN) {
       return Promise.resolve(true);
@@ -236,6 +262,12 @@ function createRouter(deps = {}) {
     openAnnualReport,
     openAgentChat,
     openUserProfile,
+    openCircleDetail,
+    openCircleEditor,
+    openTopicDetail,
+    openBuddyDetail,
+    openBuddyEditor,
+    openDualTimeline,
     openLogin,
     redirectAfterLogin
   };

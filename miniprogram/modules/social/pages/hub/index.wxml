@@ -15,6 +15,11 @@
     </view>
   </view>
 
+  <view wx:if="{{authenticated && (activeTab === 'circles' || activeTab === 'buddies')}}" class="hub-toolbar">
+    <view class="muted">{{activeTab === 'circles' ? '建立属于大家的兴趣角落' : '发起一次轻量校园同行'}}</view>
+    <button class="button primary compact" bindtap="onCreate">＋ {{activeTab === 'circles' ? '创建圈子' : '发布招募'}}</button>
+  </view>
+
   <view wx:if="{{!authenticated}}" class="paper state">
     <view class="state-title">登录后解锁同频广场</view>
     <view class="muted">查看同频圈子、校园搭子与个性化同频推荐。</view>
@@ -36,12 +41,13 @@
     </view>
 
     <view wx:else class="hub-list">
-      <view wx:for="{{items}}" wx:key="id" class="paper hub-card">
+      <view wx:for="{{items}}" wx:key="id" class="paper hub-card" data-id="{{item.id}}" bindtap="onOpenItem">
         <view class="hub-card-head">
           <text class="hub-card-title">{{item.title}}</text>
           <text wx:if="{{item.badge}}" class="hub-badge">{{item.badge}}</text>
         </view>
         <view wx:if="{{item.subtitle}}" class="muted hub-card-sub">{{item.subtitle}}</view>
+        <view class="hub-card-link">翻开看看 →</view>
       </view>
     </view>
   </block>

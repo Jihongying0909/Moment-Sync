@@ -15,6 +15,12 @@
     "modules/memory/pages/capsules/index",
     "modules/memory/pages/annual-report/index",
     "modules/agent/pages/chat/index"
+    ,"modules/social/pages/circle-detail/index"
+    ,"modules/social/pages/circle-editor/index"
+    ,"modules/social/pages/topic-detail/index"
+    ,"modules/social/pages/buddy-detail/index"
+    ,"modules/social/pages/buddy-editor/index"
+    ,"modules/social/pages/dual-timeline/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",

@@ -2,6 +2,7 @@
 // 仅调用真实 V2 后端接口，不内置任何演示假数据。
 
 const { getServices } = require('../../../../app');
+const social = require('../../services/client');
 
 function normalizeList(payload) {
   if (Array.isArray(payload)) return payload;
@@ -15,6 +16,7 @@ Page({
     activeTab: 'circles',
     tabs: [
       { key: 'circles', label: '同频圈子' },
+      { key: 'topics', label: '同频话题' },
       { key: 'buddies', label: '校园搭子' },
       { key: 'similar', label: '同频同学' }
     ],
@@ -54,21 +56,17 @@ Page({
   },
 
   loadActiveTab() {
-    const { auth, http } = getServices();
+    const { auth } = getServices();
     if (!auth.isAuthenticated()) {
       this.setData({ authenticated: false, items: [], error: '' });
       return Promise.resolve();
     }
 
     const tab = this.data.activeTab;
-    const pathMap = {
-      circles: '/circles',
-      buddies: '/buddies',
-      similar: '/social/similar-users'
-    };
+    const loaders = { circles: social.listCircles, topics: social.listTopics, buddies: social.listBuddies, similar: social.listSimilarUsers };
 
     this.setData({ loading: true, error: '' });
-    return http.request({ path: pathMap[tab] || '/circles', method: 'GET', authRequired: true })
+    return (loaders[tab] || social.listCircles)()
       .then((res) => {
         const raw = normalizeList(res);
         const items = raw.map((item) => ({
@@ -84,7 +82,8 @@ Page({
           badge: String(
             item.memberCount !== undefined ? `${item.memberCount} 人`
               : (item.status || (item.similarityScore !== undefined ? `${Math.round(Number(item.similarityScore) * 100)}%` : ''))
-          )
+          ),
+          raw: item
         }));
         this.setData({ items });
       })
@@ -108,5 +107,19 @@ Page({
   onOpenAgent() {
     const { router } = getServices();
     return router.openAgentChat('推荐和我同频的校园同学');
+  },
+
+  onOpenItem(event) {
+    const itemId = event.currentTarget.dataset.id;
+    const { router } = getServices();
+    if (this.data.activeTab === 'circles') return router.openCircleDetail(itemId);
+    if (this.data.activeTab === 'topics') return router.openTopicDetail(itemId);
+    if (this.data.activeTab === 'buddies') return router.openBuddyDetail(itemId);
+    return router.openUserProfile(itemId);
+  },
+
+  onCreate() {
+    const { router } = getServices();
+    return this.data.activeTab === 'circles' ? router.openCircleEditor() : router.openBuddyEditor();
   }
 });
