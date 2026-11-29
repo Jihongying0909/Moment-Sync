@@ -2,6 +2,8 @@
 
 ## 统一约定
 
+JSON 请求体须为单个完整文档；拼接多个 JSON 文档或附加非空白内容返回 `400/40001`，请求不写入业务数据。
+
 - 所有接口位于 `/api` 下，响应格式为 `application/json`。请求体格式以各接口的约定为准。
 - 需要登录的接口使用 `Authorization: Bearer <token>`。
 - 时间格式为 `yyyy-MM-dd HH:mm:ss`。
