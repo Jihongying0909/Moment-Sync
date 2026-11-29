@@ -465,6 +465,12 @@ test('V2 app.json configures 4-tab bar without style:v2 and registers all Memory
   const pageSet = new Set(appJson.pages);
   for (const tab of appJson.tabBar.list) {
     assert.ok(pageSet.has(tab.pagePath), `Tab page missing from app.json.pages: ${tab.pagePath}`);
+    for (const iconKey of ['iconPath', 'selectedIconPath']) {
+      assert.ok(tab[iconKey], `Tab "${tab.text}" missing ${iconKey}`);
+      const iconFile = path.join(root, tab[iconKey]);
+      assert.ok(fs.existsSync(iconFile), `Tab icon missing on disk: ${tab[iconKey]}`);
+      assert.ok(fs.statSync(iconFile).size <= 40 * 1024, `Tab icon exceeds 40KB WeChat limit: ${tab[iconKey]}`);
+    }
   }
 
   const expectedWeek2Pages = [

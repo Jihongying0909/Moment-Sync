@@ -31,19 +31,27 @@
     "list": [
       {
         "pagePath": "modules/post/pages/home/index",
-        "text": "时光"
+        "text": "时光",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
       },
       {
         "pagePath": "modules/social/pages/hub/index",
-        "text": "同频"
+        "text": "同频",
+        "iconPath": "assets/tabbar/social.png",
+        "selectedIconPath": "assets/tabbar/social-active.png"
       },
       {
         "pagePath": "modules/chat/pages/inbox/index",
-        "text": "消息"
+        "text": "消息",
+        "iconPath": "assets/tabbar/chat.png",
+        "selectedIconPath": "assets/tabbar/chat-active.png"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "assets/tabbar/profile.png",
+        "selectedIconPath": "assets/tabbar/profile-active.png"
       }
     ]
   },
