@@ -39,13 +39,13 @@
 }
 
 .stat-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16rpx;
   margin-top: 34rpx;
 }
 .stat-box {
-  width: calc(50% - 8rpx);
+  width: 100%;
   box-sizing: border-box;
   padding: 22rpx 18rpx;
   border: 2rpx solid #4d5146;
