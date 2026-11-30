@@ -1,0 +1,326 @@
+{
+  "recordedDate": "2026-11-30",
+  "timezone": "Asia/Shanghai",
+  "backend": {
+    "testedDate": "2026-11-29",
+    "deliveryRevision": "be2053c57f8ba4b9ee265ba7817e4dabff0c31bc",
+    "changesAfterTestedRevision": "Documentation only",
+    "runs": [
+      {
+        "environment": "mysql",
+        "revision": "596881219bea898670e33e2da8527d4571d10940",
+        "total": 163,
+        "passed": 163,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "exitCode": 0,
+        "build": "Remove generated backend/target, then mvn -o -B -ntp -f backend/pom.xml package",
+        "classes": [
+          {
+            "name": "com.momentsync.AccountIntegrationTest",
+            "tests": 10,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.AuthIntegrationTest",
+            "tests": 18,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.ConfigMediaIntegrationTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.RelationshipNotificationIntegrationTest",
+            "tests": 17,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.SecurityAdversarialIntegrationTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatCurrentReadIntegrationTest",
+            "tests": 10,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatDirectConcurrencyIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatHttpIntegrationTest",
+            "tests": 15,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatPostCardIntegrationTest",
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketIntegrationTest",
+            "tests": 19,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketNativeLimitsIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketPostCardIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.interaction.InteractionIntegrationTest",
+            "tests": 14,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.post.CreatePostRequestTest",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.post.PostIntegrationTest",
+            "tests": 28,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ]
+      },
+      {
+        "environment": "h2",
+        "revision": "596881219bea898670e33e2da8527d4571d10940",
+        "total": 163,
+        "passed": 149,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 14,
+        "exitCode": 0,
+        "build": "Remove generated backend/target, then mvn -o -B -ntp -f backend/pom.xml package",
+        "classes": [
+          {
+            "name": "com.momentsync.AccountIntegrationTest",
+            "tests": 10,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.AuthIntegrationTest",
+            "tests": 18,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.ConfigMediaIntegrationTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.RelationshipNotificationIntegrationTest",
+            "tests": 17,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 3
+          },
+          {
+            "name": "com.momentsync.SecurityAdversarialIntegrationTest",
+            "tests": 8,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatCurrentReadIntegrationTest",
+            "tests": 10,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 10
+          },
+          {
+            "name": "com.momentsync.chat.ChatDirectConcurrencyIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 1
+          },
+          {
+            "name": "com.momentsync.chat.ChatHttpIntegrationTest",
+            "tests": 15,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatPostCardIntegrationTest",
+            "tests": 2,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketIntegrationTest",
+            "tests": 19,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketNativeLimitsIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.chat.ChatWebSocketPostCardIntegrationTest",
+            "tests": 1,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.interaction.InteractionIntegrationTest",
+            "tests": 14,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.post.CreatePostRequestTest",
+            "tests": 11,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          },
+          {
+            "name": "com.momentsync.post.PostIntegrationTest",
+            "tests": 28,
+            "failures": 0,
+            "errors": 0,
+            "skipped": 0
+          }
+        ]
+      }
+    ],
+    "realWebSocketTests": {
+      "count": 21,
+      "includedInBackendTotals": true,
+      "transport": "JDK client to real server on random port",
+      "environments": [
+        "mysql",
+        "h2"
+      ]
+    },
+    "adversarial": {
+      "testsPerEnvironment": 8,
+      "generatedInputsPerEnvironment": 195,
+      "httpRequestsPerEnvironment": 223,
+      "seed": 105557950599465,
+      "includedInBackendTotals": true,
+      "method": "Bounded deterministic generation; not coverage-guided fuzzing"
+    }
+  },
+  "frontend": {
+    "testedDate": "2026-11-30",
+    "revision": "0c7362f0b3366afe015ef5379fbf483f7f243a76",
+    "testFiles": 5,
+    "total": 52,
+    "passed": 52,
+    "failed": 0,
+    "skipped": 0,
+    "command": "node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs admin-web/tests/*.test.js"
+  },
+  "protocolReplay": {
+    "frontendRevision": "0c7362f0b3366afe015ef5379fbf483f7f243a76",
+    "backendRevision": "be2053c57f8ba4b9ee265ba7817e4dabff0c31bc",
+    "verificationMode": "isolated protocol replay with stub transport and HTTP responses",
+    "passed": 7,
+    "checks": [
+      "Server count frames: 7 chat + 4 notifications = badge 11",
+      "MESSAGE does not increment authoritative count",
+      "Read-all has no body and preserves server unreadCount=1",
+      "HTTP refresh uses dedicated notification count endpoint",
+      "AUTH-only login and no connected state before AUTH_OK",
+      "SEND and READ fields match backend parser",
+      "Disabled-account error closes client session"
+    ]
+  },
+  "acceptance": {
+    "realWeChatBusinessFlow": "pending",
+    "productionPostCardResolver": "blocked by upstream visibility API",
+    "protocolReplayIsRealNetworkOrWeChatAcceptance": false
+  },
+  "pullRequestSnapshot": [
+    {
+      "number": 13,
+      "state": "open",
+      "draft": false,
+      "mergedAt": null,
+      "head": "0c7362f0b3366afe015ef5379fbf483f7f243a76",
+      "url": "https://github.com/Jihongying0909/Moment-Sync/pull/13"
+    },
+    {
+      "number": 14,
+      "state": "open",
+      "draft": false,
+      "mergedAt": null,
+      "head": "be2053c57f8ba4b9ee265ba7817e4dabff0c31bc",
+      "url": "https://github.com/Jihongying0909/Moment-Sync/pull/14"
+    },
+    {
+      "number": 15,
+      "state": "open",
+      "draft": true,
+      "mergedAt": null,
+      "head": "1493edf2d9bc1ce93814ed5df9c4a16f7a0c521a",
+      "url": "https://github.com/Jihongying0909/Moment-Sync/pull/15"
+    }
+  ],
+  "sources": [
+    "Maven Surefire class summaries from the recorded backend runs",
+    "Node test runner output for the exact frontend revision",
+    "Seven isolated protocol replay assertions",
+    "GitHub pull request API snapshot; state is historical, not live"
+  ]
+}
