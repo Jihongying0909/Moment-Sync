@@ -12,6 +12,17 @@
     <search-entry url="/modules/search-comment/pages/search/index" />
   </view>
 
+  <view wx:if="{{resonances.length}}" class="resonance-strip">
+    <view class="resonance-head">✦ 时光共振 · 此刻同频</view>
+    <button wx:for="{{resonances}}" wx:key="id" class="resonance-item" data-ids="{{item.postIds.join(',')}}" bindtap="onResonance" aria-label="查看共振：{{item.title}}">
+      {{item.title}}<text class="muted"> · {{item.count}} 条</text>
+    </button>
+  </view>
+
+  <view class="feed-tabs">
+    <button wx:for="{{tabs}}" wx:key="value" class="feed-tab {{tab === item.value ? 'active' : ''}}" data-tab="{{item.value}}" bindtap="onTabChange" aria-label="{{item.label}}流">{{item.label}}</button>
+  </view>
+
   <view class="toolbar">
     <button class="button primary" bindtap="onOpenPublish" aria-label="发布新印记">＋ 写下印记</button>
   </view>

@@ -1,25 +1,49 @@
 var api = require('../../services/client');
+var week2 = require('../../services/week2-model');
 
 var PAGE_SIZE = 20;
+var TABS = [
+  { value: 'latest', label: '最新' },
+  { value: 'following', label: '关注' },
+  { value: 'similar', label: '同频推荐' },
+  { value: 'hot', label: '热门' },
+  { value: 'circle', label: '圈子' }
+];
 
 Page({
   data: {
-    items: [],
-    total: 0,
-    page: 0,
-    hasMore: false,
-    loading: false,
-    error: '',
-    loaded: false
+    tabs: TABS,
+    tab: 'latest',
+    resonances: [],
+    items: [], total: 0, page: 0, hasMore: false,
+    loading: false, error: '', loaded: false
   },
 
   onLoad: function () {
     this._generation = 0;
+    this.loadResonances();
     this.refresh();
   },
 
   onUnload: function () {
     this._generation += 1;
+  },
+
+  loadResonances: function () {
+    var self = this;
+    var generation = this._generation;
+    return api.loadResonances().then(function (items) {
+      if (generation === self._generation) self.setData({ resonances: items.slice(0, 3) });
+    }).catch(function () {
+      // 共振条为增强功能，失败时不阻塞首页流。
+    });
+  },
+
+  onTabChange: function (event) {
+    var tab = week2.feedTab(event.currentTarget.dataset.tab);
+    if (tab === this.data.tab) return;
+    this.setData({ tab: tab });
+    this.refresh();
   },
 
   refresh: function () {
@@ -33,15 +57,14 @@ Page({
     var self = this;
     this._retryPage = page;
     this.setData({ loading: true, error: '' });
-    return api.listPosts({ page: page, pageSize: PAGE_SIZE }).then(function (result) {
+    // 兼容第一周 stub：无 listFeed 时回落 listPosts。
+    var list = typeof api.listFeed === 'function' ? api.listFeed : api.listPosts;
+    return list({ tab: this.data.tab, page: page, pageSize: PAGE_SIZE }).then(function (result) {
       if (generation !== self._generation) return;
       var items = page === 1 ? result.items : self.data.items.concat(result.items);
       self.setData({
-        items: items,
-        total: result.total,
-        page: result.page,
-        hasMore: result.hasMore,
-        loaded: true
+        items: items, total: result.total, page: result.page,
+        hasMore: result.hasMore, loaded: true
       });
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message });
@@ -62,11 +85,19 @@ Page({
 
   onPullDownRefresh: function () {
     var self = this;
-    return this.refresh().then(function () { wx.stopPullDownRefresh(); });
+    return Promise.all([this.refresh(), this.loadResonances()])
+      .then(function () { wx.stopPullDownRefresh(); });
   },
 
   onReachBottom: function () {
     this.onMore();
+  },
+
+  onResonance: function (event) {
+    var postIds = event.currentTarget.dataset.ids || '';
+    if (!postIds) return;
+    Promise.resolve().then(function () { return api.openDetail(String(postIds).split(',')[0]); })
+      .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
   },
 
   onOpenPost: function (event) {

@@ -1,7 +1,9 @@
 <view class="notebook">
-  <view class="eyebrow">拾光同频 / 记录</view>
-  <view class="heading">写下此刻的<text class="marker">光</text></view>
-  <view class="subtitle">标题、正文、一张照片，再加上标签、心情和地点。</view>
+  <view class="eyebrow">拾光同频 / {{mode === 'edit' ? '编辑' : '记录'}}</view>
+  <view class="heading">{{mode === 'edit' ? '修改这段' : '写下此刻的'}}<text class="marker">光</text></view>
+  <view class="subtitle">标题、正文、照片或视频，再加上标签、心情、地点与可见范围。</view>
+
+  <button class="button polish-entry" bindtap="onPolish" aria-label="拾光润色">✨ 拾光润色（生成建议，确认后回填）</button>
 
   <view class="paper form-paper">
     <view class="field-label">标题</view>
@@ -15,11 +17,37 @@
     <view class="counter">{{contentLength}} / 2000</view>
 
     <view class="divider"></view>
-
-    <media-picker path="{{imagePath}}" disabled="{{submitting}}" bind:change="onImageChange" bind:error="onImageError" />
+    <media-picker media="{{media}}" multi="{{true}}" disabled="{{submitting}}" bind:change="onMediaChange" bind:error="onMediaError" />
 
     <view class="divider"></view>
+    <view class="field-label">事件发生日期（可补记往事）</view>
+    <picker mode="date" value="{{eventDate}}" bindchange="onEventDateChange">
+      <view class="paper picker-value">{{eventDate || '选择事件日期（不选则为今天）'}}</view>
+    </picker>
 
+    <view class="field-label">可见范围</view>
+    <picker range="{{visibilityOptions}}" range-key="label" value="{{visibility === 'PUBLIC' ? 0 : (visibility === 'CONNECTIONS' ? 1 : 2)}}" bindchange="onVisibilityChange">
+      <view class="paper picker-value">{{visibility === 'PRIVATE' ? '仅自己可见' : (visibility === 'CONNECTIONS' ? '关注者/好友可见' : '所有人公开')}}</view>
+    </picker>
+
+    <view class="field-label">所属圈子（可选）</view>
+    <picker range="{{circleOptions}}" range-key="label" value="{{circleId}}" bindchange="onCircleChange">
+      <view class="paper picker-value">{{circleId ? '已选择圈子' : '不加入圈子'}}</view>
+    </picker>
+
+    <view class="divider"></view>
+    <view class="capsule-row">
+      <text>设为时光胶囊（未来开启前锁内容）</text>
+      <switch checked="{{isCapsule}}" bindchange="onCapsuleToggle" aria-label="设为时光胶囊" />
+    </view>
+    <block wx:if="{{isCapsule}}">
+      <view class="field-label">开启时间</view>
+      <picker mode="date" value="{{unlockAt}}" bindchange="onUnlockAtChange">
+        <view class="paper picker-value">{{unlockAt || '选择未来开启日期'}}</view>
+      </picker>
+    </block>
+
+    <view class="divider"></view>
     <tag-picker label="标签" options="{{tagOptions}}" max="{{5}}" disabled="{{submitting}}" empty-text="标签配置暂未接入" bind:change="onTagsChange" />
     <mood-picker label="心情" options="{{moodOptions}}" disabled="{{submitting}}" empty-text="心情配置暂未接入" bind:change="onMoodChange" />
     <location-picker label="校园地点" options="{{locationOptions}}" disabled="{{submitting}}" empty-text="地点配置暂未接入" bind:change="onLocationChange" />
@@ -27,13 +55,13 @@
     <view wx:if="{{configError}}" class="muted config-note">{{configError}}</view>
   </view>
 
-  <view wx:if="{{status === 'uploading'}}" class="status-line muted">正在上传图片…</view>
+  <view wx:if="{{status === 'uploading'}}" class="status-line muted">正在上传图片和视频…</view>
   <view wx:if="{{status === 'submitting'}}" class="status-line muted">正在保存这段时光…</view>
-  <view wx:if="{{status === 'success'}}" class="status-line muted">发布成功，正在返回首页…</view>
+  <view wx:if="{{status === 'success'}}" class="status-line muted">{{mode === 'edit' ? '已保存' : '发布成功'}}，正在返回…</view>
   <view wx:if="{{error}}" class="paper state error">{{error}}</view>
 
   <button class="button primary submit" loading="{{submitting}}" disabled="{{submitting || uploading}}" bindtap="onSubmit">
-    {{uploading ? '上传图片中…' : (submitting ? '发布中…' : '发布印记')}}
+    {{uploading ? '上传中…' : (submitting ? '保存中…' : (mode === 'edit' ? '保存修改' : '发布印记'))}}
   </button>
-  <view class="muted submit-note">发布失败时内容会保留，可直接重试。</view>
+  <view class="muted submit-note">发布失败时内容会保留，可直接重试；未发布内容会自动存为本地草稿。</view>
 </view>

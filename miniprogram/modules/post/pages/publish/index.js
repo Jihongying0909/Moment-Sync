@@ -1,37 +1,120 @@
 var api = require('../../services/client');
 var model = require('../../services/post-model');
+var week2 = require('../../services/week2-model');
+
+var DRAFT_KEY = 'moment_sync_post_draft';
+
+function blankDraft() {
+  return {
+    title: '', content: '', media: [],
+    eventDate: '', visibility: 'PUBLIC', circleId: '',
+    unlockAt: '', tagIds: [], mood: '', campusLocation: ''
+  };
+}
 
 Page({
   data: {
-    title: '',
-    content: '',
-    titleLength: 0,
-    contentLength: 0,
-    imagePath: '',
-    imageSize: 0,
-    tags: [],
-    moods: [],
-    locations: [],
-    tagOptions: [],
-    moodOptions: [],
-    locationOptions: [],
-    tagIds: [],
-    mood: '',
-    campusLocation: '',
-    configError: '',
-    error: '',
-    status: 'idle',
-    uploading: false,
-    submitting: false
+    mode: 'create',
+    postId: '',
+    title: '', content: '', titleLength: 0, contentLength: 0,
+    media: [],
+    imagePath: '', imageSize: 0,
+    eventDate: '', visibility: 'PUBLIC', visibilityOptions: [
+      { value: 'PUBLIC', label: '所有人公开' },
+      { value: 'CONNECTIONS', label: '关注者/好友可见' },
+      { value: 'PRIVATE', label: '仅自己可见' }
+    ],
+    circleId: '', circleOptions: [],
+    unlockAt: '', isCapsule: false,
+    tags: [], moods: [], locations: [],
+    tagOptions: [], moodOptions: [], locationOptions: [],
+    tagIds: [], mood: '', campusLocation: '',
+    configError: '', error: '', status: 'idle',
+    uploading: false, submitting: false,
+    polished: false
   },
 
-  onLoad: function () {
+  onLoad: function (options) {
     this._generation = 0;
+    var id = options && options.id;
+    if (id && /^[1-9]\d*$/.test(String(id))) {
+      this.setData({ mode: 'edit', postId: String(id) });
+      wx.setNavigationBarTitle && wx.setNavigationBarTitle({ title: '编辑印记' });
+      this.loadPost(String(id));
+    } else {
+      this.restoreDraft();
+    }
     this.loadConfig();
   },
 
   onUnload: function () {
     this._generation += 1;
+    if (this.data.status !== 'success') this.saveDraft();
+  },
+
+  // 编辑模式回填已有印记
+  loadPost: function (id) {
+    var self = this;
+    var generation = this._generation;
+    return api.getPostV2(id).then(function (post) {
+      if (generation !== self._generation) return;
+      self.setData({
+        title: post.title, titleLength: post.title.length,
+        content: post.content, contentLength: post.content.length,
+        media: post.media || [],
+        eventDate: post.eventDate || '',
+        visibility: post.visibility || 'PUBLIC',
+        circleId: post.circleId || '',
+        unlockAt: post.unlockAt || '',
+        isCapsule: !!post.unlockAt,
+        tagIds: post.tags.map(function (tag) { return tag.id; }).filter(Boolean),
+        mood: post.mood || '', campusLocation: post.campusLocation || ''
+      });
+      self.refreshOptionSelection();
+    }).catch(function (error) {
+      if (generation === self._generation) self.setData({ error: error.message });
+    });
+  },
+
+  refreshOptionSelection: function () {
+    this.setData({
+      tagOptions: model.decorateOptions(this.data.tags, this.data.tagIds),
+      moodOptions: model.decorateOptions(this.data.moods, this.data.mood),
+      locationOptions: model.decorateOptions(this.data.locations, this.data.campusLocation)
+    });
+  },
+
+  saveDraft: function () {
+    if (this.data.mode === 'edit') return;
+    try {
+      wx.setStorageSync(DRAFT_KEY, {
+        title: this.data.title, content: this.data.content,
+        media: this.data.media, eventDate: this.data.eventDate,
+        visibility: this.data.visibility, circleId: this.data.circleId,
+        unlockAt: this.data.unlockAt, tagIds: this.data.tagIds,
+        mood: this.data.mood, campusLocation: this.data.campusLocation
+      });
+    } catch (error) { /* 存储不可用时忽略 */ }
+  },
+
+  restoreDraft: function () {
+    try {
+      var draft = wx.getStorageSync(DRAFT_KEY);
+      if (!draft || !draft.title) return;
+      this.setData({
+        title: draft.title || '', titleLength: (draft.title || '').length,
+        content: draft.content || '', contentLength: (draft.content || '').length,
+        media: draft.media || [], eventDate: draft.eventDate || '',
+        visibility: draft.visibility || 'PUBLIC', circleId: draft.circleId || '',
+        unlockAt: draft.unlockAt || '', isCapsule: !!draft.unlockAt,
+        tagIds: draft.tagIds || [], mood: draft.mood || '',
+        campusLocation: draft.campusLocation || ''
+      });
+    } catch (error) { /* 忽略损坏的草稿 */ }
+  },
+
+  clearDraft: function () {
+    try { wx.removeStorageSync(DRAFT_KEY); } catch (error) { /* 忽略 */ }
   },
 
   loadConfig: function () {
@@ -40,18 +123,17 @@ Page({
     return api.loadConfig().then(function (config) {
       if (generation !== self._generation) return;
       self.setData({
-        tags: config.tags,
-        moods: config.moods,
-        locations: config.locations,
-        tagOptions: model.decorateOptions(config.tags, self.data.tagIds),
-        moodOptions: model.decorateOptions(config.moods, self.data.mood),
-        locationOptions: model.decorateOptions(config.locations, self.data.campusLocation),
-        configError: config.tags.length || config.moods.length || config.locations.length
-          ? ''
-          : '标签、心情和地点配置尚未接入；可先发布不带选项的印记。'
+        tags: config.tags, moods: config.moods, locations: config.locations
       });
+      self.refreshOptionSelection();
+      if (!config.tags.length && !config.moods.length && !config.locations.length) {
+        self.setData({ configError: '标签、心情和地点配置尚未接入；可先发布不带选项的印记。' });
+      }
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ configError: error.message });
+    });
+    api.loadCircles().then(function (circles) {
+      if (generation === self._generation) self.setData({ circleOptions: circles });
     });
   },
 
@@ -59,37 +141,98 @@ Page({
     var value = event.detail.value || '';
     this.setData({ title: value, titleLength: value.length });
   },
-
   onContentInput: function (event) {
     var value = event.detail.value || '';
     this.setData({ content: value, contentLength: value.length });
   },
-
-  onImageChange: function (event) {
+  onMediaChange: function (event) {
+    var detail = event.detail || {};
+    var media = detail.media || (detail.path ? [{ path: detail.path, type: 'IMAGE', size: detail.size || 0 }] : []);
     this.setData({
-      imagePath: event.detail.path || '',
-      imageSize: event.detail.size || 0,
+      media: media,
+      imagePath: detail.path !== undefined ? detail.path : (media[0] ? media[0].path : ''),
+      imageSize: detail.size !== undefined ? detail.size : 0,
       error: ''
     });
   },
-
-  onImageError: function (event) {
-    this.setData({ error: event.detail.message || '选择图片失败' });
+  onMediaError: function (event) {
+    this.setData({ error: event.detail.message || '选择媒体失败' });
   },
-
+  // 第一周单图接口的兼容别名
+  onImageChange: function (event) { this.onMediaChange(event); },
+  onImageError: function (event) { this.onMediaError(event); },
+  onEventDateChange: function (event) {
+    this.setData({ eventDate: event.detail.value || '' });
+  },
+  onVisibilityChange: function (event) {
+    this.setData({ visibility: week2.visibility(event.detail.value || 'PUBLIC') });
+  },
+  onCircleChange: function (event) {
+    this.setData({ circleId: event.detail.value || '' });
+  },
+  onCapsuleToggle: function (event) {
+    var checked = event.detail.value;
+    if (Array.isArray(checked)) checked = checked.length > 0;
+    this.setData({ isCapsule: !!checked, unlockAt: checked ? this.data.unlockAt : '' });
+  },
+  onUnlockAtChange: function (event) {
+    this.setData({ unlockAt: event.detail.value || '' });
+  },
   onTagsChange: function (event) {
     var values = event.detail.values || [];
     this.setData({ tagIds: values, tagOptions: model.decorateOptions(this.data.tags, values) });
   },
-
   onMoodChange: function (event) {
     var value = event.detail.value || '';
     this.setData({ mood: value, moodOptions: model.decorateOptions(this.data.moods, value) });
   },
-
   onLocationChange: function (event) {
     var value = event.detail.value || '';
     this.setData({ campusLocation: value, locationOptions: model.decorateOptions(this.data.locations, value) });
+  },
+
+  // 拾光助手润色：只展示建议，用户确认后才回填。
+  onPolish: function () {
+    var self = this;
+    if (!this.data.title || !this.data.content) {
+      wx.showToast({ title: '请先写标题和正文', icon: 'none' });
+      return;
+    }
+    wx.showLoading({ title: '润色中…' });
+    api.polish({
+      title: this.data.title,
+      content: this.data.content,
+      tagIds: this.data.tagIds,
+      mood: this.data.mood,
+      campusLocation: this.data.campusLocation
+    }).then(function (suggestion) {
+      wx.hideLoading();
+      var data = suggestion || {};
+      var polishedTitle = data.title || data.polishedTitle || self.data.title;
+      var polishedContent = data.content || data.polishedContent || self.data.content;
+      wx.showModal({
+        title: '拾光润色建议',
+        content: '标题：' + polishedTitle + '\n\n正文：' + polishedContent,
+        confirmText: '采用并回填',
+        success: function (res) {
+          if (!res.confirm) return;
+          var patch = {
+            title: polishedTitle, titleLength: polishedTitle.length,
+            content: polishedContent, contentLength: polishedContent.length,
+            polished: true
+          };
+          if (Array.isArray(data.tagIds) && data.tagIds.length) {
+            patch.tagIds = data.tagIds.map(String);
+          }
+          if (data.mood) patch.mood = String(data.mood);
+          self.setData(patch);
+          self.refreshOptionSelection();
+        }
+      });
+    }).catch(function (error) {
+      wx.hideLoading();
+      wx.showToast({ title: error.message || '润色暂不可用', icon: 'none' });
+    });
   },
 
   onSubmit: function () {
@@ -98,45 +241,82 @@ Page({
     this.setData({ error: '', status: 'validating' });
     var draft;
     try {
-      draft = model.validateDraft(this.data);
+      draft = week2.validateDraft(Object.assign({}, this.data, {
+        unlockAt: this.data.isCapsule ? this.data.unlockAt : '',
+        now: Date.now()
+      }));
     } catch (error) {
       this.setData({ error: error.message, status: 'error' });
       return;
     }
+
+    // 上传缓存：同一本地路径只在会话内上传一次，失败重试不会重复产生媒体。
+    if (!this._uploaded) this._uploaded = {};
+    var uploaded = this._uploaded;
+    // 防御：旧版 model 归一化结果可能没有 media 字段，按 imagePath 补一个图片项。
+    var media = Array.isArray(draft.media) ? draft.media : [];
+    if (!media.length && draft.imagePath) {
+      media = [{ path: draft.imagePath, type: 'IMAGE', size: draft.imageSize || 0, sortOrder: 0 }];
+    }
+    var pending = media.filter(function (item) { return !uploaded[item.path]; });
     this.setData({
-      submitting: true,
-      uploading: !!draft.imagePath,
-      status: draft.imagePath ? 'uploading' : 'submitting'
+      submitting: true, uploading: pending.length > 0,
+      status: pending.length ? 'uploading' : 'submitting'
     });
+
+    // 兼容第一周 stub：只提供 uploadImage 时走单图上传，否则走第二周媒体上传。
+    function uploadOne(item) {
+      if (typeof api.uploadMedia === 'function') {
+        return api.uploadMedia(item.path, item.type).then(function (result) {
+          return { path: item.path, url: result.url || '', type: item.type };
+        });
+      }
+      return api.uploadImage(item.path).then(function (url) {
+        return { path: item.path, url: url, type: item.type };
+      });
+    }
+
     return Promise.resolve()
       .then(function () {
-        if (!draft.imagePath) return '';
-        // 创建失败后重试时复用本次会话已上传的地址，避免重复产生媒体文件。
-        if (self._uploadedPath === draft.imagePath) return self._uploadedUrl;
-        return api.uploadImage(draft.imagePath).then(function (url) {
-          self._uploadedPath = draft.imagePath;
-          self._uploadedUrl = url;
-          return url;
+        if (!pending.length) return media.map(function (item) { return uploaded[item.path]; });
+        return pending.reduce(function (chain, item) {
+          return chain.then(function (acc) {
+            return uploadOne(item).then(function (result) {
+              uploaded[item.path] = result.url;
+              acc.push(result);
+              return acc;
+            });
+          });
+        }, Promise.resolve([])).then(function (newResults) {
+          return media.map(function (item) { return uploaded[item.path] || (item.url || ''); })
+            .map(function (url, index) { return { path: media[index].path, url: url, type: media[index].type }; });
         });
       })
-      .then(function (imageUrl) {
+      .then(function (urls) {
         self.setData({ uploading: false, status: 'submitting' });
-        return api.createPost(model.toCreatePayload(draft, imageUrl));
+        // 兼容第一周 model：无第二周 toPayload 时按旧字段生成发布体。
+        var firstUrl = '';
+        for (var u = 0; u < urls.length; u += 1) {
+          if (urls[u] && /^https?:\/\//.test(urls[u].url || '')) { firstUrl = urls[u].url; break; }
+        }
+        var payload = typeof week2.toPayload === 'function'
+          ? week2.toPayload(draft, urls)
+          : model.toCreatePayload(draft, firstUrl);
+        if (self.data.mode === 'edit') {
+          return api.updatePost(self.data.postId, payload);
+        }
+        return api.createPost(payload);
       })
       .then(function (post) {
         self.setData({ submitting: false, status: 'success' });
-        wx.showToast({ title: '发布成功', icon: 'success' });
+        self.clearDraft();
+        wx.showToast({ title: self.data.mode === 'edit' ? '已保存' : '发布成功', icon: 'success' });
         Promise.resolve().then(function () { return api.openHome(); }).catch(function () {});
         return post;
       })
       .catch(function (error) {
-        // 失败时保留草稿与已选图片，用户可直接重试，不必重新输入。
-        self.setData({
-          submitting: false,
-          uploading: false,
-          status: 'error',
-          error: error.message
-        });
+        // 失败保留草稿与已上传地址，用户可直接重试。
+        self.setData({ submitting: false, uploading: false, status: 'error', error: error.message });
       });
   }
 });

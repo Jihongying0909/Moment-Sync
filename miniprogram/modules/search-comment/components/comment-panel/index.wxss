@@ -8,8 +8,17 @@
 .compose-footer { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; margin-top: 20rpx; }
 .feedback { padding: 20rpx 0; font-size: 26rpx; }
 .empty-comment { padding: 42rpx 0; text-align: center; font-size: 26rpx; color: #787e6c; }
+.reply-banner {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12rpx 18rpx; margin-bottom: 14rpx;
+  background: #dce7cf; border-radius: 10rpx; font-size: 25rpx;
+}
 .comment { padding: 26rpx 0; border-top: 2rpx dashed #d4d8c8; }
+.comment-head { display: flex; align-items: center; justify-content: space-between; }
+.comment-tools { display: flex; gap: 12rpx; }
+.comment-tools .link-button { padding: 4rpx 10rpx; font-size: 23rpx; }
 .author { font-size: 27rpx; color: #536c46; font-weight: 600; }
+.reply-to { margin-top: 8rpx; font-size: 23rpx; color: #8b8c80; }
 .comment-text { margin: 12rpx 0; font-size: 29rpx; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-time { font-size: 22rpx; color: #858675; }
 .more { display: block; margin: auto; }
