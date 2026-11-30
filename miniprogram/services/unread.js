@@ -1,7 +1,13 @@
-// 全局未读计数与「消息」TabBar 角标同步服务。
-// 统一汇总聊天会话未读数与站内通知未读数，并在登出时清零。
+// 全局未读计数与「消息」TabBar 角标同步服务（对齐后端 PR #14 聊天与通知协议）。
+// - HTTP 通知未读数：GET /api/notifications/unread-count -> data.count
+// - HTTP 聊天未读数：分页汇总 GET /api/chats/conversations?page=...&pageSize=50 的 unreadCount
+// - HTTP 通知全部已读：PUT /api/notifications/read-all（无请求体）-> data.{ updatedCount, unreadCount }
+// - WS 权威未读推送：CHAT_UNREAD_COUNT / NOTIFICATION_UNREAD_COUNT -> frame.data.count
+//   （按后端约定，不基于 MESSAGE 帧在客户端本地累加估值，避免与权威推送交错产生重复计数）
 
 const DEFAULT_CHAT_TAB_INDEX = 2;
+const CONVERSATION_PAGE_SIZE = 50;
+const MAX_CONVERSATION_PAGES = 20;
 
 function toNonNegativeInt(value) {
   const parsed = Number(value);
@@ -28,10 +34,17 @@ function sumConversationUnread(payload) {
 }
 
 function extractNotificationUnread(payload) {
+  if (typeof payload === 'number') {
+    return { total: toNonNegativeInt(payload), byCategory: {} };
+  }
   if (!payload || typeof payload !== 'object') {
     return { total: 0, byCategory: {} };
   }
-  const direct = payload.unreadCount ?? payload.unread_count ?? payload.unreadTotal ?? payload.totalUnread;
+  const direct = payload.count
+    ?? payload.unreadCount
+    ?? payload.unread_count
+    ?? payload.unreadTotal
+    ?? payload.totalUnread;
   const byCategory = {};
   const rawCats = payload.byCategory || payload.categoryCounts || payload.categories;
   if (rawCats && typeof rawCats === 'object') {
@@ -43,8 +56,17 @@ function extractNotificationUnread(payload) {
     return { total: toNonNegativeInt(direct), byCategory };
   }
   const items = Array.isArray(payload.items) ? payload.items : (Array.isArray(payload) ? payload : []);
-  const unreadItems = items.filter((item) => item && item.isRead === false || item && item.is_read === 0);
+  const unreadItems = items.filter((item) => item && (item.isRead === false || item.is_read === 0));
   return { total: unreadItems.length, byCategory };
+}
+
+function extractFrameCount(frame) {
+  if (!frame || typeof frame !== 'object') return undefined;
+  const data = frame.data && typeof frame.data === 'object' ? frame.data : null;
+  if (data && data.count !== undefined) return toNonNegativeInt(data.count);
+  if (data && data.unreadCount !== undefined) return toNonNegativeInt(data.unreadCount);
+  if (frame.count !== undefined) return toNonNegativeInt(frame.count);
+  return undefined;
 }
 
 function createUnreadService(deps = {}) {
@@ -123,25 +145,73 @@ function createUnreadService(deps = {}) {
   function applyWsEvent(frame) {
     if (!frame || typeof frame !== 'object') return getState();
     const type = String(frame.type || '').toUpperCase();
+
+    // 后端权威聊天未读总数推送：{"type":"CHAT_UNREAD_COUNT","code":0,"data":{"count":2}}
+    if (type === 'CHAT_UNREAD_COUNT') {
+      const count = extractFrameCount(frame);
+      if (count !== undefined) {
+        return setCounts({ chatUnread: count });
+      }
+      return getState();
+    }
+
+    // 后端权威通知未读总数推送：{"type":"NOTIFICATION_UNREAD_COUNT","code":0,"data":{"count":1}}
+    if (type === 'NOTIFICATION_UNREAD_COUNT') {
+      const count = extractFrameCount(frame);
+      if (count !== undefined) {
+        return setCounts({ notificationUnread: count });
+      }
+      return getState();
+    }
+
+    // 兼容聚合未读推送信封
     if (type === 'UNREAD_COUNT' || type === 'UNREAD_SYNC') {
+      const src = frame.data && typeof frame.data === 'object' ? frame.data : frame;
       return setCounts({
-        chatUnread: frame.chatUnread ?? frame.chat_unread,
-        notificationUnread: frame.notificationUnread ?? frame.notification_unread,
-        byCategory: frame.byCategory
+        chatUnread: src.chatUnread ?? src.chat_unread,
+        notificationUnread: src.notificationUnread ?? src.notification_unread,
+        byCategory: src.byCategory
       });
     }
-    if (type === 'CHAT_MESSAGE' || type === 'MESSAGE') {
-      const currentUser = auth && typeof auth.getUser === 'function' ? auth.getUser() : null;
-      const senderId = String(frame.senderId ?? frame.sender_id ?? (frame.data && frame.data.senderId) ?? '');
-      if (currentUser && currentUser.id && senderId && senderId === currentUser.id) {
-        return getState();
-      }
-      return setCounts({ chatUnread: state.chatUnread + 1 });
-    }
-    if (type === 'NOTIFICATION') {
-      return setCounts({ notificationUnread: state.notificationUnread + 1 });
-    }
+
+    // MESSAGE / READ_OK / CONVERSATIONS_CHANGED 后由后端紧随推送精确计数，不在前端做本地 +1 估算。
     return getState();
+  }
+
+  async function fetchAllChatUnread() {
+    let totalUnread = 0;
+    let page = 1;
+    let seenCount = 0;
+
+    while (page <= MAX_CONVERSATION_PAGES) {
+      const res = await http.request({
+        path: '/chats/conversations',
+        method: 'GET',
+        data: { page, pageSize: CONVERSATION_PAGE_SIZE },
+        authRequired: true
+      });
+      totalUnread += sumConversationUnread(res);
+
+      const items = Array.isArray(res)
+        ? res
+        : (res && Array.isArray(res.items) ? res.items : (res && Array.isArray(res.list) ? res.list : []));
+      seenCount += items.length;
+      const total = res && typeof res.total === 'number' ? res.total : seenCount;
+      if (items.length === 0 || seenCount >= total || items.length < CONVERSATION_PAGE_SIZE) {
+        break;
+      }
+      page += 1;
+    }
+    return totalUnread;
+  }
+
+  async function fetchNotificationUnread() {
+    const res = await http.request({
+      path: '/notifications/unread-count',
+      method: 'GET',
+      authRequired: true
+    });
+    return extractNotificationUnread(res);
   }
 
   async function refresh() {
@@ -149,39 +219,33 @@ function createUnreadService(deps = {}) {
       return reset();
     }
     const [convRes, notifRes] = await Promise.all([
-      http.request({ path: '/chats/conversations', method: 'GET', authRequired: true })
-        .then((data) => ({ ok: true, data }))
-        .catch(() => ({ ok: false, data: null })),
-      http.request({ path: '/notifications', method: 'GET', data: { page: 1, pageSize: 1 }, authRequired: true })
-        .then((data) => ({ ok: true, data }))
-        .catch(() => ({ ok: false, data: null }))
+      fetchAllChatUnread()
+        .then((count) => ({ ok: true, count }))
+        .catch(() => ({ ok: false, count: state.chatUnread })),
+      fetchNotificationUnread()
+        .then((stats) => ({ ok: true, stats }))
+        .catch(() => ({ ok: false, stats: { total: state.notificationUnread, byCategory: state.byCategory } }))
     ]);
 
-    const nextChat = convRes.ok ? sumConversationUnread(convRes.data) : state.chatUnread;
-    const notifStats = notifRes.ok
-      ? extractNotificationUnread(notifRes.data)
-      : { total: state.notificationUnread, byCategory: state.byCategory };
-
     return setCounts({
-      chatUnread: nextChat,
-      notificationUnread: notifStats.total,
-      byCategory: notifStats.byCategory
+      chatUnread: convRes.ok ? convRes.count : state.chatUnread,
+      notificationUnread: notifRes.ok ? notifRes.stats.total : state.notificationUnread,
+      byCategory: notifRes.ok ? notifRes.stats.byCategory : state.byCategory
     });
   }
 
-  async function markAllNotificationsRead(category) {
+  // 对齐后端 PR #14：PUT /api/notifications/read-all 无请求体，返回 { updatedCount, unreadCount }
+  async function markAllNotificationsRead() {
     if (!http || !auth || !auth.isAuthenticated()) return getState();
-    const payload = category ? { category } : {};
-    await http.request({
+    const res = await http.request({
       path: '/notifications/read-all',
       method: 'PUT',
-      data: payload,
       authRequired: true
     });
-    if (!category) {
-      return setCounts({ notificationUnread: 0, byCategory: {} });
-    }
-    return refresh();
+    const nextUnread = res && typeof res === 'object' && res.unreadCount !== undefined
+      ? toNonNegativeInt(res.unreadCount)
+      : 0;
+    return setCounts({ notificationUnread: nextUnread, byCategory: {} });
   }
 
   function subscribe(listener) {

@@ -16,8 +16,8 @@ miniprogram/
 │  ├─ request.js                # 统一 HTTP 请求与图片上传网关（Bearer 注入、ApiResponse 解包、401 联动）
 │  ├─ auth.js                   # 登录态存储、当前用户归一化、401 防抖重入锁与原路径回跳
 │  ├─ config.js                 # 标签 / 心情 / 地点配置拉取（BIGINT 字符串安全、并发去重与 TTL 缓存）
-│  ├─ ws.js                     # WebSocket 实时通信层（JWT 握手、心跳保活、指数退避重连、HTTP 轮询兜底）
-│  ├─ unread.js                 # 全局未读计数与「消息」TabBar 角标（99+）同步、登出清零
+│  ├─ ws.js                     # WebSocket 实时通信层（纯路径握手 + 首帧 AUTH/AUTH_OK、心跳、指数退避重连与 HTTP 轮询兜底）
+│  ├─ unread.js                 # 全局未读计数与「消息」TabBar 角标同步（对齐 CHAT/NOTIFICATION_UNREAD_COUNT 与 unread-count/read-all）
 │  └─ router.js                 # V2 统一路由表与导航器（自动区分四栏 Tab 页与普通页栈）
 ├─ components/
 │  ├─ brand-logo/               # 拾光同频动态品牌图标组件

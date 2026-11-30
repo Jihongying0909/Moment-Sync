@@ -75,11 +75,13 @@ test('env derives ws:// and wss:// chat endpoints and honors valid storage overr
   assert.equal(envOverride.wsBaseUrl, 'ws://192.168.1.9:9090/ws/chat');
 });
 
-test('ws client attaches JWT, sends auth/heartbeat frames, backs off on drop and falls back to polling', () => {
+test('ws client uses first-frame AUTH, waits for AUTH_OK before sending/heartbeat, handles errors and polling fallback', () => {
   const sockets = [];
   const timeouts = [];
   const intervals = [];
   let pollHits = 0;
+  let authFailures = [];
+  let authEvents = [];
 
   const wxMock = {
     connectSocket(opts) {
@@ -104,14 +106,15 @@ test('ws client attaches JWT, sends auth/heartbeat frames, backs off on drop and
   };
 
   const received = [];
-  const statuses = [];
   const ws = createWsClient({
-    wsBaseUrl: 'ws://localhost:8080/ws/chat',
+    wsBaseUrl: 'ws://localhost:8080/ws/chat?stale=1',
     auth: { getToken: () => 'jwt-abc' },
     wx: wxMock,
     maxReconnectAttempts: 2,
     baseReconnectMs: 1000,
     onPoll: () => { pollHits += 1; },
+    onAuthFailure: (frame) => { authFailures.push(frame); },
+    onAuthenticated: (frame, meta) => { authEvents.push({ frame, meta }); },
     setTimeout(fn, delay) { const id = timeouts.length; timeouts.push({ fn, delay, cleared: false }); return id; },
     clearTimeout(id) { if (timeouts[id]) timeouts[id].cleared = true; },
     setInterval(fn, delay) { const id = intervals.length; intervals.push({ fn, delay, cleared: false }); return id; },
@@ -119,36 +122,71 @@ test('ws client attaches JWT, sends auth/heartbeat frames, backs off on drop and
   });
 
   ws.onMessage((msg) => received.push(msg));
-  ws.onStatus((st) => statuses.push(st.state));
 
   assert.equal(ws.connect(), true);
   assert.equal(sockets.length, 1);
-  assert.equal(sockets[0].url, 'ws://localhost:8080/ws/chat?token=jwt-abc');
+  // 握手 URL 必须是纯路径，不在 URL 或握手 Header 中携带 JWT
+  assert.equal(sockets[0].url, 'ws://localhost:8080/ws/chat');
+  assert.equal(sockets[0].header, undefined);
 
-  // 打开连接 -> 自动发送 AUTH 首帧并启动心跳
+  // 打开连接 -> 进入 authenticating，发送首帧 AUTH；在收到 AUTH_OK 前禁止发送业务帧
   sockets[0]._emit('open');
+  assert.equal(ws.getStatus().state, 'authenticating');
+  assert.equal(ws.getStatus().connected, false);
+  assert.equal(sockets[0].sent[0].type, 'AUTH');
+  assert.equal(sockets[0].sent[0].token, 'jwt-abc');
+  assert.ok(sockets[0].sent[0].requestId);
+  assert.equal(ws.send({ type: 'PING' }), false);
+
+  // 收到 AUTH_OK -> 真正进入 connected 并开启 PING 心跳
+  sockets[0]._emit('message', {
+    data: JSON.stringify({
+      type: 'AUTH_OK',
+      requestId: sockets[0].sent[0].requestId,
+      code: 0,
+      message: '成功',
+      data: { userId: '7', expiresAt: '2026-11-30T10:00:00Z' }
+    })
+  });
   assert.equal(ws.getStatus().connected, true);
-  assert.deepEqual(sockets[0].sent[0], { type: 'AUTH', token: 'jwt-abc' });
+  assert.equal(ws.getStatus().authenticated, true);
+  assert.equal(authEvents.length, 1);
+  assert.equal(authEvents[0].meta.isReconnect, false);
+
+  // 心跳发送标准 PING 帧（仅 type + requestId）
   intervals[0].fn();
   assert.equal(sockets[0].sent[1].type, 'PING');
+  assert.ok(sockets[0].sent[1].requestId);
 
-  // 忽略 PONG，透传业务消息
-  sockets[0]._emit('message', { data: JSON.stringify({ type: 'PONG' }) });
-  sockets[0]._emit('message', { data: JSON.stringify({ type: 'CHAT_MESSAGE', content: '你好' }) });
-  assert.equal(received.length, 1);
-  assert.equal(received[0].content, '你好');
+  // 业务命令封装：SEND / READ
+  const sendReqId = ws.sendChatMessage({ conversationId: '42', messageType: 'TEXT', content: '你好' });
+  assert.ok(sendReqId);
+  assert.deepEqual(sockets[0].sent[2], {
+    type: 'SEND',
+    requestId: sendReqId,
+    conversationId: '42',
+    messageType: 'TEXT',
+    content: '你好'
+  });
+
+  // 忽略 PONG，透传权威推送帧与业务消息
+  sockets[0]._emit('message', { data: JSON.stringify({ type: 'PONG', code: 0 }) });
+  sockets[0]._emit('message', { data: JSON.stringify({ type: 'CHAT_UNREAD_COUNT', code: 0, data: { count: 2 } }) });
+  assert.equal(received[received.length - 1].type, 'CHAT_UNREAD_COUNT');
 
   // 第 1 次断线 -> 退避 1000ms 重连
   sockets[0]._emit('close');
   assert.equal(ws.getStatus().state, 'reconnecting');
-  assert.equal(timeouts[0].delay, 1000);
-  timeouts[0].fn();
+  const firstReconnectTimer = timeouts[timeouts.length - 1];
+  assert.equal(firstReconnectTimer.delay, 1000);
+  firstReconnectTimer.fn();
   assert.equal(sockets.length, 2);
 
   // 第 2 次断线 -> 退避 2000ms 重连
   sockets[1]._emit('error');
-  assert.equal(timeouts[1].delay, 2000);
-  timeouts[1].fn();
+  const secondReconnectTimer = timeouts[timeouts.length - 1];
+  assert.equal(secondReconnectTimer.delay, 2000);
+  secondReconnectTimer.fn();
   assert.equal(sockets.length, 3);
 
   // 超过最大重连次数 -> 自动降级 HTTP 轮询
@@ -157,17 +195,34 @@ test('ws client attaches JWT, sends auth/heartbeat frames, backs off on drop and
   assert.equal(ws.getStatus().usingPolling, true);
   assert.equal(pollHits, 1);
 
-  // 手动断开 -> 停止轮询并进入 closed
-  ws.disconnect('logout');
+  // 重新连接并收到 40101 / 40302 -> 立即停止重连并回调 onAuthFailure
+  ws.connect();
+  assert.equal(sockets.length, 4);
+  sockets[3]._emit('open');
+  sockets[3]._emit('message', {
+    data: JSON.stringify({ type: 'ERROR', code: 40302, message: '当前账号已被禁用' })
+  });
   assert.equal(ws.getStatus().state, 'closed');
+  assert.equal(authFailures.length, 1);
+  assert.equal(authFailures[0].code, 40302);
+
+  // 同账号连接数超限 42901 -> 降级为 HTTP 轮询，不盲目重连
+  ws.connect();
+  assert.equal(sockets.length, 5);
+  sockets[4]._emit('open');
+  sockets[4]._emit('message', {
+    data: JSON.stringify({ type: 'ERROR', code: 42901, message: '连接数量已达上限' })
+  });
+  assert.equal(ws.getStatus().state, 'polling');
 });
 
-test('unread service aggregates chat and notification counts, formats 99+ badge and resets on logout', async () => {
+test('unread service aligns with PR #14 unread-count, paginated conversations, bodyless read-all and WS count pushes', async () => {
   assert.equal(formatBadgeText(0), '');
   assert.equal(formatBadgeText(9), '9');
   assert.equal(formatBadgeText(128), '99+');
 
   const badgeCalls = [];
+  const httpCalls = [];
   const wxMock = {
     setTabBarBadge(opts) { badgeCalls.push({ op: 'set', index: opts.index, text: opts.text }); },
     removeTabBarBadge(opts) { badgeCalls.push({ op: 'remove', index: opts.index }); }
@@ -181,17 +236,26 @@ test('unread service aggregates chat and notification counts, formats 99+ badge 
       getUser: () => ({ id: '100' })
     },
     http: {
-      request({ path: p, method }) {
-        if (p === '/chats/conversations') {
-          return Promise.resolve({ items: [{ id: '1', unreadCount: 2 }, { id: '2', unreadCount: 3 }] });
+      request(opts) {
+        httpCalls.push(opts);
+        if (opts.path === '/chats/conversations') {
+          if (opts.data.page === 1) {
+            // 模拟分页总数 51 条：第 1 页返回 50 条（首条未读 2），触发翻第 2 页
+            const page1 = [{ id: '1', unreadCount: 2 }];
+            for (let i = 2; i <= 50; i += 1) page1.push({ id: String(i), unreadCount: 0 });
+            return Promise.resolve({ items: page1, total: 51, page: 1, pageSize: 50 });
+          }
+          return Promise.resolve({ items: [{ id: '51', unreadCount: 3 }], total: 51, page: 2, pageSize: 50 });
         }
-        if (p === '/notifications') {
-          return Promise.resolve({ unreadCount: 98, byCategory: { interaction: 98 } });
+        if (opts.path === '/notifications/unread-count') {
+          return Promise.resolve({ count: 98 });
         }
-        if (p === '/notifications/read-all' && method === 'PUT') {
-          return Promise.resolve({ ok: true });
+        if (opts.path === '/notifications/read-all' && opts.method === 'PUT') {
+          // 确认严格不传请求体，并模拟并发新到 1 条未读通知（unreadCount: 1）
+          assert.equal(opts.data, undefined);
+          return Promise.resolve({ updatedCount: 98, unreadCount: 1 });
         }
-        return Promise.reject(new Error('unexpected'));
+        return Promise.reject(new Error('unexpected: ' + opts.path));
       }
     }
   });
@@ -202,20 +266,26 @@ test('unread service aggregates chat and notification counts, formats 99+ badge 
   assert.equal(snap.totalUnread, 103);
   assert.equal(snap.badgeText, '99+');
   assert.deepEqual(badgeCalls[badgeCalls.length - 1], { op: 'set', index: 2, text: '99+' });
+  assert.ok(httpCalls.some((c) => c.path === '/notifications/unread-count'));
 
-  // 忽略自己发出的消息，累加他人消息与新通知
-  unread.applyWsEvent({ type: 'CHAT_MESSAGE', senderId: '100' });
+  // 收到 MESSAGE / READ_OK 不在本地瞎累加或覆盖总数，只信任权威未读推送帧
+  unread.applyWsEvent({ type: 'MESSAGE', code: 0, data: { id: '900', senderId: '200' } });
+  unread.applyWsEvent({ type: 'READ_OK', code: 0, data: { lastReadMessageId: '900', unreadCount: 0 } });
   assert.equal(unread.getState().chatUnread, 5);
-  unread.applyWsEvent({ type: 'CHAT_MESSAGE', senderId: '200' });
-  assert.equal(unread.getState().chatUnread, 6);
-  unread.applyWsEvent({ type: 'NOTIFICATION' });
-  assert.equal(unread.getState().notificationUnread, 99);
 
-  // 一键已读通知
-  await unread.markAllNotificationsRead();
-  assert.equal(unread.getState().notificationUnread, 0);
+  // 收到后端权威推送 CHAT_UNREAD_COUNT 与 NOTIFICATION_UNREAD_COUNT -> 精确更新并同步角标
+  unread.applyWsEvent({ type: 'CHAT_UNREAD_COUNT', code: 0, message: '成功', data: { count: 4 } });
+  unread.applyWsEvent({ type: 'NOTIFICATION_UNREAD_COUNT', code: 0, message: '成功', data: { count: 2 } });
+  assert.equal(unread.getState().chatUnread, 4);
+  assert.equal(unread.getState().notificationUnread, 2);
   assert.equal(unread.getState().totalUnread, 6);
   assert.deepEqual(badgeCalls[badgeCalls.length - 1], { op: 'set', index: 2, text: '6' });
+
+  // 一键已读：无请求体，并使用后端返回的 unreadCount（保留并发新到达的 1 条未读）
+  await unread.markAllNotificationsRead();
+  assert.equal(unread.getState().notificationUnread, 1);
+  assert.equal(unread.getState().totalUnread, 5);
+  assert.deepEqual(badgeCalls[badgeCalls.length - 1], { op: 'set', index: 2, text: '5' });
 
   // 退出清空角标
   authed = false;
@@ -449,6 +519,89 @@ test('bootstrapHost wires V2 services and clears ws + unread state on logout', a
   assert.equal(services.unread.getState().totalUnread, 0);
   assert.equal(services.ws.getStatus().state, 'closed');
   assert.deepEqual(badgeOps[badgeOps.length - 1], { remove: 2 });
+});
+
+test('bootstrapHost wires PR #14 WS unread pushes, reconnect refresh, and 40302/40101 auth logout', async () => {
+  const badgeOps = [];
+  const navCalls = [];
+  const httpCalls = [];
+  const sockets = [];
+
+  const wxMock = {
+    navigateTo({ url, success }) { navCalls.push(url); if (success) success(); },
+    setTabBarBadge(opts) { badgeOps.push({ op: 'set', text: opts.text }); },
+    removeTabBarBadge() { badgeOps.push({ op: 'remove' }); },
+    connectSocket(opts) {
+      const listeners = {};
+      const sent = [];
+      const task = {
+        url: opts.url,
+        sent,
+        onOpen(fn) { listeners.open = fn; },
+        onMessage(fn) { listeners.message = fn; },
+        onError(fn) { listeners.error = fn; },
+        onClose(fn) { listeners.close = fn; },
+        send({ data }) { sent.push(JSON.parse(data)); },
+        close() {},
+        _emit(name, payload) { if (listeners[name]) listeners[name](payload); }
+      };
+      sockets.push(task);
+      return task;
+    },
+    request(opts) {
+      httpCalls.push(opts);
+      if (opts.url.endsWith('/notifications/read-all') && opts.method === 'PUT') {
+        assert.equal(Object.prototype.hasOwnProperty.call(opts, 'data'), false);
+        opts.success({ statusCode: 200, data: { code: 0, data: { updatedCount: 2, unreadCount: 0 } } });
+        return;
+      }
+      if (opts.url.endsWith('/notifications/unread-count')) {
+        opts.success({ statusCode: 200, data: { code: 0, data: { count: 1 } } });
+        return;
+      }
+      if (opts.url.endsWith('/chats/conversations')) {
+        opts.success({ statusCode: 200, data: { code: 0, data: { items: [{ id: '8', unreadCount: 3 }], total: 1 } } });
+        return;
+      }
+      if (opts.url.endsWith('/users/me')) {
+        opts.success({ statusCode: 403, data: { code: 40302, message: '当前账号已被禁用', data: null } });
+        return;
+      }
+      opts.fail(new Error('unexpected: ' + opts.url));
+    }
+  };
+
+  const services = bootstrapHost({
+    baseUrl: 'http://localhost:8080/api',
+    storage: createStorageMock(),
+    wx: wxMock,
+    getCurrentPages: () => [{ route: 'modules/chat/pages/inbox/index', options: {} }]
+  });
+  services.auth.setSession({ token: 'live-jwt', user: { id: '7', nickname: '小光' } });
+
+  // 1. 建立 WS，首帧 AUTH -> 收到 AUTH_OK + CHAT_UNREAD_COUNT + NOTIFICATION_UNREAD_COUNT
+  services.ws.connect();
+  assert.equal(sockets[0].url, 'ws://localhost:8080/ws/chat');
+  sockets[0]._emit('open');
+  sockets[0]._emit('message', { data: JSON.stringify({ type: 'AUTH_OK', code: 0, data: { userId: '7' } }) });
+  sockets[0]._emit('message', { data: JSON.stringify({ type: 'CHAT_UNREAD_COUNT', code: 0, data: { count: 3 } }) });
+  sockets[0]._emit('message', { data: JSON.stringify({ type: 'NOTIFICATION_UNREAD_COUNT', code: 0, data: { count: 2 } }) });
+
+  assert.equal(services.unread.getState().chatUnread, 3);
+  assert.equal(services.unread.getState().notificationUnread, 2);
+  assert.equal(services.unread.getState().totalUnread, 5);
+  assert.deepEqual(badgeOps[badgeOps.length - 1], { op: 'set', text: '5' });
+
+  // 2. 无请求体 PUT /notifications/read-all
+  await services.unread.markAllNotificationsRead();
+  assert.equal(services.unread.getState().notificationUnread, 0);
+  assert.equal(services.unread.getState().totalUnread, 3);
+
+  // 3. HTTP 403/40302 账号被禁用 -> 清理会话、断开 WS 并跳登录页
+  await assert.rejects(() => services.http.request({ path: '/users/me' }), (err) => err.code === 40302);
+  assert.equal(services.auth.isAuthenticated(), false);
+  assert.equal(services.ws.getStatus().state, 'closed');
+  assert.equal(navCalls[navCalls.length - 1], ROUTES.LOGIN);
 });
 
 test('V2 app.json configures 4-tab bar without style:v2 and registers all Memory and Agent pages', () => {

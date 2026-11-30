@@ -43,7 +43,18 @@ function bootstrapHost(overrides = {}) {
     wsBaseUrl: env.wsBaseUrl,
     auth,
     wx: overrides.wx,
-    onPoll: () => unread.refresh()
+    onPoll: () => unread.refresh(),
+    onAuthenticated: (_frame, meta) => {
+      if (meta && meta.isReconnect) {
+        unread.refresh().catch(() => {});
+      }
+    },
+    onAuthFailure: (frame) => {
+      const code = Number(frame && frame.code);
+      if (code === 40101 || code === 40302) {
+        auth.requireLogin();
+      }
+    }
   });
 
   ws.onMessage((frame) => {
@@ -141,6 +152,10 @@ if (typeof App === 'function') {
       const services = this.globalData.services || activeServices;
       if (services && services.auth && services.auth.isAuthenticated()) {
         services.unread.refresh().catch(() => {});
+        const status = services.ws.getStatus();
+        if (status.state === 'idle' || status.state === 'closed') {
+          services.ws.connect();
+        }
       }
     }
   });

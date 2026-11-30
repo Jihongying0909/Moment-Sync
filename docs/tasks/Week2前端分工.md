@@ -6,7 +6,7 @@
 
 开发位置为 `miniprogram/app.*`、`miniprogram/config/env.js`、`miniprogram/services/`、`miniprogram/modules/memory/`、`miniprogram/modules/agent/`，以及 `modules/social/pages/hub/`、`modules/chat/pages/inbox/` 的四栏 Tab 宿主入口。
 
-- **V2 四栏宿主与通信公共层**：完成 `app.json` 四栏 TabBar 升级（`时光 / 同频 / 消息 / 我的`）、`env.js` WebSocket 地址派生、`services/ws.js`（JWT 握手鉴权、心跳保活、指数退避重连与 HTTP 轮询兜底）、`services/unread.js`（会话与通知未读汇总、TabBar 角标 `99+` 同步、登出清零）及 `services/router.js` V2 路由表。
+- **V2 四栏宿主与通信公共层**：完成 `app.json` 四栏 TabBar 升级（`时光 / 同频 / 消息 / 我的`）、`env.js` WebSocket 地址派生、`services/ws.js`（纯 `/ws/chat` 握手 + 首帧 `AUTH` 等 `AUTH_OK` 后激活心跳、40101/40302 鉴权终止、指数退避重连与 HTTP 轮询兜底）、`services/unread.js`（对齐 `CHAT_UNREAD_COUNT`/`NOTIFICATION_UNREAD_COUNT` 权威推送、`GET /api/notifications/unread-count`、无请求体 `PUT /api/notifications/read-all` 及 TabBar `99+` 角标同步）及 `services/router.js` V2 路由表。
 - **个人记忆馆四件套（对接后端廖子豪）**：
   - 四维时光轴（`modules/memory/pages/timeline/`）：年月/日期区间筛选、「去年今日」卡片、心情统计分布条、校园足迹与收藏回响四视图，对接 `GET /api/memories/timeline` 与 `GET /api/memories/favorites`。
   - 记忆故事集与好友共建（`stories/`、`story-detail/`、`story-editor/`）：创建/编辑/删除故事集、封面上传、可见性设置、收录/移出印记与邀请/移出好友协作者，对接 `/api/stories/*` 与 `GET /api/friends`。
