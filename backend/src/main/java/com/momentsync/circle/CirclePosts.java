@@ -47,6 +47,11 @@ class CirclePosts {
                 .param("pinned", pinned).param("id", postId).update();
     }
 
+    void remove(long postId) {
+        jdbc.sql("UPDATE post SET circle_id=NULL,circle_pinned=0 WHERE id=:id")
+                .param("id", postId).update();
+    }
+
     private JdbcClient.StatementSpec query(String sql, long circleId, long viewer, LocalDateTime now) {
         return jdbc.sql(sql).param("circleId", circleId).param("viewer", viewer).param("now", now);
     }

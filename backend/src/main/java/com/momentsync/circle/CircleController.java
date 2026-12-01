@@ -74,4 +74,8 @@ class CircleController {
         return ApiResponse.success(circles.pin(id, postId, users.requireUserId(), pinned.booleanValue()));
     }
 
+    @DeleteMapping("/{id}/posts/{postId}")
+    ApiResponse<CircleResponse.Removal> remove(@PathVariable long id, @PathVariable long postId) {
+        return ApiResponse.success(circles.remove(id, postId, users.requireUserId()));
+    }
 }

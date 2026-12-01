@@ -128,6 +128,46 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void circlePostManagementRespectsMembershipAndPostVisibility() throws Exception {
+        jdbc.update("INSERT INTO circle(id,name,owner_id) VALUES (21,'校园圈',2),(22,'其他圈',3)");
+        jdbc.update("INSERT INTO circle_member(circle_id,user_id,role) VALUES (21,2,'OWNER'),(22,3,'OWNER')");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PUBLIC',status='PUBLISHED' WHERE id=1");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PRIVATE',status='PUBLISHED',user_id=3 WHERE id=2");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PUBLIC',status='PUBLISHED',unlock_at='2099-01-01 00:00:00' WHERE id=3");
+        String owner = "Bearer " + tokens.issue(2);
+        String otherOwner = "Bearer " + tokens.issue(3);
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.posts[0].id").value("1"));
+        mvc.perform(delete("/api/circles/21/posts/1").header(HttpHeaders.AUTHORIZATION, otherOwner))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/circles/22/posts/1").header(HttpHeaders.AUTHORIZATION, otherOwner))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/circles/21/posts/2").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNotFound());
+        jdbc.update("UPDATE post SET visibility='CONNECTIONS' WHERE id=2");
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES (3,2)");
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.total").value(1));
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES (2,3)");
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.total").value(2));
+        jdbc.update("DELETE FROM user_follow WHERE follower_id=2 AND followee_id=3");
+        mvc.perform(put("/api/circles/21/posts/1/pin").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pinned\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts[0].pinned").value(true));
+        mvc.perform(delete("/api/circles/21/posts/1").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts").isEmpty());
+        mvc.perform(get("/api/posts/1").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void adminQueriesOnlyAccountsAndPostsInTheReviewScope() throws Exception {
         jdbc.update("UPDATE `user` SET status = 'DISABLED' WHERE id = 2");
         jdbc.update("UPDATE post SET visibility = 'PRIVATE' WHERE id = 2");

@@ -107,6 +107,14 @@ public class CircleService {
         return new CircleResponse.Pin(Long.toString(circleId), Long.toString(postId), pinned);
     }
 
+    @Transactional
+    CircleResponse.Removal remove(long circleId, long postId, long userId) {
+        requireManager(circleId, userId);
+        posts.requireReadableForUpdate(circleId, CommunityQuery.positiveId(postId), userId);
+        posts.remove(postId);
+        return new CircleResponse.Removal(Long.toString(circleId), Long.toString(postId), true);
+    }
+
     private void lockActive(long circleId) {
         circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
                 .orElseThrow(CircleService::notFound);
