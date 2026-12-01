@@ -1,8 +1,10 @@
 package com.momentsync.circle;
 
+import com.momentsync.moderation.ContentPolicy;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,10 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class CircleService {
     private final CircleRepository circles;
     private final CirclePosts posts;
+    private final ContentPolicy contentPolicy;
 
-    CircleService(CircleRepository circles, CirclePosts posts) {
+    CircleService(CircleRepository circles, CirclePosts posts, ContentPolicy contentPolicy) {
         this.circles = circles;
         this.posts = posts;
+        this.contentPolicy = contentPolicy;
     }
 
     public boolean isActive(long circleId) {
@@ -32,6 +36,25 @@ public class CircleService {
 
     private CircleResponse summary(long circleId, long userId) {
         return circles.find(CommunityQuery.positiveId(circleId), userId).orElseThrow(CircleService::notFound);
+    }
+
+    @Transactional
+    CircleResponse create(long userId, CircleInput input) {
+        checkContent(input);
+        long circleId;
+        try {
+            circleId = circles.create(userId, input);
+        } catch (DuplicateKeyException error) {
+            throw new ApiException(409, 40901, "圈子名称已存在");
+        }
+        circles.addMember(circleId, userId, CircleRole.OWNER.name());
+        return summary(circleId, userId);
+    }
+
+    private void checkContent(CircleInput input) {
+        contentPolicy.check(input.name());
+        contentPolicy.check(input.description());
+        contentPolicy.check(input.category());
     }
 
     private static ApiException notFound() {

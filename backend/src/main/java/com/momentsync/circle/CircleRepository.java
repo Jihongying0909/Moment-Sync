@@ -8,6 +8,7 @@ import java.util.Optional;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -52,6 +53,21 @@ class CircleRepository {
     boolean isActive(long circleId) {
         return jdbc.sql("SELECT COUNT(*) FROM circle WHERE id=:id AND status='ACTIVE'")
                 .param("id", circleId).query(Long.class).single() != 0;
+    }
+
+    long create(long ownerId, CircleInput input) {
+        var key = new GeneratedKeyHolder();
+        jdbc.sql("""
+                INSERT INTO circle(name,description,category,owner_id)
+                VALUES (:name,:description,:category,:ownerId)
+                """).param("name", input.name()).param("description", input.description())
+                .param("category", input.category()).param("ownerId", ownerId).update(key, "id");
+        return Objects.requireNonNull(key.getKey(), "数据库未返回圈子 ID").longValue();
+    }
+
+    void addMember(long id, long userId, String role) {
+        jdbc.sql("INSERT INTO circle_member(circle_id,user_id,role) VALUES (:id,:userId,:role)")
+                .param("id", id).param("userId", userId).param("role", role).update();
     }
 
     private static CircleResponse summary(ResultSet rs, int row) throws SQLException {
