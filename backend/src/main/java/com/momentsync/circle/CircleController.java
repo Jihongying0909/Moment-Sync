@@ -1,0 +1,36 @@
+package com.momentsync.circle;
+
+import com.momentsync.auth.CurrentUserProvider;
+import com.momentsync.web.ApiException;
+import com.momentsync.web.ApiResponse;
+import com.momentsync.web.PageRequest;
+import com.momentsync.web.PageResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/circles")
+class CircleController {
+    private final CircleService circles;
+    private final CurrentUserProvider users;
+
+    CircleController(CircleService circles, CurrentUserProvider users) {
+        this.circles = circles;
+        this.users = users;
+    }
+
+    @GetMapping
+    ApiResponse<PageResult<CircleResponse>> list(@RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) String joined, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        Boolean member = joined == null ? null : switch (joined) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw ApiException.invalid("joined 须为 true 或 false");
+        };
+        return ApiResponse.success(circles.list(users.requireUserId(), keyword, member, new PageRequest(page, pageSize)));
+    }
+
+}
