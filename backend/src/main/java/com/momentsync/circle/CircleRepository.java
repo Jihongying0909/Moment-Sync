@@ -3,6 +3,7 @@ package com.momentsync.circle;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
@@ -41,6 +42,11 @@ class CircleRepository {
                 .param("limit", page.pageSize()).param("offset", page.offset())
                 .query(CircleRepository::summary).list();
         return new PageResult<>(items, total, page.page(), page.pageSize());
+    }
+
+    Optional<CircleResponse> find(long circleId, long viewer) {
+        return jdbc.sql(SUMMARY + CIRCLE_FROM + " AND c.id=:id")
+                .param("viewer", viewer).param("id", circleId).query(CircleRepository::summary).optional();
     }
 
     boolean isActive(long circleId) {

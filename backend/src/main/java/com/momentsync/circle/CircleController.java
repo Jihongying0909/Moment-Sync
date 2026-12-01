@@ -6,6 +6,7 @@ import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,6 +32,12 @@ class CircleController {
             default -> throw ApiException.invalid("joined 须为 true 或 false");
         };
         return ApiResponse.success(circles.list(users.requireUserId(), keyword, member, new PageRequest(page, pageSize)));
+    }
+
+    @GetMapping("/{id}")
+    ApiResponse<CircleResponse.Detail> detail(@PathVariable long id,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(circles.detail(id, users.requireUserId(), new PageRequest(page, pageSize)));
     }
 
 }
