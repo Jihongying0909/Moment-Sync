@@ -48,4 +48,9 @@ class CircleController {
         return ApiResponse.success(circles.create(users.requireUserId(), CircleInput.from(body)));
     }
 
+    @PostMapping("/{id}/members")
+    ApiResponse<CircleResponse.Membership> join(@PathVariable long id) {
+        return ApiResponse.success(circles.join(id, users.requireUserId()));
+    }
+
 }

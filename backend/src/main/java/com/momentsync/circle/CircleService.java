@@ -1,11 +1,14 @@
 package com.momentsync.circle;
 
+import java.util.Optional;
+
 import com.momentsync.moderation.ContentPolicy;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -23,6 +26,19 @@ public class CircleService {
 
     public boolean isActive(long circleId) {
         return circles.isActive(CommunityQuery.positiveId(circleId));
+    }
+
+    public Optional<String> activeMemberRole(long circleId, long userId) {
+        return circles.activeMemberRole(CommunityQuery.positiveId(circleId), CommunityQuery.positiveId(userId));
+    }
+
+    /** 在印记发布或编辑的写事务中先锁圈子和成员，再锁印记。 */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireActiveMember(long circleId, long userId) {
+        lockActive(circleId);
+        if (circles.lockMemberRole(circleId, userId).isEmpty()) {
+            throw new ApiException(403, 40301, "仅圈子成员可以关联印记");
+        }
     }
 
     PageResult<CircleResponse> list(long userId, String keyword, Boolean joined, PageRequest page) {
@@ -49,6 +65,21 @@ public class CircleService {
         }
         circles.addMember(circleId, userId, CircleRole.OWNER.name());
         return summary(circleId, userId);
+    }
+
+    @Transactional
+    CircleResponse.Membership join(long circleId, long userId) {
+        lockActive(circleId);
+        String role = circles.lockMemberRole(circleId, userId).orElseGet(() -> {
+            circles.addMember(circleId, userId, CircleRole.MEMBER.name());
+            return CircleRole.MEMBER.name();
+        });
+        return new CircleResponse.Membership(circleId, role);
+    }
+
+    private void lockActive(long circleId) {
+        circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
+                .orElseThrow(CircleService::notFound);
     }
 
     private void checkContent(CircleInput input) {

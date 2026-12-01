@@ -55,6 +55,25 @@ class CircleRepository {
                 .param("id", circleId).query(Long.class).single() != 0;
     }
 
+    Optional<String> activeMemberRole(long id, long userId) {
+        return jdbc.sql("""
+                SELECT m.role FROM circle_member m JOIN circle c ON c.id=m.circle_id
+                WHERE c.id=:id AND m.user_id=:userId AND c.status='ACTIVE'
+                """).param("id", id).param("userId", userId).query(String.class).optional();
+    }
+
+    Optional<CircleState> lock(long id) {
+        return jdbc.sql("SELECT status,owner_id FROM circle WHERE id=:id FOR UPDATE").param("id", id)
+                .query((rs, row) -> new CircleState(rs.getString("status"), rs.getLong("owner_id"))).optional();
+    }
+
+    Optional<String> lockMemberRole(long id, long userId) {
+        return jdbc.sql("""
+                SELECT role FROM circle_member WHERE circle_id=:id AND user_id=:userId FOR UPDATE
+                """)
+                .param("id", id).param("userId", userId).query(String.class).optional();
+    }
+
     long create(long ownerId, CircleInput input) {
         var key = new GeneratedKeyHolder();
         jdbc.sql("""
@@ -78,4 +97,9 @@ class CircleRepository {
                 rs.getString("status"), rs.getLong("member_count"), role != null, role, CircleRole.canManage(role));
     }
 
+    record CircleState(String status, long ownerId) {
+        boolean active() {
+            return "ACTIVE".equals(status);
+        }
+    }
 }
