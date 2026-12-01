@@ -168,6 +168,35 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void publicTopicCountsExcludeRestrictedOfflineAndLockedPosts() throws Exception {
+        jdbc.update("INSERT INTO tag(id,name) VALUES (21,'测试话题')");
+        jdbc.update("""
+                INSERT INTO post(id,user_id,title,content,visibility,status,unlock_at) VALUES
+                (21,2,'公开一','正文','PUBLIC','PUBLISHED',NULL),
+                (22,2,'公开二','正文','PUBLIC','PUBLISHED','2000-01-01 00:00:00'),
+                (23,3,'私密','正文','PRIVATE','PUBLISHED',NULL),
+                (24,3,'下架','正文','PUBLIC','OFFLINE',NULL),
+                (25,3,'胶囊','正文','PUBLIC','PUBLISHED','2099-01-01 00:00:00')
+                """);
+        jdbc.update("INSERT INTO post_tag(tag_id,post_id) VALUES (21,21),(21,22),(21,23),(21,24),(21,25)");
+        String user = "Bearer " + tokens.issue(3);
+        mvc.perform(get("/api/topics").param("keyword", "测试话题").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].postCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].participantCount").value(1));
+        mvc.perform(get("/api/topics/21").param("pageSize", "1").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.posts.length()").value(1))
+                .andExpect(jsonPath("$.data.posts[0].id").value("22"));
+        jdbc.update("UPDATE tag SET status='DISABLED' WHERE id=21");
+        mvc.perform(get("/api/topics/21").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/topics").param("keyword", "测试话题").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+    }
+
+    @Test
     void adminQueriesOnlyAccountsAndPostsInTheReviewScope() throws Exception {
         jdbc.update("UPDATE `user` SET status = 'DISABLED' WHERE id = 2");
         jdbc.update("UPDATE post SET visibility = 'PRIVATE' WHERE id = 2");
