@@ -1,10 +1,12 @@
 package com.momentsync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,6 +86,45 @@ class AuthIntegrationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
+        String owner = "Bearer " + tokens.issue(2);
+        String user = "Bearer " + tokens.issue(3);
+        var created = mvc.perform(post("/api/circles").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"摄影圈","description":"原简介","category":"摄影"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberRole").value("OWNER"))
+                .andReturn();
+        String path = "/api/circles/" + json.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asText();
+        mvc.perform(post(path + "/members").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberRole").value("MEMBER"));
+        String edit = """
+                {"name":"摄影圈","description":"新简介","category":"摄影"}
+                """;
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit.replace("新简介", "敏感词测试")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.description").value("原简介"));
+        jdbc.update("UPDATE circle_member SET role='MANAGER' WHERE circle_id=? AND user_id=3",
+                Long.parseLong(path.substring(path.lastIndexOf('/') + 1)));
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.description").value("新简介"));
+        mvc.perform(delete(path + "/members/me")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isConflict());
     }
 
     @Test

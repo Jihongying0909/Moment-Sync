@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -47,6 +48,11 @@ class CircleController {
     @PostMapping
     ApiResponse<CircleResponse> create(@RequestBody JsonNode body) {
         return ApiResponse.success(circles.create(users.requireUserId(), CircleInput.from(body)));
+    }
+
+    @PutMapping("/{id}")
+    ApiResponse<CircleResponse> edit(@PathVariable long id, @RequestBody JsonNode body) {
+        return ApiResponse.success(circles.edit(id, users.requireUserId(), CircleInput.from(body)));
     }
 
     @PostMapping("/{id}/members")

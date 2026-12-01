@@ -84,6 +84,12 @@ class CircleRepository {
         return Objects.requireNonNull(key.getKey(), "数据库未返回圈子 ID").longValue();
     }
 
+    void edit(long id, CircleInput input) {
+        jdbc.sql("UPDATE circle SET name=:name,description=:description,category=:category WHERE id=:id")
+                .param("name", input.name()).param("description", input.description())
+                .param("category", input.category()).param("id", id).update();
+    }
+
     void addMember(long id, long userId, String role) {
         jdbc.sql("INSERT INTO circle_member(circle_id,user_id,role) VALUES (:id,:userId,:role)")
                 .param("id", id).param("userId", userId).param("role", role).update();

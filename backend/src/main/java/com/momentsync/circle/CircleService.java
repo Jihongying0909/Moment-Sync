@@ -68,6 +68,18 @@ public class CircleService {
     }
 
     @Transactional
+    CircleResponse edit(long circleId, long userId, CircleInput input) {
+        requireManager(circleId, userId);
+        checkContent(input);
+        try {
+            circles.edit(circleId, input);
+        } catch (DuplicateKeyException error) {
+            throw new ApiException(409, 40901, "圈子名称已存在");
+        }
+        return summary(circleId, userId);
+    }
+
+    @Transactional
     CircleResponse.Membership join(long circleId, long userId) {
         lockActive(circleId);
         String role = circles.lockMemberRole(circleId, userId).orElseGet(() -> {
@@ -90,6 +102,13 @@ public class CircleService {
     private void lockActive(long circleId) {
         circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
                 .orElseThrow(CircleService::notFound);
+    }
+
+    private void requireManager(long circleId, long userId) {
+        lockActive(circleId);
+        if (circles.lockMemberRole(circleId, userId).filter(CircleRole::canManage).isEmpty()) {
+            throw new ApiException(403, 40301, "需要圈主或圈管理员权限");
+        }
     }
 
     private void checkContent(CircleInput input) {
