@@ -99,6 +99,14 @@ public class CircleService {
         return new CircleResponse.Membership(circleId, null);
     }
 
+    @Transactional
+    CircleResponse.Pin pin(long circleId, long postId, long userId, boolean pinned) {
+        requireManager(circleId, userId);
+        posts.requireReadableForUpdate(circleId, CommunityQuery.positiveId(postId), userId);
+        posts.pin(postId, pinned);
+        return new CircleResponse.Pin(Long.toString(circleId), Long.toString(postId), pinned);
+    }
+
     private void lockActive(long circleId) {
         circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
                 .orElseThrow(CircleService::notFound);

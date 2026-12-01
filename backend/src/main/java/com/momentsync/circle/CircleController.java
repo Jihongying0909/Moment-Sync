@@ -65,4 +65,13 @@ class CircleController {
         return ApiResponse.success(circles.leave(id, users.requireUserId()));
     }
 
+    @PutMapping("/{id}/posts/{postId}/pin")
+    ApiResponse<CircleResponse.Pin> pin(@PathVariable long id, @PathVariable long postId, @RequestBody JsonNode body) {
+        JsonNode pinned = body.path("pinned");
+        if (!body.isObject() || !pinned.isBoolean()) {
+            throw ApiException.invalid("pinned 须为布尔值");
+        }
+        return ApiResponse.success(circles.pin(id, postId, users.requireUserId(), pinned.booleanValue()));
+    }
+
 }

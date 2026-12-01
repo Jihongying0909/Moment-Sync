@@ -16,6 +16,7 @@ record CircleResponse(String id, String name, String description, String categor
     }
 
     record Post(String id, String title, String content, AuthorResponse author, String createdAt, boolean pinned) {}
+    record Pin(String circleId, String postId, boolean pinned) {}
     record Membership(String circleId, boolean joined, String memberRole) {
         Membership(long id, String role) {
             this(Long.toString(id), role != null, role);

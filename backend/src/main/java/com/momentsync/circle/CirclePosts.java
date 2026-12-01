@@ -3,6 +3,7 @@ package com.momentsync.circle;
 import java.time.LocalDateTime;
 
 import com.momentsync.post.PostVisibility;
+import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,6 +34,17 @@ class CirclePosts {
                         rs.getString("content"), CommunityPostRow.author(rs), CommunityPostRow.createdAt(rs),
                         rs.getBoolean("circle_pinned"))).list();
         return new PageResult<>(items, total, page.page(), page.pageSize());
+    }
+
+    void requireReadableForUpdate(long circleId, long postId, long viewer) {
+        query("SELECT p.id FROM post p" + READABLE_IN_CIRCLE + " AND p.id=:postId FOR UPDATE",
+                circleId, viewer, PostVisibility.now()).param("postId", postId)
+                .query(Long.class).optional().orElseThrow(() -> new ApiException(404, 40401, "圈内印记不存在或不可见"));
+    }
+
+    void pin(long postId, boolean pinned) {
+        jdbc.sql("UPDATE post SET circle_pinned=:pinned WHERE id=:id")
+                .param("pinned", pinned).param("id", postId).update();
     }
 
     private JdbcClient.StatementSpec query(String sql, long circleId, long viewer, LocalDateTime now) {
