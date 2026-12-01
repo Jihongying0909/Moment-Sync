@@ -57,7 +57,7 @@ class ConfigMediaIntegrationTest {
         for (String statement : schema.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         for (String table : new String[]{"comment", "post_tag", "post_media", "post", "tag", "`user`"})
             jdbc.update("DELETE FROM " + table);
-        String seed = Files.readString(Path.of("../database/seed.sql")).replaceAll("(?im)^USE .*?;", "");
+        String seed = Files.readString(Path.of("src/test/resources/week1-seed.sql")).replaceAll("(?im)^USE .*?;", "");
         for (String statement : seed.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
     }
     @AfterAll static void cleanup() throws Exception {
@@ -146,9 +146,9 @@ class ConfigMediaIntegrationTest {
     @Test void disabledAccountsCannotReadConfigurationOrUpload() throws Exception {
         String bearer = auth();
         jdbc.update("UPDATE `user` SET status='DISABLED' WHERE id=2");
-        mvc.perform(get("/api/tags").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tags").header("Authorization", bearer)).andExpect(status().isForbidden());
         mvc.perform(multipart("/api/files/images").file("file", image("png")).header("Authorization", bearer))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isForbidden());
     }
     @Test void realHttpMultipartParserEnforcesSizeAndReturnsJson() throws Exception {
         var client = java.net.http.HttpClient.newHttpClient();

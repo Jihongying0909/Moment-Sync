@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS `user` (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   username VARCHAR(50) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
+  credential_version BIGINT NOT NULL DEFAULT 0,
   nickname VARCHAR(50) NOT NULL,
   avatar_url VARCHAR(500),
   bio VARCHAR(300) DEFAULT NULL,
@@ -171,10 +172,13 @@ CREATE TABLE IF NOT EXISTS friend_request (
   receiver_id BIGINT NOT NULL,
   message VARCHAR(200) DEFAULT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+  pending_low BIGINT GENERATED ALWAYS AS (CASE WHEN status='PENDING' THEN LEAST(sender_id,receiver_id) ELSE NULL END),
+  pending_high BIGINT GENERATED ALWAYS AS (CASE WHEN status='PENDING' THEN GREATEST(sender_id,receiver_id) ELSE NULL END),
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_freq_sender FOREIGN KEY (sender_id) REFERENCES `user`(id),
   CONSTRAINT fk_freq_receiver FOREIGN KEY (receiver_id) REFERENCES `user`(id),
+  CONSTRAINT uk_friend_request_pending_pair UNIQUE (pending_low,pending_high),
   INDEX idx_freq_receiver_status (receiver_id, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -244,6 +248,7 @@ CREATE TABLE IF NOT EXISTS chat_member (
   user_id BIGINT NOT NULL,
   role VARCHAR(20) NOT NULL DEFAULT 'MEMBER',
   last_read_message_id BIGINT NOT NULL DEFAULT 0,
+  joined_after_message_id BIGINT NOT NULL DEFAULT 0,
   joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (conversation_id, user_id),
   CONSTRAINT fk_chatm_conv FOREIGN KEY (conversation_id) REFERENCES chat_conversation(id),
