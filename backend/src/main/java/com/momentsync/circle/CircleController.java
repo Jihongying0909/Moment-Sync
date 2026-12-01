@@ -6,6 +6,7 @@ import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -51,6 +52,11 @@ class CircleController {
     @PostMapping("/{id}/members")
     ApiResponse<CircleResponse.Membership> join(@PathVariable long id) {
         return ApiResponse.success(circles.join(id, users.requireUserId()));
+    }
+
+    @DeleteMapping("/{id}/members/me")
+    ApiResponse<CircleResponse.Membership> leave(@PathVariable long id) {
+        return ApiResponse.success(circles.leave(id, users.requireUserId()));
     }
 
 }

@@ -77,6 +77,16 @@ public class CircleService {
         return new CircleResponse.Membership(circleId, role);
     }
 
+    @Transactional
+    CircleResponse.Membership leave(long circleId, long userId) {
+        var circle = circles.lock(CommunityQuery.positiveId(circleId)).orElseThrow(CircleService::notFound);
+        if (circle.ownerId() == userId) {
+            throw new ApiException(409, 40901, "圈主不能退出圈子");
+        }
+        circles.removeMember(circleId, userId);
+        return new CircleResponse.Membership(circleId, null);
+    }
+
     private void lockActive(long circleId) {
         circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
                 .orElseThrow(CircleService::notFound);

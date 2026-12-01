@@ -89,6 +89,11 @@ class CircleRepository {
                 .param("id", id).param("userId", userId).param("role", role).update();
     }
 
+    void removeMember(long id, long userId) {
+        jdbc.sql("DELETE FROM circle_member WHERE circle_id=:id AND user_id=:userId")
+                .param("id", id).param("userId", userId).update();
+    }
+
     private static CircleResponse summary(ResultSet rs, int row) throws SQLException {
         String role = rs.getString("member_role");
         return new CircleResponse(rs.getString("id"), rs.getString("name"),
