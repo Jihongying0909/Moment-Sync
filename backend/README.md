@@ -85,3 +85,46 @@ unset DEMO_STUDENT_A_PASSWORD DEMO_STUDENT_B_PASSWORD DEMO_ADMIN_PASSWORD
 标签来自数据库 ACTIVE 记录；心情、地点分别使用 `CAMPUS_MOODS`、`CAMPUS_LOCATIONS` 逗号分隔的部署配置。配置返回值与发布请求字段见 [API 文档](../docs/api.md)。
 
 新增配置/上传测试为 `ConfigMediaIntegrationTest`，包含真实 HTTP multipart 解析、JWT、图片下载和错误返回。默认使用 H2 和临时图片目录；设置 `CONFIG_MEDIA_TEST_DB_URL`、`CONFIG_MEDIA_TEST_DB_USER`、`CONFIG_MEDIA_TEST_DB_PASSWORD` 可在独立 `moment_media_test_*` MySQL 数据库复测。测试会清空该专用库业务表，禁止指定团队业务库。
+
+## 实时聊天连接与 HTTP 兜底
+
+后端同时提供 `/ws/chat` 原生 WebSocket 和现有 `/api/chats/conversations/**` HTTP 接口，无需外部 IM、STOMP 或消息代理。HTTP 与 WebSocket 共享鉴权和聊天业务。客户端连接后首先发送 `{"type":"AUTH","token":"<登录返回 JWT>"}`，收到 AUTH_OK 后发送 SEND / READ / PING。完整请求、响应与恢复约定见 [WebSocket 契约](../docs/api.md#websocket-实时传输已实现)。令牌只在 AUTH 消息中发送，不放 URL；握手头不代替首帧认证。
+
+浏览器可以直接验证（将 `jwt` 替换为本地登录返回的令牌；浏览器来源需在 `CORS_ALLOWED_ORIGINS` 中）：
+
+```javascript
+const socket = new WebSocket('ws://localhost:8080/ws/chat');
+socket.onmessage = event => console.log(JSON.parse(event.data));
+socket.onopen = () => socket.send(JSON.stringify({type: 'AUTH', token: jwt}));
+// AUTH_OK 后：
+// socket.send(JSON.stringify({type: 'PING', requestId: 'ping-1'}));
+// socket.send(JSON.stringify({type: 'SEND', conversationId: '42', messageType: 'TEXT', content: '你好', requestId: 'send-1'}));
+```
+
+上线使用 WSS，并在反向代理转发 `/ws/chat` 的 Upgrade/Connection 头；为小程序配置合法 socket 域名。无 Origin 的小程序连接允许，其他 Origin 沿用 CORS 白名单。每用户可以连接多个客户端，账号禁用、密码版本撤销会在命令或推送时关闭失效连接；令牌到期和未认证超时主动回收。
+
+Spring 配置前缀 `moment.chat.websocket` 的可调项如下；均须为正整数，可通过 application.yml、命令行或对应 Spring 环境变量覆盖：
+
+| 属性 | 默认值 | 含义 |
+| --- | --- | --- |
+| `max-connections` | 1000 | 当前实例连接总数上限 |
+| `max-sessions-per-user` | 5 | 每用户已认证连接上限 |
+| `auth-timeout-ms` | 10000 | 首帧认证期限 |
+| `maintenance-interval-ms` | 1000 | 超时与到期回收间隔 |
+| `max-payload-bytes` | 16384 | 完整文本消息上限，包含分片和 UTF-8 检查 |
+| `send-buffer-bytes` | 65536 | 每连接并发发送缓冲上限 |
+| `send-timeout-ms` | 5000 | Tomcat 原生单次阻塞发送上限，同时用于并发发送超时检查 |
+
+提交后推送使用固定 2 个线程和 256 个排队任务，满队列丢弃提示并记录通用日志；失败连接不阻止其他接收者投递。连接状态与事件分发目前限单应用实例。客户端按服务端消息 ID 去重，断线重连后先认证，再通过 HTTP 补历史和列表/未读数。ACK 和 MESSAGE 到达顺序不固定。网络不稳时继续使用 HTTP 发送、历史、标已读；不要在不知道发送是否成功时盲目重发，以免重复消息。
+
+生产帖子卡片仍待 LZH 的权威帖子可见性接口，当前没有生产适配器；SEND POST_CARD 返回 50301，已有卡片隐藏预览。TEXT 和本站 IMAGE 不受该待接入项影响。
+
+### WebSocket 集成测试
+
+```bash
+mvn -f backend/pom.xml -Dtest=ChatWebSocketIntegrationTest,ChatWebSocketPostCardIntegrationTest,ChatWebSocketNativeLimitsIntegrationTest test
+```
+
+测试会启动绑定 `127.0.0.1` 的随机端口真实服务，通过 JDK HttpClient WebSocket 客户端验证首帧鉴权、JWT/账号撤销、跨用户访问、多人并发推送、HTTP 发送推送、已读/通知计数、回滚、排队期间踢人/退群/重新入群/解除好友、每接收者卡片隐藏、格式/大小/Origin/连接上限和队列满时恢复。
+
+默认 H2；MySQL 可设置 `WS_TEST_DB_URL`、`WS_TEST_DB_USER`、`WS_TEST_DB_PASSWORD` 后执行相同命令。URL 必须指向独立 `moment_week2_test_*` 库（例如 `jdbc:mysql://127.0.0.1:3306/moment_week2_test_ws`），先创建测试库并授权；测试自行执行 schema/seed。仅重置自身 3001–3006 用户的关系、通知与会话数据，可在同一专用库重复运行；不要指定业务库。测试中的帖子可见性替身只在测试上下文存在。

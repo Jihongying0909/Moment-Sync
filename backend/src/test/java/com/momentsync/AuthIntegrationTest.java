@@ -75,7 +75,7 @@ class AuthIntegrationTest {
     @BeforeAll
     void initializeDatabase() throws Exception {
         for (String file : new String[]{"schema.sql", "seed.sql"}) {
-            String sql = Files.readString(Path.of("../database", file))
+            String sql = Files.readString("seed.sql".equals(file) ? Path.of("src/test/resources/week1-seed.sql") : Path.of("../database", file))
                     .replaceAll("(?is)CREATE DATABASE.*?;", "")
                     .replaceAll("(?im)^USE .*?;", "");
             for (String statement : sql.split(";")) {
@@ -312,8 +312,8 @@ class AuthIntegrationTest {
         String token = "Bearer " + tokens.issue(2);
         jdbc.update("UPDATE `user` SET status = 'DISABLED' WHERE id = 2");
         mvc.perform(get("/api/posts/search").header(HttpHeaders.AUTHORIZATION, token))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40101));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40302));
     }
 
     @Test
@@ -388,7 +388,7 @@ class AuthIntegrationTest {
     }
 
     @Test
-    void wrongPasswordUnknownAndDisabledAccountsReturnTheSameError() throws Exception {
+    void disabledAccountIsReportedOnlyAfterCorrectPassword() throws Exception {
         setPassword("student_a", "student-password");
         String badPassword = login("/api/auth/login", "student_a", "incorrect")
                 .andExpect(status().isUnauthorized())
@@ -398,11 +398,12 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andReturn().getResponse().getContentAsString();
         jdbc.update("UPDATE `user` SET status = 'DISABLED' WHERE username = 'student_a'");
-        String disabledUser = login("/api/auth/login", "student_a", "student-password")
-                .andExpect(status().isUnauthorized())
-                .andReturn().getResponse().getContentAsString();
+        login("/api/auth/login", "student_a", "student-password")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        String disabledWrongPassword = login("/api/auth/login", "student_a", "incorrect")
+                .andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
         assertThat(unknownUser).isEqualTo(badPassword);
-        assertThat(disabledUser).isEqualTo(badPassword);
+        assertThat(disabledWrongPassword).isEqualTo(badPassword);
     }
 
     @Test
@@ -457,8 +458,8 @@ class AuthIntegrationTest {
         String token = tokens.issue(2);
         jdbc.update("UPDATE `user` SET status = 'DISABLED' WHERE username = 'student_a'");
         mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value(40101));
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40302));
     }
 
     private ResultActions login(String path, String username, String password) throws Exception {

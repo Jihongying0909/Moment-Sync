@@ -58,7 +58,7 @@ class InteractionIntegrationTest {
         schema = schema.replaceAll("(?is)CREATE DATABASE.*?;", "").replaceAll("(?im)^USE .*?;", "");
         for (String statement : schema.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
         for (String table : new String[]{"comment", "post_tag", "post_media", "post", "tag", "`user`"}) jdbc.update("DELETE FROM " + table);
-        String seed = Files.readString(Path.of("../database/seed.sql")).replaceAll("(?im)^USE .*?;", "");
+        String seed = Files.readString(Path.of("src/test/resources/week1-seed.sql")).replaceAll("(?im)^USE .*?;", "");
         for (String statement : seed.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
     }
     @Test void searchTitleAndBody() throws Exception {

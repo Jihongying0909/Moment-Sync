@@ -1,4 +1,7 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-trailing-tokens: true
   servlet:
     multipart:
       max-file-size: 10MB

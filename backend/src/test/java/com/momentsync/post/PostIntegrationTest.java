@@ -62,7 +62,7 @@ class PostIntegrationTest {
         for (String table : List.of("comment", "post_tag", "post_media", "post", "tag", "`user`")) {
             jdbc.update("DELETE FROM " + table);
         }
-        executeScript(Files.readString(Path.of("../database/seed.sql")).replaceAll("(?im)^USE .*?;", ""));
+        executeScript(Files.readString(Path.of("src/test/resources/week1-seed.sql")).replaceAll("(?im)^USE .*?;", ""));
         token = tokens.issue(2L);
     }
 
@@ -215,8 +215,8 @@ class PostIntegrationTest {
         mvc.perform(get("/api/posts").header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(40101));
         jdbc.update("UPDATE `user` SET status='DISABLED' WHERE id=2");
-        publish(draft()).andExpect(status().isUnauthorized());
-        detail("1").andExpect(status().isUnauthorized());
+        publish(draft()).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        detail("1").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
         assertThat(rowCounts()).containsExactly(3L, 0L, 4L);
     }
 

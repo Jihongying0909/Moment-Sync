@@ -17,10 +17,12 @@ public class JwtTokenService {
 
     private final JwtEncoder encoder;
     private final String issuer;
+    private final ActiveAccounts accounts;
 
-    JwtTokenService(JwtEncoder encoder, @Value("${moment.auth.issuer}") String issuer) {
+    JwtTokenService(JwtEncoder encoder, @Value("${moment.auth.issuer}") String issuer, ActiveAccounts accounts) {
         this.encoder = encoder;
         this.issuer = issuer;
+        this.accounts = accounts;
     }
 
     /** Called by login services after they verify the account and password. */
@@ -29,10 +31,14 @@ public class JwtTokenService {
             throw new IllegalArgumentException("userId must be positive");
         }
 
+        ActiveAccounts.AccountState account = accounts.findState(userId)
+                .filter(state -> "ACTIVE".equals(state.status()))
+                .orElseThrow(() -> new IllegalArgumentException("Account is unavailable"));
         Instant now = Instant.now();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject(Long.toString(userId))
+                .claim("credential_version", account.credentialVersion())
                 .issuedAt(now)
                 .expiresAt(now.plus(TOKEN_LIFETIME))
                 .build();
