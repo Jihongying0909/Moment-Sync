@@ -1,7 +1,7 @@
 <view class="notebook">
   <view class="eyebrow">拾光同频 / 个人中心</view>
   <view class="heading">我的<text class="marker">扉页</text></view>
-  <view class="subtitle">管理当前登录身份，随时继续记录校园日常。</view>
+  <view class="subtitle">管理当前登录身份，进入个人拾光记忆馆回望校园日常。</view>
 
   <view wx:if="{{authenticated}}" class="paper profile-card">
     <view class="profile-head">
@@ -23,7 +23,43 @@
 
   <view wx:else class="paper state">
     <view class="guest-title">尚未登录拾光笔记本</view>
-    <view class="muted">登录后即可浏览校园印记、发布日常与参与同频留言。</view>
+    <view class="muted">登录后即可浏览校园印记、管理个人记忆馆与使用拾光助手。</view>
     <button class="button primary login-btn" bindtap="onGoLogin">前往登录</button>
+  </view>
+
+  <!-- 拾光记忆馆四件套入口（个人四维时光轴 / 记忆故事集 / 时光胶囊 / 年度拾光报告） -->
+  <view class="memory-hall-head">
+    <text class="hall-title">拾光记忆馆</text>
+    <text class="muted">个人记忆四件套</text>
+  </view>
+  <view class="memory-grid">
+    <view class="paper hall-card hall-sage" bindtap="onOpenTimeline">
+      <view class="hall-icon">📅</view>
+      <view class="hall-name">四维时光轴</view>
+      <view class="muted hall-desc">年月归档 · 去年今日 · 心情与足迹</view>
+    </view>
+    <view class="paper hall-card hall-cream" bindtap="onOpenStories">
+      <view class="hall-icon">📖</view>
+      <view class="hall-name">记忆故事集</view>
+      <view class="muted hall-desc">装订成册 · 邀请好友一起共建</view>
+    </view>
+    <view class="paper hall-card hall-coral" bindtap="onOpenCapsules">
+      <view class="hall-icon">⏳</view>
+      <view class="hall-name">时光胶囊</view>
+      <view class="muted hall-desc">给未来的信 · 到期自动解封</view>
+    </view>
+    <view class="paper hall-card hall-gold" bindtap="onOpenAnnualReport">
+      <view class="hall-icon">✨</view>
+      <view class="hall-name">年度拾光报告</view>
+      <view class="muted hall-desc">年度手账卡片 · 高光与同频伙伴</view>
+    </view>
+  </view>
+
+  <view class="paper agent-entry" bindtap="onOpenAgentChat">
+    <view class="agent-entry-left">
+      <view class="agent-entry-title">✨ 拾光助手</view>
+      <view class="muted agent-entry-desc">用自然语言回溯记忆、整理故事集草稿或寻找同频同学</view>
+    </view>
+    <text class="agent-entry-arrow">→</text>
   </view>
 </view>

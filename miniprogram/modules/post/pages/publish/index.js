@@ -22,7 +22,8 @@ Page({
     error: '',
     status: 'idle',
     uploading: false,
-    submitting: false
+    submitting: false,
+    polishVisible: false
   },
 
   onLoad: function () {
@@ -90,6 +91,60 @@ Page({
   onLocationChange: function (event) {
     var value = event.detail.value || '';
     this.setData({ campusLocation: value, locationOptions: model.decorateOptions(this.data.locations, value) });
+  },
+
+  onOpenPolish: function () {
+    if (!String(this.data.title || '').trim() && !String(this.data.content || '').trim()) {
+      wx.showToast({ title: '请先写一点标题或正文草稿', icon: 'none' });
+      return;
+    }
+    this.setData({ polishVisible: true, error: '' });
+  },
+
+  onClosePolish: function () {
+    this.setData({ polishVisible: false });
+  },
+
+  onApplyPolish: function (event) {
+    var detail = (event && event.detail) || {};
+    var nextTitle = detail.polishedTitle || this.data.title;
+    var nextContent = detail.polishedContent || this.data.content;
+    var nextMood = detail.recommendedMood || this.data.mood;
+    var nextTagIds = this.data.tagIds.slice();
+    var recTags = Array.isArray(detail.recommendedTags) ? detail.recommendedTags : [];
+    var availableTags = Array.isArray(this.data.tags) ? this.data.tags : [];
+
+    if (recTags.length && availableTags.length) {
+      var matched = [];
+      for (var i = 0; i < recTags.length && matched.length < 5; i += 1) {
+        var rec = recTags[i] || {};
+        var recId = rec.id ? String(rec.id) : '';
+        var recName = rec.name ? String(rec.name).toLowerCase() : '';
+        for (var j = 0; j < availableTags.length; j += 1) {
+          var opt = availableTags[j];
+          var optVal = String(opt.value || '');
+          var optLabel = String(opt.label || '').toLowerCase();
+          if ((recId && optVal === recId) || (recName && optLabel === recName)) {
+            if (matched.indexOf(optVal) === -1) matched.push(optVal);
+            break;
+          }
+        }
+      }
+      if (matched.length) nextTagIds = matched;
+    }
+
+    this.setData({
+      title: nextTitle,
+      titleLength: String(nextTitle || '').length,
+      content: nextContent,
+      contentLength: String(nextContent || '').length,
+      mood: nextMood,
+      moodOptions: model.decorateOptions(this.data.moods, nextMood),
+      tagIds: nextTagIds,
+      tagOptions: model.decorateOptions(this.data.tags, nextTagIds),
+      polishVisible: false
+    });
+    wx.showToast({ title: '已采用拾光润色建议', icon: 'none' });
   },
 
   onSubmit: function () {

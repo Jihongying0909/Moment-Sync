@@ -1,0 +1,76 @@
+<view class="notebook">
+  <view class="eyebrow">拾光记忆馆 / 定时解锁</view>
+  <view class="heading">时光<text class="marker">胶囊</text></view>
+  <view class="subtitle">给未来的自己写一封信。在开启日期到来前，正文与照片都会严格封存。</view>
+
+  <view wx:if="{{loading}}" class="paper state">正在检视封存的时光胶囊…</view>
+
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadCapsules">重新加载</button>
+  </view>
+
+  <view wx:elif="{{lockedCount === 0 && unlockedCount === 0}}" class="paper state">
+    <view class="state-title">还没有埋下时光胶囊</view>
+    <view class="muted">发布印记时开启「时光胶囊」并设定未来开启日期，信封就会静静等待在这里。</view>
+  </view>
+
+  <block wx:else>
+    <view wx:if="{{lockedCount > 0}}">
+      <view class="section-header">
+        <text class="section-title">封存待开启</text>
+        <text class="section-sub">{{lockedCount}} 封</text>
+      </view>
+      <view class="card-stack">
+        <view
+          wx:for="{{lockedList}}"
+          wx:key="id"
+          class="paper capsule-sealed"
+          data-countdown="{{item.countdownLabel}}"
+          bindtap="onTapLocked"
+        >
+          <view class="seal-top">
+            <text class="wax-seal">⏳ 封存中</text>
+            <text class="badge badge-warm">{{item.countdownLabel}}</text>
+          </view>
+          <view class="capsule-title">{{item.title}}</view>
+          <view class="seal-mask">
+            <text class="muted">正文与影像已封存，将于 {{item.unlockAt || '约定日期'}} 自动解封</text>
+          </view>
+          <view class="capsule-foot muted">
+            <text>封存时间：{{item.createdAt || '—'}}</text>
+            <text>{{item.visibilityLabel}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{unlockedCount > 0}}">
+      <view class="section-header">
+        <text class="section-title">已开启的胶囊</text>
+        <text class="section-sub">{{unlockedCount}} 封</text>
+      </view>
+      <view class="card-stack">
+        <view
+          wx:for="{{unlockedList}}"
+          wx:key="id"
+          class="paper capsule-open"
+          data-id="{{item.id}}"
+          bindtap="onOpenUnlocked"
+        >
+          <view class="seal-top">
+            <text class="badge">✨ 已解封</text>
+            <text class="muted">开启于 {{item.unlockAt || '—'}}</text>
+          </view>
+          <view class="capsule-title">{{item.title}}</view>
+          <view wx:if="{{item.excerpt}}" class="muted capsule-excerpt">{{item.excerpt}}</view>
+          <image wx:if="{{item.imageUrl}}" class="capsule-cover" src="{{item.imageUrl}}" mode="aspectFill" />
+          <view class="capsule-foot muted">
+            <text wx:if="{{item.campusLocation}}">📍 {{item.campusLocation}}</text>
+            <text class="open-link">点击拆阅完整印记 →</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

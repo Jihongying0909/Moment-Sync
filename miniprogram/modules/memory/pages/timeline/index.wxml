@@ -1,0 +1,172 @@
+<view class="notebook">
+  <view class="eyebrow">拾光记忆馆 / 四维时光轴</view>
+  <view class="heading">我的<text class="marker">时光轴</text></view>
+  <view class="subtitle">按年月回望印记、重温去年今日，整理你的心情曲线与校园足迹。</view>
+
+  <view class="memory-tabs">
+    <view
+      wx:for="{{views}}"
+      wx:key="key"
+      class="memory-tab {{activeView === item.key ? 'active' : ''}}"
+      data-key="{{item.key}}"
+      bindtap="onSwitchView"
+    >
+      {{item.label}}
+    </view>
+  </view>
+
+  <view wx:if="{{loading}}" class="paper state">正在翻阅时光档案…</view>
+
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="onRetry">重新加载</button>
+  </view>
+
+  <!-- 视图一：时光归档 + 去年今日 -->
+  <block wx:elif="{{activeView === 'archive'}}">
+    <view class="paper filter-card">
+      <view wx:if="{{availableYears.length > 0}}" class="pill-row">
+        <view class="pill {{selectedYear === '' ? 'active' : ''}}" data-year="" bindtap="onSelectYear">全部年份</view>
+        <view
+          wx:for="{{availableYears}}"
+          wx:key="*this"
+          class="pill {{selectedYear === item ? 'active' : ''}}"
+          data-year="{{item}}"
+          bindtap="onSelectYear"
+        >
+          {{item}}年
+        </view>
+      </view>
+      <view class="date-range-row">
+        <picker mode="date" value="{{startDate}}" bindchange="onStartDateChange" class="date-picker-slot">
+          <view class="date-chip">{{startDate || '开始日期'}}</view>
+        </picker>
+        <text class="muted">至</text>
+        <picker mode="date" value="{{endDate}}" bindchange="onEndDateChange" class="date-picker-slot">
+          <view class="date-chip">{{endDate || '结束日期'}}</view>
+        </picker>
+        <view wx:if="{{startDate || endDate || selectedYear}}" class="clear-link" bindtap="onClearDateFilter">清空</view>
+      </view>
+    </view>
+
+    <view wx:if="{{onThisDay.length > 0}}" class="paper on-this-day-card">
+      <view class="otd-head">
+        <text class="badge badge-warm">去年今日</text>
+        <text class="muted">往年同日共 {{onThisDay.length}} 条记录</text>
+      </view>
+      <view
+        wx:for="{{onThisDay}}"
+        wx:key="id"
+        class="otd-item"
+        data-id="{{item.id}}"
+        bindtap="onOpenPost"
+      >
+        <view class="otd-title">{{item.title}}</view>
+        <view class="muted otd-meta">{{item.displayDate}}{{item.campusLocation ? ' · ' + item.campusLocation : ''}}</view>
+      </view>
+    </view>
+
+    <view wx:if="{{groups.length === 0}}" class="paper state">
+      <view class="state-title">这段时间还没有写下印记</view>
+      <view class="muted">可以切换筛选条件，或者现在去记录一条新的校园日常。</view>
+    </view>
+
+    <view wx:else class="timeline-groups">
+      <view wx:for="{{groups}}" wx:key="key" class="timeline-group">
+        <view class="group-heading">
+          <view class="group-dot"></view>
+          <text class="group-label">{{item.label}}</text>
+          <text class="muted">{{item.items.length}} 条</text>
+        </view>
+        <view class="group-spine">
+          <view
+            wx:for="{{item.items}}"
+            wx:for-item="post"
+            wx:key="id"
+            class="paper timeline-card"
+            data-id="{{post.id}}"
+            bindtap="onOpenPost"
+          >
+            <view class="tl-top">
+              <text class="tl-date">{{post.displayDate}}</text>
+              <text wx:if="{{post.mood}}" class="badge">{{post.mood}}</text>
+            </view>
+            <view class="tl-title">{{post.title}}</view>
+            <view wx:if="{{post.excerpt}}" class="muted tl-excerpt">{{post.excerpt}}</view>
+            <image wx:if="{{post.imageUrl}}" class="tl-thumb" src="{{post.imageUrl}}" mode="aspectFill" />
+            <view class="tl-foot muted">
+              <text wx:if="{{post.campusLocation}}">📍 {{post.campusLocation}}</text>
+              <text>{{post.visibilityLabel}}</text>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 视图二：心情统计 -->
+  <block wx:elif="{{activeView === 'mood'}}">
+    <view wx:if="{{moodStats.length === 0}}" class="paper state">
+      <view class="state-title">暂无心情统计数据</view>
+      <view class="muted">发布印记时选择心情标签，这里会自动绘制你的校园心情分布。</view>
+    </view>
+    <view wx:else class="paper mood-panel">
+      <view class="section-title">校园心情分布</view>
+      <view class="muted mood-sub">共统计 {{totalCount}} 条个人印记</view>
+      <view wx:for="{{moodStats}}" wx:key="mood" class="mood-row">
+        <view class="mood-row-head">
+          <text class="mood-name">{{item.mood}}</text>
+          <text class="muted">{{item.count}} 次 ({{item.percent}}%)</text>
+        </view>
+        <view class="mood-bar-track">
+          <view class="mood-bar-fill" style="width: {{item.percent}}%;"></view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 视图三：校园足迹 -->
+  <block wx:elif="{{activeView === 'footprint'}}">
+    <view wx:if="{{footprints.length === 0}}" class="paper state">
+      <view class="state-title">还没有点亮校园足迹</view>
+      <view class="muted">记录印记时标注校园地点（如图书馆、运动场），足迹卡片会自动汇总到这里。</view>
+    </view>
+    <view wx:else class="footprint-grid">
+      <view wx:for="{{footprints}}" wx:key="location" class="paper footprint-card">
+        <view class="fp-head">
+          <text class="fp-loc">📍 {{item.location}}</text>
+          <text class="badge badge-warm">{{item.count}} 条</text>
+        </view>
+        <view wx:if="{{item.latestTitle}}" class="fp-latest">最近记录：{{item.latestTitle}}</view>
+        <view wx:if="{{item.latestDate}}" class="muted fp-date">{{item.latestDate}}</view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 视图四：收藏与回响 -->
+  <block wx:else>
+    <view wx:if="{{favorites.length === 0}}" class="paper state">
+      <view class="state-title">还没有收藏或回响记录</view>
+      <view class="muted">在广场遇到触动你的印记，点亮回响贴纸或收藏就会保存在这里。</view>
+    </view>
+    <view wx:else class="card-stack">
+      <view
+        wx:for="{{favorites}}"
+        wx:key="id"
+        class="paper fav-card"
+        data-id="{{item.id}}"
+        bindtap="onOpenPost"
+      >
+        <view class="tl-top">
+          <text class="tl-title">{{item.title}}</text>
+          <text wx:if="{{item.reactionLabel}}" class="badge badge-coral">{{item.reactionLabel}}</text>
+        </view>
+        <view wx:if="{{item.excerpt}}" class="muted tl-excerpt">{{item.excerpt}}</view>
+        <view class="tl-foot muted">
+          <text wx:if="{{item.authorNickname}}">作者：{{item.authorNickname}}</text>
+          <text>{{item.displayDate}}</text>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

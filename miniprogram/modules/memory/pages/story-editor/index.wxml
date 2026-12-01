@@ -1,0 +1,66 @@
+<view class="notebook">
+  <view class="eyebrow">拾光记忆馆 / 装订成册</view>
+  <view class="heading">{{isEdit ? '编辑' : '新建'}}<text class="marker">故事集</text></view>
+  <view class="subtitle">取一个书名，挑一张封面，随后可在详情页编排印记并邀请好友共建。</view>
+
+  <view wx:if="{{loading}}" class="paper state">正在读取故事集资料…</view>
+
+  <view wx:else class="paper editor-paper">
+    <view class="form-label">故事集标题</view>
+    <input
+      class="form-input"
+      value="{{title}}"
+      maxlength="100"
+      placeholder="例如：大三深秋的荔园晚霞"
+      placeholder-style="color:#95988b;font-size:28rpx;"
+      bindinput="onTitleInput"
+    />
+
+    <view class="form-label">简介（选填）</view>
+    <view class="form-textarea-box">
+      <textarea
+        class="form-textarea"
+        value="{{description}}"
+        maxlength="500"
+        auto-height
+        placeholder="写一句卷首语，记录这本故事集的主题…"
+        placeholder-style="color:#95988b;font-size:28rpx;line-height:42rpx;"
+        bindinput="onDescInput"
+      />
+    </view>
+
+    <view class="form-label">封面图（选填）</view>
+    <view wx:if="{{localCoverPath || coverUrl}}" class="cover-preview-box">
+      <image class="cover-preview" src="{{localCoverPath || coverUrl}}" mode="aspectFill" />
+      <view class="cover-actions">
+        <button class="button mini-btn" bindtap="onChooseCover">更换封面</button>
+        <button class="button danger mini-btn" bindtap="onRemoveCover">移除</button>
+      </view>
+    </view>
+    <button wx:else class="button" bindtap="onChooseCover">＋ 选择一张封面图</button>
+
+    <view class="form-label">可见范围</view>
+    <view class="pill-row">
+      <view
+        wx:for="{{visibilityOptions}}"
+        wx:key="value"
+        class="pill {{visibility === item.value ? 'active' : ''}}"
+        data-value="{{item.value}}"
+        bindtap="onSelectVisibility"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view wx:if="{{error}}" class="error editor-error">{{error}}</view>
+
+    <button
+      class="button primary submit-btn"
+      loading="{{submitting || uploading}}"
+      disabled="{{submitting || uploading}}"
+      bindtap="onSubmit"
+    >
+      {{uploading ? '正在上传封面…' : (submitting ? '正在保存…' : (isEdit ? '保存修改' : '创建故事集'))}}
+    </button>
+  </view>
+</view>

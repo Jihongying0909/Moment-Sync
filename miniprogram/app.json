@@ -1,11 +1,20 @@
 {
   "pages": [
     "modules/post/pages/home/index",
+    "modules/social/pages/hub/index",
+    "modules/chat/pages/inbox/index",
+    "pages/profile/index",
+    "pages/login/index",
     "modules/post/pages/publish/index",
     "modules/post/pages/detail/index",
     "modules/search-comment/pages/search/index",
-    "pages/login/index",
-    "pages/profile/index"
+    "modules/memory/pages/timeline/index",
+    "modules/memory/pages/stories/index",
+    "modules/memory/pages/story-detail/index",
+    "modules/memory/pages/story-editor/index",
+    "modules/memory/pages/capsules/index",
+    "modules/memory/pages/annual-report/index",
+    "modules/agent/pages/chat/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",
@@ -22,11 +31,27 @@
     "list": [
       {
         "pagePath": "modules/post/pages/home/index",
-        "text": "时光"
+        "text": "时光",
+        "iconPath": "assets/tabbar/home.png",
+        "selectedIconPath": "assets/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "modules/social/pages/hub/index",
+        "text": "同频",
+        "iconPath": "assets/tabbar/social.png",
+        "selectedIconPath": "assets/tabbar/social-active.png"
+      },
+      {
+        "pagePath": "modules/chat/pages/inbox/index",
+        "text": "消息",
+        "iconPath": "assets/tabbar/chat.png",
+        "selectedIconPath": "assets/tabbar/chat-active.png"
       },
       {
         "pagePath": "pages/profile/index",
-        "text": "我的"
+        "text": "我的",
+        "iconPath": "assets/tabbar/profile.png",
+        "selectedIconPath": "assets/tabbar/profile-active.png"
       }
     ]
   },

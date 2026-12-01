@@ -49,3 +49,76 @@
   width: 100%;
   margin-top: 24rpx;
 }
+
+.memory-hall-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 34rpx 4rpx 16rpx;
+}
+.hall-title {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #26301f;
+}
+.memory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18rpx;
+}
+.hall-card {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 24rpx 22rpx;
+}
+.hall-sage {
+  background: #f4f8ee;
+}
+.hall-cream {
+  background: #fffdf6;
+}
+.hall-coral {
+  background: #fdf4ef;
+}
+.hall-gold {
+  background: #fdf9e8;
+}
+.hall-icon {
+  font-size: 38rpx;
+  margin-bottom: 10rpx;
+}
+.hall-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #26301f;
+}
+.hall-desc {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  line-height: 1.45;
+}
+
+.agent-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-top: 22rpx;
+  padding: 24rpx 26rpx;
+  background: #dce7cf;
+}
+.agent-entry-title {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #26301f;
+}
+.agent-entry-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #3d4736;
+}
+.agent-entry-arrow {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #26301f;
+}

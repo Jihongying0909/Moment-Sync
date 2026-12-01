@@ -10,6 +10,8 @@ Page({
   },
 
   onShow() {
+    const { unread } = getServices();
+    if (unread) unread.syncTabBarBadge();
     this.syncSession(true);
   },
 
@@ -56,6 +58,15 @@ Page({
     });
   },
 
+  ensureAuthedNavigate(targetRoute, action) {
+    const { auth, router } = getServices();
+    if (!auth.isAuthenticated()) {
+      auth.saveRedirect(targetRoute);
+      return router.openLogin();
+    }
+    return action(router);
+  },
+
   onGoLogin() {
     const { auth, router } = getServices();
     auth.saveRedirect(router.ROUTES.PROFILE);
@@ -63,8 +74,27 @@ Page({
   },
 
   onOpenPublish() {
-    const { router } = getServices();
-    return router.openPublish();
+    return this.ensureAuthedNavigate('/modules/post/pages/publish/index', (router) => router.openPublish());
+  },
+
+  onOpenTimeline() {
+    return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index', (router) => router.openTimeline());
+  },
+
+  onOpenStories() {
+    return this.ensureAuthedNavigate('/modules/memory/pages/stories/index', (router) => router.openStories());
+  },
+
+  onOpenCapsules() {
+    return this.ensureAuthedNavigate('/modules/memory/pages/capsules/index', (router) => router.openCapsules());
+  },
+
+  onOpenAnnualReport() {
+    return this.ensureAuthedNavigate('/modules/memory/pages/annual-report/index', (router) => router.openAnnualReport());
+  },
+
+  onOpenAgentChat() {
+    return this.ensureAuthedNavigate('/modules/agent/pages/chat/index', (router) => router.openAgentChat());
   },
 
   onLogout() {

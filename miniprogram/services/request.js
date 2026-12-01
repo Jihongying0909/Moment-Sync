@@ -80,16 +80,18 @@ function createHttpClient(deps = {}) {
         throw createApiError('请先登录后再操作', 40101, 401);
       }
 
-      const headers = Object.assign({ 'Content-Type': 'application/json' }, header);
+      const headers = Object.assign({}, header);
+      if (data !== undefined && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
       if (token && !headers.Authorization) {
         headers.Authorization = `Bearer ${token}`;
       }
 
       return new Promise((resolve, reject) => {
-        rawRequest({
+        const reqOptions = {
           url: `${baseUrl}${normalizedPath}`,
           method,
-          data,
           timeout,
           header: headers,
           success(res) {
@@ -99,6 +101,12 @@ function createHttpClient(deps = {}) {
             if (res.statusCode === 401 || code === 40101) {
               if (authRequired || token) notifyUnauthorized();
               reject(createApiError((body && body.message) || '登录已失效，请重新登录', 40101, 401));
+              return;
+            }
+
+            if (code === 40302) {
+              if (authRequired || token) notifyUnauthorized();
+              reject(createApiError((body && body.message) || '当前账号已被禁用', 40302, res.statusCode || 403));
               return;
             }
 
@@ -116,7 +124,11 @@ function createHttpClient(deps = {}) {
           fail() {
             reject(createApiError('网络连接失败，请检查后端服务与网络设置', 'NETWORK', 0));
           }
-        });
+        };
+        if (data !== undefined) {
+          reqOptions.data = data;
+        }
+        rawRequest(reqOptions);
       });
     });
   }

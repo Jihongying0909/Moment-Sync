@@ -197,6 +197,14 @@ function openSearch() {
   return navigate('/modules/search-comment/pages/search/index');
 }
 
+function openAgentChat() {
+  var current = settings();
+  if (typeof current.openAgentChat === 'function') {
+    return Promise.resolve().then(function () { return current.openAgentChat(); });
+  }
+  return navigate('/modules/agent/pages/chat/index');
+}
+
 module.exports = {
   configure: configure,
   request: request,
@@ -208,5 +216,6 @@ module.exports = {
   openDetail: openDetail,
   openHome: openHome,
   openPublish: openPublish,
-  openSearch: openSearch
+  openSearch: openSearch,
+  openAgentChat: openAgentChat
 };

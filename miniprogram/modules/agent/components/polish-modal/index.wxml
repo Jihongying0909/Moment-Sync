@@ -1,0 +1,57 @@
+<view wx:if="{{visible}}" class="polish-mask" bindtap="onClose">
+  <view class="paper polish-dialog" catchtap="noop">
+    <view class="polish-header">
+      <view>
+        <view class="polish-eyebrow">拾光助手 · 写作润色</view>
+        <view class="polish-heading">润色与标注建议</view>
+      </view>
+      <view class="polish-close" bindtap="onClose">×</view>
+    </view>
+
+    <view wx:if="{{loading}}" class="polish-state muted">正在为你整理更温暖流畅的校园表达…</view>
+
+    <view wx:elif="{{error}}" class="polish-state error">
+      <view>{{error}}</view>
+      <button class="button retry-btn" bindtap="onRetry">重新生成建议</button>
+    </view>
+
+    <scroll-view wx:elif="{{result}}" scroll-y="true" class="polish-body">
+      <view wx:if="{{result.fallbackMode}}" class="mode-note muted">
+        当前使用本地规则模式生成建议
+      </view>
+
+      <view wx:if="{{result.moderationHint}}" class="moderation-box">
+        <view class="mod-label">内容合规提示</view>
+        <view class="mod-text">{{result.moderationHint}}</view>
+      </view>
+
+      <view class="preview-block">
+        <view class="preview-label">建议标题</view>
+        <view class="preview-value title-val">{{result.polishedTitle || '（保持原标题）'}}</view>
+      </view>
+
+      <view class="preview-block">
+        <view class="preview-label">润色正文</view>
+        <view class="preview-value content-val">{{result.polishedContent || '（保持原正文）'}}</view>
+      </view>
+
+      <view wx:if="{{result.recommendedTags.length > 0 || result.recommendedMood || result.recommendedCircle}}" class="preview-block">
+        <view class="preview-label">推荐标注</view>
+        <view class="rec-chips">
+          <text wx:for="{{result.recommendedTags}}" wx:key="name" class="rec-chip">#{{item.name}}</text>
+          <text wx:if="{{result.recommendedMood}}" class="rec-chip rec-mood">心情：{{result.recommendedMood}}</text>
+          <text wx:if="{{result.recommendedCircle}}" class="rec-chip rec-circle">圈子：{{result.recommendedCircle.name}}</text>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view class="polish-footer">
+      <button class="button foot-btn" bindtap="onClose">暂不采用</button>
+      <button
+        class="button primary foot-btn"
+        disabled="{{loading || !result}}"
+        bindtap="onApply"
+      >采用并回填</button>
+    </view>
+  </view>
+</view>
