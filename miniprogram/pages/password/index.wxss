@@ -1,0 +1,3 @@
+.page { padding: 40rpx; display: flex; flex-direction: column; }
+.input { border: 2rpx solid #dcdcdc; padding: 20rpx; margin-bottom: 20rpx; border-radius: 8rpx; }
+.btn { background-color: #dce7cf; color: #4d5146; border-radius: 8rpx; }

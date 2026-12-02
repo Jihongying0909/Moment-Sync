@@ -1,0 +1,51 @@
+<view class="page">
+  <!-- 将原来的两个 Tab 改为四个 -->
+  <view class="tabs" style="display: flex; overflow-x: auto;">
+    <view class="tab {{activeTab === 'friends' ? 'active' : ''}}" data-tab="friends" bindtap="switchTab">好友</view>
+    <view class="tab {{activeTab === 'requests' ? 'active' : ''}}" data-tab="requests" bindtap="switchTab">申请</view>
+    <view class="tab {{activeTab === 'following' ? 'active' : ''}}" data-tab="following" bindtap="switchTab">关注</view>
+    <view class="tab {{activeTab === 'followers' ? 'active' : ''}}" data-tab="followers" bindtap="switchTab">粉丝</view>
+  </view>
+
+  <!-- 好友列表 -->
+  <view wx:if="{{activeTab === 'friends'}}">
+    <view class="card" wx:for="{{friendsList}}" wx:key="id" bindtap="goUserProfile" data-id="{{item.id}}">
+      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+      <view class="name">{{item.nickname}}</view>
+    </view>
+    <view wx:if="{{friendsList.length === 0}}" class="empty">暂无好友</view>
+  </view>
+
+  <!-- 申请列表 -->
+  <view wx:if="{{activeTab === 'requests'}}">
+    <view class="card" wx:for="{{requestsList}}" wx:key="id">
+      <view class="info">
+        <view class="name">{{item.senderName}} 请求加你为好友</view>
+        <view class="msg">{{item.message || '暂无留言'}}</view>
+      </view>
+      <view class="actions">
+        <button size="mini" type="primary" data-id="{{item.id}}" data-action="ACCEPT" bindtap="handleRequest">接受</button>
+        <button size="mini" data-id="{{item.id}}" data-action="REJECT" bindtap="handleRequest">拒绝</button>
+      </view>
+    </view>
+    <view wx:if="{{requestsList.length === 0}}" class="empty">暂无好友申请</view>
+  </view>
+
+  <!-- 关注列表 -->
+  <view wx:if="{{activeTab === 'following'}}">
+    <view class="card" wx:for="{{followingList}}" wx:key="id" bindtap="goUserProfile" data-id="{{item.id}}">
+      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+      <view class="name">{{item.nickname}}</view>
+    </view>
+    <view wx:if="{{followingList.length === 0}}" class="empty">暂无关注</view>
+  </view>
+
+  <!-- 粉丝列表 -->
+  <view wx:if="{{activeTab === 'followers'}}">
+    <view class="card" wx:for="{{followersList}}" wx:key="id" bindtap="goUserProfile" data-id="{{item.id}}">
+      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+      <view class="name">{{item.nickname}}</view>
+    </view>
+    <view wx:if="{{followersList.length === 0}}" class="empty">暂无粉丝</view>
+  </view>
+</view>

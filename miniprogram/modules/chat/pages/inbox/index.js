@@ -249,5 +249,15 @@ Page({
     const { auth, router } = getServices();
     auth.saveRedirect(router.ROUTES.CHAT);
     return router.openLogin();
+  },
+
+  // 新增：点击会话卡片跳转到聊天室
+  goToChatRoom(e) {
+    const { id } = e.currentTarget.dataset;
+    if (!id) return;
+    wx.navigateTo({
+      url: `/modules/chat/pages/room/index?id=${id}`
+    });
   }
+
 });
