@@ -59,6 +59,11 @@ INSERT IGNORE INTO post_rating (id, post_id, user_id, score) VALUES
   (1, 1, 3, 5),
   (2, 2, 2, 5);
 
+-- V1 upgrades retain existing post rows. Refresh the two seeded rating summaries.
+UPDATE post p SET rating_avg=(SELECT AVG(r.score) FROM post_rating r WHERE r.post_id=p.id),
+  rating_count=(SELECT COUNT(*) FROM post_rating r WHERE r.post_id=p.id)
+WHERE p.id IN (1,2) AND EXISTS (SELECT 1 FROM post_rating r WHERE r.post_id=p.id);
+
 INSERT IGNORE INTO post_reaction (id, post_id, user_id, reaction_type) VALUES
   (1, 1, 3, 'CHEER'),
   (2, 1, 3, 'FAVORITE'),

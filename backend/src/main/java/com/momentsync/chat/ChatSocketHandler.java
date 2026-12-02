@@ -91,7 +91,7 @@ class ChatSocketHandler extends TextWebSocketHandler {
         sessions.bind(connection, identity);
         sessions.sendAuthenticated(connection, () -> ChatSocketFrame.success("AUTH_OK", requestId,
                 Map.of("userId", Long.toString(identity.userId()), "expiresAt", identity.expiresAt())));
-        pushes.counts(identity.userId());
+        pushes.initialCounts(connection, identity.userId());
     }
 
     private ChatSocketFrame command(long user, String type, JsonNode body, String requestId) {

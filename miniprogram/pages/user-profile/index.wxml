@@ -1,0 +1,33 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="loading">加载中...</view>
+  <view wx:elif="{{error}}" class="error">{{error}}</view>
+  
+  <view wx:else class="profile-card">
+    <view class="header">
+      <image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <view class="info">
+        <view class="name">{{profile.nickname}}</view>
+        <view class="bio">{{profile.bio || '这个人很懒，什么都没写'}}</view>
+      </view>
+    </view>
+
+    <view class="stats">
+      <view class="stat-item"><view class="num">{{profile.followingCount}}</view><view class="label">关注</view></view>
+      <view class="stat-item"><view class="num">{{profile.followerCount}}</view><view class="label">粉丝</view></view>
+      <view class="stat-item"><view class="num">{{profile.friendCount}}</view><view class="label">好友</view></view>
+    </view>
+
+    <view class="tags" wx:if="{{profile.interests && profile.interests.length > 0}}">
+      <view class="tag" wx:for="{{profile.interests}}" wx:key="id">{{item.name}}</view>
+    </view>
+
+    <view class="actions" wx:if="{{profile.following === false || profile.followedBy === false}}"> 
+      <button class="btn-follow {{profile.following ? 'active' : ''}}" bindtap="toggleFollow">
+        {{profile.following ? '已关注' : '+ 关注'}}
+      </button>
+      <button class="btn-chat" bindtap="startChat" wx:if="{{profile.friend || profile.mutual}}">
+        发消息
+      </button>
+    </view>
+  </view>
+</view>

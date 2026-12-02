@@ -7,7 +7,7 @@
 - **全新环境初始化**：依次执行 `database/schema.sql`、`database/seed.sql`。
 - **本地已有第一周数据库的增量升级（保留旧数据）**：依次执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/seed.sql`。
 
-## 2. 数据表全景（共 26 张表）
+## 2. 数据表全景（共 27 张表）
 
 ### 2.1 账号、标签与同频圈子
 - `user`：普通用户与系统管理员账号（第二周新增 `bio` 个人简介）。
@@ -37,6 +37,7 @@
 - `chat_member`：会话成员与未读游标（`last_read_message_id`）。
 - `chat_message`：聊天消息表（`TEXT` 文字 / `IMAGE` 图片 / `POST_SHARE` 印记分享卡 / `POSTCARD` 预留第三周风物明信片）。
 - `buddy_post` / `buddy_signup`：校园搭子招募卡片与报名记录（可通过 `conversation_id` 关联群聊）。
+- `buddy_message` 保存招募留言，关联招募 ID、作者 ID 和创建时间。已有 V2 库选择项目数据库后执行 `database/migrate_week2_buddy_message.sql`。
 - `notification`：站内消息通知（关注、好友申请、评论回复、回响、举报结果、胶囊解锁）。
 
 ### 2.5 社区治理、敏感词与审计

@@ -6,14 +6,37 @@ Page({
     user: null,
     avatarInitial: '光',
     loading: false,
-    error: ''
+    error: '',
+    relationStats: { followingCount: 0, followerCount: 0, friendCount: 0 },
   },
 
   onShow() {
     const { unread } = getServices();
     if (unread) unread.syncTabBarBadge();
     this.syncSession(true);
+    this.loadRelationStats();
   },
+
+  async loadRelationStats() {
+    const { auth, http } = getServices();
+    if (!auth.isAuthenticated()) return;
+    const user = auth.getUser() || {};
+    const id = user.id ? String(user.id) : '';
+    if (!id) return;
+    try {
+      const data = await http.request({ path: `/users/${id}/profile`, method: 'GET' });
+      this.setData({
+        relationStats: {
+          followingCount: data.followingCount || 0,
+          followerCount: data.followerCount || 0,
+          friendCount: data.friendCount || 0
+        }
+      });
+    } catch (err) {}
+  },
+
+  goFriends() { wx.navigateTo({ url: '/pages/friends/index' }); },
+  goNotifications() { wx.navigateTo({ url: '/pages/notifications/index' }); },
 
   onPullDownRefresh() {
     Promise.resolve(this.syncSession(true)).finally(() => {
@@ -76,23 +99,18 @@ Page({
   onOpenPublish() {
     return this.ensureAuthedNavigate('/modules/post/pages/publish/index', (router) => router.openPublish());
   },
-
   onOpenTimeline() {
     return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index', (router) => router.openTimeline());
   },
-
   onOpenStories() {
     return this.ensureAuthedNavigate('/modules/memory/pages/stories/index', (router) => router.openStories());
   },
-
   onOpenCapsules() {
     return this.ensureAuthedNavigate('/modules/memory/pages/capsules/index', (router) => router.openCapsules());
   },
-
   onOpenAnnualReport() {
     return this.ensureAuthedNavigate('/modules/memory/pages/annual-report/index', (router) => router.openAnnualReport());
   },
-
   onOpenAgentChat() {
     return this.ensureAuthedNavigate('/modules/agent/pages/chat/index', (router) => router.openAgentChat());
   },
@@ -105,5 +123,8 @@ Page({
     if (typeof wx !== 'undefined' && wx.showToast) {
       wx.showToast({ title: '已退出登录', icon: 'none' });
     }
-  }
+  },
+
+  goEditProfile() { wx.navigateTo({ url: '/pages/edit-profile/index' }); },
+  goPassword() { wx.navigateTo({ url: '/pages/password/index' }); },
 });

@@ -50,7 +50,7 @@
         <view class="muted">和好友建立联系后即可在此发起单聊或拉群聊。</view>
       </view>
       <view wx:else class="msg-list">
-        <view wx:for="{{conversations}}" wx:key="id" class="paper msg-card">
+        <view wx:for="{{conversations}}" wx:key="id" class="paper msg-card" data-id="{{item.id}}" bindtap="goToChatRoom">
           <view class="msg-head">
             <text class="msg-title">{{item.title}}</text>
             <text wx:if="{{item.unreadCount > 0}}" class="unread-badge">{{item.unreadCount}}</text>
