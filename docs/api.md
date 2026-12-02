@@ -828,3 +828,7 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 - 成功响应：
 - 错误码：
 - 备注：
+
+### 第二周检索、互动与校园社交接口
+
+首页与搜索筛选、评分与回响、同频推荐、时光共振、双人时光线、校园搭子及私聊拉群的请求与响应示例见[陈昂雄模块联调手册](modules/week2-social-cax.md)。招募留言保存在 buddy_message 表。

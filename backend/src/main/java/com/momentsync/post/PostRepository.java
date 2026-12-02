@@ -1,16 +1,18 @@
 package com.momentsync.post;
 
+import com.momentsync.social.SimilarityService;
+import com.momentsync.web.ApiException;
+import com.momentsync.web.AuthorResponse;
+import com.momentsync.web.PageRequest;
+import com.momentsync.web.PageResult;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-
-import com.momentsync.web.ApiException;
-import com.momentsync.web.AuthorResponse;
-import com.momentsync.web.PageRequest;
-import com.momentsync.web.PageResult;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -22,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class PostRepository {
+    private final SimilarityService similarities;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String POST_WITH_AUTHOR = """
             SELECT p.*, u.nickname, u.avatar_url,
+              (SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id AND r.reaction_type<>'FAVORITE') AS reaction_count,
               (SELECT m.media_url FROM post_media m WHERE m.post_id=p.id AND m.media_type='IMAGE'
                ORDER BY m.sort_order,m.id LIMIT 1) AS image_url,
               (SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.status='PUBLISHED') AS comment_count
@@ -33,16 +37,20 @@ public class PostRepository {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    PostRepository(NamedParameterJdbcTemplate jdbc) {
+    PostRepository(NamedParameterJdbcTemplate jdbc, SimilarityService similarities) {
         this.jdbc = jdbc;
+        this.similarities = similarities;
     }
 
     @Transactional(readOnly = true)
-    PageResult<PostResponse> search(SearchQuery query) {
+    public PageResult<PostResponse> search(long viewer, String keyword, Long tagId, int page, int pageSize,
+                                           Map<String,String> filters, String tab) {
+        SearchQuery query = SearchQuery.from(keyword, tagId, page, pageSize);
         PageRequest pagination = query.pagination();
         var params = new MapSqlParameterSource("limit", pagination.pageSize())
-                .addValue("offset", pagination.offset()).addValue("now", PostVisibility.now());
-        String where = " WHERE " + PostVisibility.PUBLIC;
+                .addValue("offset", pagination.offset());
+        params.addValue("viewer", viewer).addValue("now", PostVisibility.now());
+        String where = " WHERE " + PostVisibility.FOR_VIEWER;
         if (!query.keyword().isEmpty()) {
             // 将通配符和转义符视为普通文字。
             String literal = query.keyword().replace("!", "!!").replace("%", "!%").replace("_", "!_");
@@ -55,13 +63,97 @@ public class PostRepository {
                     + " WHERE pt.post_id=p.id AND pt.tag_id=:tagId AND t.status='ACTIVE')";
         }
 
+        for (String field : List.of("mood","campusLocation","authorId","circleId","topicId","mediaType",
+                "publishedFrom","publishedTo","eventFrom","eventTo")) {
+            String value = filters.get(field);
+            if (value == null || value.isBlank()) continue;
+            String predicate = switch (field) {
+                case "mood" -> "p.mood=:mood";
+                case "campusLocation" -> "p.campus_location=:campusLocation";
+                case "authorId" -> "p.user_id=:authorId";
+                case "circleId" -> "p.circle_id=:circleId";
+                case "topicId" -> "EXISTS (SELECT 1 FROM post_tag pt JOIN tag t ON t.id=pt.tag_id WHERE pt.post_id=p.id AND t.status='ACTIVE' AND pt.tag_id=:topicId)";
+                case "mediaType" -> "EXISTS (SELECT 1 FROM post_media m WHERE m.post_id=p.id AND m.media_type=:mediaType)";
+                case "publishedFrom" -> "p.created_at>=:publishedFrom";
+                case "publishedTo" -> "p.created_at<=:publishedTo";
+                case "eventFrom" -> "p.event_date>=:eventFrom";
+                default -> "p.event_date<=:eventTo";
+            };
+            if (field.equals("mediaType") && !List.of("IMAGE","VIDEO").contains(value)) {
+                throw ApiException.invalid("mediaType 须为 IMAGE 或 VIDEO");
+            }
+            Object parameter = value;
+            try {
+                if (field.endsWith("Id")) {
+                    long id = Long.parseLong(value);
+                    if (id <= 0) throw new NumberFormatException();
+                    parameter = id;
+                } else if (field.endsWith("From") || field.endsWith("To")) {
+                    var date = LocalDate.parse(value);
+                    if (date.getYear() < 1000 || date.getYear() > 9999)
+                        throw ApiException.invalid("日期年份须为 1000–9999");
+                    parameter = field.equals("publishedTo") ? date.atTime(23, 59, 59, 999_999_000) : date;
+                }
+            } catch (NumberFormatException | DateTimeException invalid) {
+                throw ApiException.invalid("无效的筛选参数 " + field);
+            }
+            where += " AND " + predicate;
+            params.addValue(field, parameter);
+        }
+        for (String prefix : List.of("published","event")) {
+            String from = filters.get(prefix+"From");
+            String to = filters.get(prefix+"To");
+            if (from != null && !from.isBlank() && to != null && !to.isBlank() && from.compareTo(to)>0)
+                throw ApiException.invalid("起始日期不能晚于结束日期");
+        }
+        String order = switch (filters.getOrDefault("sort", "latest")) {
+            case "latest" -> "";
+            case "rating" -> "p.rating_avg DESC,p.rating_count DESC,";
+            default -> throw ApiException.invalid("未知排序方式");
+        };
+        switch (tab) {
+            case "following" -> where += " AND " + "EXISTS (SELECT 1 FROM user_follow f WHERE f.follower_id=:viewer AND f.followee_id=p.user_id)";
+            case "circle" -> where += " AND EXISTS (SELECT 1 FROM circle_member cm JOIN circle c ON c.id=cm.circle_id WHERE c.status='ACTIVE' AND cm.circle_id=p.circle_id AND cm.user_id=:viewer)";
+            case "hot" -> order = "((SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id) + "
+                    + "(SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.status='PUBLISHED') + p.rating_count) DESC,";
+            case "similar" -> {
+                var matches = similarities.recommend(viewer);
+                if (matches.isEmpty()) where += " AND 1=0";
+                else {
+                    var rank = new StringBuilder("CASE p.user_id ");
+                    var ids = new ArrayList<Long>();
+                    for (var match : matches) {
+                        long author = Long.parseLong(match.userId());
+                        ids.add(author);
+                        rank.append("WHEN ").append(author).append(" THEN ").append(match.similarityPercent()).append(' ');
+                    }
+                    params.addValue("authors", ids);
+                    where += " AND p.user_id IN (:authors)";
+                    order = rank.append("END DESC,").toString();
+                }
+            }
+            case "latest" -> {}
+            default -> throw ApiException.invalid("未知首页分栏");
+        }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM post p" + where, params, Long.class);
-        var items = readPosts(where + " ORDER BY p.created_at DESC,p.id DESC LIMIT :limit OFFSET :offset", params);
+        var items = readPosts(where + " ORDER BY " + order + "p.created_at DESC,p.id DESC LIMIT :limit OFFSET :offset", params);
         return new PageResult<>(items, total, pagination.page(), pagination.pageSize());
     }
 
-    PostResponse findPublic(long postId) {
-        return readPosts(" WHERE p.id=:id AND " + PostVisibility.PUBLIC, new MapSqlParameterSource("id", postId).addValue("now", PostVisibility.now()))
+    PageResult<PostResponse> saved(long viewer, String type, PageRequest page) {
+        var params = new MapSqlParameterSource("viewer",viewer).addValue("type",type).addValue("now", PostVisibility.now())
+                .addValue("limit",page.pageSize()).addValue("offset",page.offset());
+        String predicate = type.equals("REACTIONS") ? "r.reaction_type<>'FAVORITE'" : "r.reaction_type=:type";
+        String subquery = " FROM post_reaction r WHERE r.post_id=p.id AND r.user_id=:viewer AND " + predicate;
+        String where = " WHERE " + PostVisibility.FOR_VIEWER + " AND EXISTS (SELECT 1" + subquery + ")";
+        long total = jdbc.queryForObject("SELECT COUNT(*) FROM post p" + where,params,Long.class);
+        var rows = readPosts(where + " ORDER BY (SELECT MAX(r.created_at)" + subquery
+                + ") DESC,p.id DESC LIMIT :limit OFFSET :offset",params);
+        return new PageResult<>(rows,total,page.page(),page.pageSize());
+    }
+
+    PostResponse findVisible(long postId, long viewer) {
+        return readPosts(" WHERE p.id=:id AND " + PostVisibility.FOR_VIEWER, new MapSqlParameterSource("id", postId).addValue("viewer", viewer).addValue("now", PostVisibility.now()))
                 .stream().findFirst().orElseThrow(() -> new ApiException(404, 40401, "印记不存在或已不可见"));
     }
 
@@ -70,7 +162,7 @@ public class PostRepository {
                 rs.getString("id"), rs.getString("title"), rs.getString("content"),
                 new AuthorResponse(rs.getString("user_id"), rs.getString("nickname"), rs.getString("avatar_url")),
                 rs.getString("image_url"), rs.getString("mood"), rs.getString("campus_location"), List.of(),
-                rs.getLong("comment_count"), rs.getTimestamp("created_at").toLocalDateTime().format(TIME)));
+                rs.getLong("comment_count"), rs.getTimestamp("created_at").toLocalDateTime().format(TIME), rs.getDouble("rating_avg"), rs.getInt("rating_count"), rs.getLong("reaction_count"),rs.getString("event_date"),rs.getString("circle_id")));
         if (rows.isEmpty()) {
             return rows;
         }
@@ -83,7 +175,7 @@ public class PostRepository {
                                 .add(new PostResponse.Tag(rs.getString("id"), rs.getString("name"))));
         return rows.stream().map(post -> new PostResponse(post.id(), post.title(), post.content(),
                 post.author(), post.imageUrl(), post.mood(), post.campusLocation(),
-                tags.getOrDefault(post.id(), List.of()), post.commentCount(), post.createdAt())).toList();
+                tags.getOrDefault(post.id(), List.of()), post.commentCount(), post.createdAt(), post.ratingAvg(), post.ratingCount(),post.reactionCount(),post.eventDate(),post.circleId())).toList();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -123,20 +215,11 @@ public class PostRepository {
         return id;
     }
 
-    public void requirePublic(long postId) {
-        requirePublic(postId, "");
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void lockPublic(long postId) {
-        requirePublic(postId, " FOR UPDATE");
-    }
-
-    private void requirePublic(long postId, String lockClause) {
-        var found = jdbc.queryForList("SELECT p.id FROM post p WHERE p.id=:id AND " + PostVisibility.PUBLIC + lockClause,
-                Map.of("id", postId, "now", PostVisibility.now()), Long.class);
-        if (found.isEmpty()) {
-            throw new ApiException(404, 40401, "印记不存在或已不可见");
-        }
+    public long visibleAuthor(long postId, long viewer, boolean lock) {
+        var found = jdbc.queryForList("SELECT p.user_id FROM post p WHERE p.id=:id AND "
+                        + PostVisibility.FOR_VIEWER + (lock ? " FOR UPDATE" : ""),
+                Map.of("id", postId, "viewer", viewer, "now", PostVisibility.now()), Long.class);
+        if (found.isEmpty()) throw new ApiException(404, 40401, "印记不存在或已不可见");
+        return found.get(0);
     }
 }

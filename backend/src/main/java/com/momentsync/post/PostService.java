@@ -3,7 +3,6 @@ package com.momentsync.post;
 import com.momentsync.auth.ActiveAccounts;
 import com.momentsync.moderation.ContentPolicy;
 import com.momentsync.web.ApiException;
-import com.momentsync.web.PageResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,19 +25,14 @@ class PostService {
         accounts.requireActive(userId);
         posts.requireActiveTags(request.tagIds());
         long id = posts.insert(userId, request);
-        return posts.findPublic(id);
+        return posts.findVisible(id, userId);
     }
 
     @Transactional(readOnly = true)
-    PageResult<PostResponse> list(int page, int pageSize) {
-        return posts.search(SearchQuery.from("", null, page, pageSize));
-    }
-
-    @Transactional(readOnly = true)
-    PostResponse detail(long id) {
+    PostResponse detail(long id, long userId) {
         if (id <= 0) {
             throw ApiException.invalid("印记 ID 必须为正整数");
         }
-        return posts.findPublic(id);
+        return posts.findVisible(id, userId);
     }
 }

@@ -48,6 +48,20 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
+    void initialCountsOnlyGoToTheNewConnection() throws Exception {
+        try (Client first = auth(3002)) {
+            first.await("CHAT_UNREAD_COUNT");
+            first.await("NOTIFICATION_UNREAD_COUNT");
+            try (Client second = auth(3002)) {
+                second.await("CHAT_UNREAD_COUNT");
+                second.await("NOTIFICATION_UNREAD_COUNT");
+                first.assertAbsent("CHAT_UNREAD_COUNT");
+                first.assertAbsent("NOTIFICATION_UNREAD_COUNT");
+            }
+        }
+    }
+
+    @Test
     void accountMutationsRevokeCommandsAndOutgoingPushes() throws Exception {
         for (String mutation : List.of("credential_version=1", "status='DISABLED'", "role='INVALID'")) {
             jdbc.update("UPDATE `user` SET credential_version=0,status='ACTIVE',role='USER' WHERE id=3002");
