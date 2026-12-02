@@ -15,9 +15,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.momentsync.auth.JwtTokenService;
+import com.momentsync.notification.NotificationService;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -56,6 +64,7 @@ import org.springframework.web.servlet.function.ServerResponse;
 @Transactional
 class AuthIntegrationTest {
     @Autowired private MockMvc mvc;
+    @MockitoSpyBean private NotificationService notifications;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenService tokens;
     @Autowired private JwtEncoder encoder;
@@ -126,6 +135,60 @@ class AuthIntegrationTest {
         jdbc.update("UPDATE post SET circle_id=22 WHERE id=1");
         mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void reportHandlingIsSingleUseAndRollsBackIfNotificationCannotBeWritten() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String reporter = "Bearer " + tokens.issue(3);
+        jdbc.update("INSERT INTO post(id,user_id,title,content) VALUES (61,2,'举报测试','内容')");
+        jdbc.update("""
+                INSERT INTO content_report (id,reporter_id,target_type,target_id,reason_category)
+                VALUES (61,3,'POST',61,'OTHER'),(62,3,'POST',61,'OTHER')
+                """);
+        try {
+            doThrow(new IllegalStateException("通知写入失败")).when(notifications).send(argThat(command ->
+                    command != null && Long.valueOf(61).equals(command.targetId())));
+            handleReport(61, admin).andExpect(status().isInternalServerError());
+            mvc.perform(get("/api/admin/posts/61").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+            mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(2));
+
+            var executor = Executors.newFixedThreadPool(2);
+            var start = new CountDownLatch(1);
+            try {
+                var first = executor.submit(() -> {
+                    start.await();
+                    return handleReport(62, admin).andReturn().getResponse().getStatus();
+                });
+                var second = executor.submit(() -> {
+                    start.await();
+                    return handleReport(62, admin).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                        .containsExactlyInAnyOrder(200, 409);
+            } finally {
+                executor.shutdownNow();
+            }
+            mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.items[0].id").value("61"));
+            mvc.perform(get("/api/notifications?category=SYSTEM").header(HttpHeaders.AUTHORIZATION, reporter))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
+        } finally {
+            jdbc.update("DELETE FROM notification WHERE target_type='REPORT' AND target_id IN (61,62)");
+            jdbc.update("DELETE FROM admin_audit_log WHERE target_type='REPORT' AND target_id IN ('61','62')");
+            jdbc.update("DELETE FROM content_report WHERE id IN (61,62)");
+            jdbc.update("DELETE FROM post WHERE id=61");
+        }
+    }
+
+    private ResultActions handleReport(long id, String admin) throws Exception {
+        return mvc.perform(patch("/api/admin/reports/{id}", id).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"OFFLINE\"}"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.momentsync.moderation;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Objects;
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 class ReportRepository {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String TARGETS = """
             FROM content_report r JOIN `user` reporter ON reporter.id=r.reporter_id
             LEFT JOIN comment c ON r.target_type='COMMENT' AND c.id=r.target_id
@@ -120,6 +121,31 @@ class ReportRepository {
         var timestamp = rs.getTimestamp(column);
         return timestamp == null ? null : timestamp.toLocalDateTime().format(TIME);
     }
+
+    StoredReport report(long id, boolean lock) {
+        return jdbc.sql("""
+                SELECT id,reporter_id,target_type,target_id,circle_id,status FROM content_report WHERE id=:id
+                """ + (lock ? " FOR UPDATE" : "")).param("id", id)
+                .query((rs, row) -> new StoredReport(rs.getLong("id"), rs.getLong("reporter_id"),
+                        ReportTarget.valueOf(rs.getString("target_type")), rs.getLong("target_id"),
+                        rs.getObject("circle_id", Long.class), rs.getString("status")))
+                .optional().orElseThrow(ReportRepository::missing);
+    }
+
+    void finish(StoredReport report, long handler, ReportAction action, String note, LocalDateTime time) {
+        jdbc.sql("""
+                UPDATE content_report SET status=:status,handler_id=:handler,handle_note=:note,handled_at=:time
+                WHERE id=:id
+                """).param("status", action.status).param("handler", handler).param("note", note)
+                .param("time", time).param("id", report.id()).update();
+    }
+
+    boolean activeReporter(long id) {
+        return jdbc.sql("SELECT id FROM `user` WHERE id=:id AND status='ACTIVE' AND role IN ('USER','ADMIN')")
+                .param("id", id).query(Long.class).optional().isPresent();
+    }
+
+    record StoredReport(long id, long reporter, ReportTarget type, long targetId, Long circleId, String status) {}
 
     static ApiException missing() {
         return new ApiException(404, 40401, "举报或举报对象不存在或不可见");
