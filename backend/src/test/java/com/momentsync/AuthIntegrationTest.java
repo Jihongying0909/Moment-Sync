@@ -1,10 +1,12 @@
 package com.momentsync;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,9 +15,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.momentsync.auth.JwtTokenService;
+import com.momentsync.notification.NotificationService;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.doThrow;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -46,7 +56,8 @@ import org.springframework.web.servlet.function.ServerResponse;
 
 @SpringBootTest(properties = {
         "moment.auth.secret=test-only-fixed-secret-for-auth-integration",
-        "moment.auth.issuer=moment-sync-test"
+        "moment.auth.issuer=moment-sync-test",
+        "LLM_API_KEY="
 })
 @AutoConfigureMockMvc
 @Import(AuthIntegrationTest.AdminEndpointConfiguration.class)
@@ -54,6 +65,7 @@ import org.springframework.web.servlet.function.ServerResponse;
 @Transactional
 class AuthIntegrationTest {
     @Autowired private MockMvc mvc;
+    @MockitoSpyBean private NotificationService notifications;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenService tokens;
     @Autowired private JwtEncoder encoder;
@@ -84,6 +96,289 @@ class AuthIntegrationTest {
                 }
             }
         }
+    }
+
+    @Test
+    void reportSubmissionUsesTargetVisibilityAndRejectsDuplicatePendingReports() throws Exception {
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=2");
+        String user = "Bearer " + tokens.issue(2);
+        mvc.perform(post("/api/reports").header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"POST\",\"targetId\":\"2\",\"reason\":\"广告\"}"))
+                .andExpect(status().isNotFound());
+        for (int expected : new int[]{200, 409}) {
+            mvc.perform(post("/api/reports").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetType\":\"POST\",\"targetId\":\"1\",\"reason\":\"广告\"}"))
+                    .andExpect(status().is(expected));
+        }
+    }
+
+    @Test
+    void circleReportsHideReporterIdentityAndEnforceCurrentCircleScope() throws Exception {
+        jdbc.update("INSERT INTO circle(id,name,owner_id) VALUES (21,'举报圈',2),(22,'外圈',3)");
+        jdbc.update("INSERT INTO circle_member(circle_id,user_id,role) VALUES (21,2,'OWNER'),(21,3,'MEMBER'),(22,3,'OWNER')");
+        jdbc.update("UPDATE post SET circle_id=21 WHERE id=1");
+        jdbc.update("""
+                INSERT INTO content_report (id,reporter_id,target_type,target_id,circle_id,reason_category)
+                VALUES (51,3,'POST',1,21,'OTHER')
+                """);
+        String member = "Bearer " + tokens.issue(3);
+        String owner = "Bearer " + tokens.issue(2);
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, member))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/circles/22/reports").header(HttpHeaders.AUTHORIZATION, member))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value("51"))
+                .andExpect(jsonPath("$.data.items[0].reporterId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].reporterNickname").doesNotExist());
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, member)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REJECT\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/circles/22/reports/51").header(HttpHeaders.AUTHORIZATION, member)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isNotFound());
+        jdbc.update("UPDATE post SET circle_id=22 WHERE id=1");
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isNotFound());
+        jdbc.update("UPDATE post SET circle_id=21 WHERE id=1");
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("RESOLVED"));
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(40901));
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts.length()").value(0));
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void reportHandlingIsSingleUseAndRollsBackIfNotificationCannotBeWritten() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String reporter = "Bearer " + tokens.issue(3);
+        jdbc.update("INSERT INTO post(id,user_id,title,content) VALUES (61,2,'举报测试','内容')");
+        jdbc.update("""
+                INSERT INTO content_report (id,reporter_id,target_type,target_id,reason_category)
+                VALUES (61,3,'POST',61,'OTHER'),(62,3,'POST',61,'OTHER')
+                """);
+        try {
+            doThrow(new IllegalStateException("通知写入失败")).when(notifications).send(argThat(command ->
+                    command != null && Long.valueOf(61).equals(command.targetId())));
+            handleReport(61, admin).andExpect(status().isInternalServerError());
+            mvc.perform(get("/api/admin/posts/61").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+            mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(2));
+            mvc.perform(get("/api/admin/audit-logs?action=REPORT_RESOLVE").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(0));
+
+            var executor = Executors.newFixedThreadPool(2);
+            var start = new CountDownLatch(1);
+            try {
+                var first = executor.submit(() -> {
+                    start.await();
+                    return handleReport(62, admin).andReturn().getResponse().getStatus();
+                });
+                var second = executor.submit(() -> {
+                    start.await();
+                    return handleReport(62, admin).andReturn().getResponse().getStatus();
+                });
+                start.countDown();
+                assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
+                        .containsExactlyInAnyOrder(200, 409);
+            } finally {
+                executor.shutdownNow();
+            }
+            mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.items[0].id").value("61"));
+            mvc.perform(get("/api/admin/audit-logs?action=REPORT_RESOLVE").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
+            mvc.perform(get("/api/notifications?category=SYSTEM").header(HttpHeaders.AUTHORIZATION, reporter))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
+        } finally {
+            jdbc.update("DELETE FROM notification WHERE target_type='REPORT' AND target_id IN (61,62)");
+            jdbc.update("DELETE FROM admin_audit_log WHERE target_type='REPORT' AND target_id IN ('61','62')");
+            jdbc.update("DELETE FROM content_report WHERE id IN (61,62)");
+            jdbc.update("DELETE FROM post WHERE id=61");
+        }
+    }
+
+    private ResultActions handleReport(long id, String admin) throws Exception {
+        return mvc.perform(patch("/api/admin/reports/{id}", id).header(HttpHeaders.AUTHORIZATION, admin)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"OFFLINE\"}"));
+    }
+
+    @Test
+    void enablingAnAccountRestoresItsUnexpiredTokenAfterDisableBlocksRequests() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String user = "Bearer " + tokens.issue(2);
+        setPassword("student_a", "student-password");
+        mvc.perform(patch("/api/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DISABLED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        login("/api/auth/login", "student_a", "student-password")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        mvc.perform(patch("/api/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, user)).andExpect(status().isOk());
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void sensitiveWordChangesTakeEffectAtTheNextContentWrite() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String user = "Bearer " + tokens.issue(2);
+        String comment = "{\"content\":\"周黎缓存验证词\"}";
+        try {
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isOk());
+            var created = mvc.perform(post("/api/admin/sensitive-words").header(HttpHeaders.AUTHORIZATION, admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"word\":\"周黎缓存验证词\"}"))
+                    .andExpect(status().isOk()).andReturn();
+            String id = json.readTree(created.getResponse().getContentAsString()).path("data").path("id").asText();
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value(42201));
+            mvc.perform(delete("/api/admin/sensitive-words/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isOk());
+        } finally {
+            jdbc.update("DELETE FROM comment WHERE content='周黎缓存验证词'");
+            jdbc.update("""
+                    DELETE FROM admin_audit_log WHERE target_type='SENSITIVE_WORD'
+                    AND target_id IN (SELECT CAST(id AS CHAR(64)) FROM sensitive_word WHERE word='周黎缓存验证词')
+                    """);
+            jdbc.update("DELETE FROM sensitive_word WHERE word='周黎缓存验证词'");
+        }
+    }
+
+    @Test
+    void polishIsUnavailableWithoutAModelKey() throws Exception {
+        mvc.perform(post("/api/agent/polish").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(2))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"保留原草稿\"}"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value(50301))
+                .andExpect(jsonPath("$.message").value("润色暂不可用"));
+    }
+
+    @Test
+    void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
+        String owner = "Bearer " + tokens.issue(2);
+        String user = "Bearer " + tokens.issue(3);
+        var created = mvc.perform(post("/api/circles").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"name":"摄影圈","description":"原简介","category":"摄影"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberRole").value("OWNER"))
+                .andReturn();
+        String path = "/api/circles/" + json.readTree(created.getResponse().getContentAsString())
+                .path("data").path("id").asText();
+        mvc.perform(post(path + "/members").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.memberRole").value("MEMBER"));
+        String edit = """
+                {"name":"摄影圈","description":"新简介","category":"摄影"}
+                """;
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit.replace("新简介", "敏感词测试")))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(42201));
+        mvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.description").value("原简介"));
+        jdbc.update("UPDATE circle_member SET role='MANAGER' WHERE circle_id=? AND user_id=3",
+                Long.parseLong(path.substring(path.lastIndexOf('/') + 1)));
+        mvc.perform(put(path).header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.description").value("新简介"));
+        mvc.perform(delete(path + "/members/me")
+                        .header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void circlePostManagementRespectsMembershipAndPostVisibility() throws Exception {
+        jdbc.update("INSERT INTO circle(id,name,owner_id) VALUES (21,'校园圈',2),(22,'其他圈',3)");
+        jdbc.update("INSERT INTO circle_member(circle_id,user_id,role) VALUES (21,2,'OWNER'),(22,3,'OWNER')");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PUBLIC',status='PUBLISHED' WHERE id=1");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PRIVATE',status='PUBLISHED',user_id=3 WHERE id=2");
+        jdbc.update("UPDATE post SET circle_id=21,visibility='PUBLIC',status='PUBLISHED',unlock_at='2099-01-01 00:00:00' WHERE id=3");
+        String owner = "Bearer " + tokens.issue(2);
+        String otherOwner = "Bearer " + tokens.issue(3);
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.posts[0].id").value("1"));
+        mvc.perform(delete("/api/circles/21/posts/1").header(HttpHeaders.AUTHORIZATION, otherOwner))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/circles/22/posts/1").header(HttpHeaders.AUTHORIZATION, otherOwner))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/circles/21/posts/2").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isNotFound());
+        jdbc.update("UPDATE post SET visibility='CONNECTIONS' WHERE id=2");
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES (3,2)");
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.total").value(1));
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES (2,3)");
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.total").value(2));
+        jdbc.update("DELETE FROM user_follow WHERE follower_id=2 AND followee_id=3");
+        mvc.perform(put("/api/circles/21/posts/1/pin").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"pinned\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts[0].pinned").value(true));
+        mvc.perform(delete("/api/circles/21/posts/1").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts").isEmpty());
+        mvc.perform(get("/api/posts/1").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void publicTopicCountsExcludeRestrictedOfflineAndLockedPosts() throws Exception {
+        jdbc.update("INSERT INTO tag(id,name) VALUES (21,'测试话题')");
+        jdbc.update("""
+                INSERT INTO post(id,user_id,title,content,visibility,status,unlock_at) VALUES
+                (21,2,'公开一','正文','PUBLIC','PUBLISHED',NULL),
+                (22,2,'公开二','正文','PUBLIC','PUBLISHED','2000-01-01 00:00:00'),
+                (23,3,'私密','正文','PRIVATE','PUBLISHED',NULL),
+                (24,3,'下架','正文','PUBLIC','OFFLINE',NULL),
+                (25,3,'胶囊','正文','PUBLIC','PUBLISHED','2099-01-01 00:00:00')
+                """);
+        jdbc.update("INSERT INTO post_tag(tag_id,post_id) VALUES (21,21),(21,22),(21,23),(21,24),(21,25)");
+        String user = "Bearer " + tokens.issue(3);
+        mvc.perform(get("/api/topics").param("keyword", "测试话题").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].postCount").value(2))
+                .andExpect(jsonPath("$.data.items[0].participantCount").value(1));
+        mvc.perform(get("/api/topics/21").param("pageSize", "1").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.posts.length()").value(1))
+                .andExpect(jsonPath("$.data.posts[0].id").value("22"));
+        jdbc.update("UPDATE tag SET status='DISABLED' WHERE id=21");
+        mvc.perform(get("/api/topics/21").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/topics").param("keyword", "测试话题").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(jsonPath("$.data.items").isEmpty());
     }
 
     @Test
@@ -201,10 +496,6 @@ class AuthIntegrationTest {
         takeOffline(1, admin)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OFFLINE"));
-        mvc.perform(patch("/api/admin/posts/1/status").header(HttpHeaders.AUTHORIZATION, admin)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40001));
         mvc.perform(get("/api/admin/posts/1").header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OFFLINE"));
@@ -219,6 +510,26 @@ class AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"新的留言\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(40401));
+    }
+
+    @Test
+    void restoringAnOfflinePostDoesNotOpenALockedCapsuleOrChangeVisibility() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String viewer = "Bearer " + tokens.issue(2);
+        jdbc.update("UPDATE post SET unlock_at='2099-01-01 00:00:00' WHERE id=1");
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=2");
+        for (int id : new int[]{1, 2}) {
+            takeOffline(id, admin).andExpect(status().isOk());
+            mvc.perform(patch("/api/admin/posts/{id}/status", id).header(HttpHeaders.AUTHORIZATION, admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+            mvc.perform(get("/api/posts/{id}", id).header(HttpHeaders.AUTHORIZATION, viewer))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/posts/{id}/comments", id).header(HttpHeaders.AUTHORIZATION, viewer))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/api/posts/search?keyword=图书馆").header(HttpHeaders.AUTHORIZATION, viewer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
     @Test

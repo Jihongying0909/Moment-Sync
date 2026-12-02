@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class PostRepository {
-    private static final String PUBLIC_POST = "p.status='PUBLISHED' AND p.visibility='PUBLIC'";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String POST_WITH_AUTHOR = """
             SELECT p.*, u.nickname, u.avatar_url,
@@ -42,8 +41,8 @@ public class PostRepository {
     PageResult<PostResponse> search(SearchQuery query) {
         PageRequest pagination = query.pagination();
         var params = new MapSqlParameterSource("limit", pagination.pageSize())
-                .addValue("offset", pagination.offset());
-        String where = " WHERE " + PUBLIC_POST;
+                .addValue("offset", pagination.offset()).addValue("now", PostVisibility.now());
+        String where = " WHERE " + PostVisibility.PUBLIC;
         if (!query.keyword().isEmpty()) {
             // 将通配符和转义符视为普通文字。
             String literal = query.keyword().replace("!", "!!").replace("%", "!%").replace("_", "!_");
@@ -62,7 +61,7 @@ public class PostRepository {
     }
 
     PostResponse findPublic(long postId) {
-        return readPosts(" WHERE p.id=:id AND " + PUBLIC_POST, new MapSqlParameterSource("id", postId))
+        return readPosts(" WHERE p.id=:id AND " + PostVisibility.PUBLIC, new MapSqlParameterSource("id", postId).addValue("now", PostVisibility.now()))
                 .stream().findFirst().orElseThrow(() -> new ApiException(404, 40401, "印记不存在或已不可见"));
     }
 
@@ -134,8 +133,8 @@ public class PostRepository {
     }
 
     private void requirePublic(long postId, String lockClause) {
-        var found = jdbc.queryForList("SELECT p.id FROM post p WHERE p.id=:id AND " + PUBLIC_POST + lockClause,
-                Map.of("id", postId), Long.class);
+        var found = jdbc.queryForList("SELECT p.id FROM post p WHERE p.id=:id AND " + PostVisibility.PUBLIC + lockClause,
+                Map.of("id", postId, "now", PostVisibility.now()), Long.class);
         if (found.isEmpty()) {
             throw new ApiException(404, 40401, "印记不存在或已不可见");
         }
