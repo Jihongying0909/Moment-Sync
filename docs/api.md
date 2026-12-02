@@ -568,7 +568,7 @@ GET /api/admin/statistics
 
 `following/followedBy/friend` 均相对当前访问者，`mutual` 为双向关注。自己访问自己时关系标记均为 false；关系计数仅统计启用账号且排除自己。主页不含用户名、角色、密码、凭据版本。不存在、禁用或不可用用户返回 `404/40401`；无效路径参数 `400/40001`。所有需登录接口共享 `401/40101` 与 `403/40302` 认证约定。
 
-账号版本升级：已有 V2 数据库上线前执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql` → `database/migrate_week2_account.sql`，保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
+账号版本升级：已有 V2 数据库缺少账号版本列时执行一次 `database/migrate_week2_account.sql`，只新增 `user.credential_version BIGINT NOT NULL DEFAULT 0`。第一周已有数据库按顺序执行 `database/migrate_v1_to_v2.sql` → `database/schema.sql`，然后核对 `user.credential_version`，仅在缺列时运行 `database/migrate_week2_account.sql`。保留原有账号、印记和评论。全新数据库直接执行更新后的 `database/schema.sql`（演示数据可选执行 `database/seed.sql`），无需运行任何升级脚本；升级脚本均按指定版本执行一次。WebSocket 通过公开 `AccountAuthentication.authenticate(Jwt)` 复用状态、角色、版本校验；调用者先用配置的 `JwtDecoder` 校验签名、issuer 和有效期，禁用会抛出 `DisabledException`，其他不可用状态或版本不符抛出 `InvalidBearerTokenException`。
 
 #### 关注与好友
 
@@ -603,7 +603,7 @@ GET /api/admin/statistics
 `friend_request.pending_low/pending_high` 是数据库生成的可空 BIGINT 列：仅 `status='PENDING'` 时分别取 `LEAST(sender_id,receiver_id)`、`GREATEST(sender_id,receiver_id)`，终态自动为 NULL；`uk_friend_request_pending_pair` 对两列唯一。应用不维护重复状态字段；约束允许任意多条已接受/拒绝历史，只限制每对用户一条待处理申请。
 
 - 全新数据库直接运行当前 `database/schema.sql`（可选种子），已包含此约束，无需增量脚本。
-- V1 数据库依次运行 `migrate_v1_to_v2.sql` → 当前 `schema.sql` → `migrate_week2_account.sql`，保留原数据。当前 schema 已创建带约束的好友申请表及带加入边界的聊天表，**不要再运行**好友或聊天增量脚本。
+- V1 数据库依次运行 同一版本的 `migrate_v1_to_v2.sql` → `schema.sql`，检查 `user.credential_version` 后仅在缺列时运行 `migrate_week2_account.sql`，保留原数据。当前 schema 已创建带约束的好友申请表及带加入边界的聊天表，**不要再运行**好友或聊天增量脚本。
 - 较早 V2 数据库仅在约束尚不存在时运行一次 `database/migrate_week2_relationships.sql`；账号、聊天各自的增量按已有版本另行执行一次。执行前先连接并选定目标数据库（脚本不含 USE）。好友迁移是一个 ALTER，不修改或删除申请历史。若已存在同一无序用户对的多条 PENDING，唯一约束会明确失败；按脚本注释的分组查询定位，人工核对业务状态后再迁移，不自动丢弃重复历史。
 
 关系/通知测试默认真实 H2，可通过 `RELATIONSHIP_TEST_DB_URL/RELATIONSHIP_TEST_DB_USER/RELATIONSHIP_TEST_DB_PASSWORD` 指向独立 `moment_week2_test_*` MySQL 数据库。旧测试库先应用上述好友增量一次；夹具可在同库重复运行，仅清理自有用户 1001–1006 的关联行。MySQL 专用的三个不同用户对并发回归使用 BEFORE INSERT 触发器和 GET_LOCK 门控，要求测试账号有 TRIGGER 权限；启用 binlog 的隔离实例还须已允许创建触发器（如 `log_bin_trust_function_creators=1`）。不要为测试修改共享团队服务器的配置；项目测试代码不修改任何服务器全局变量。触发器与命名锁在 finally 中清理，生产代码没有测试门控或通用死锁重试。
@@ -728,7 +728,7 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 #### 聊天数据库升级
 
 - 全新数据库：只运行当前 `database/schema.sql`，可选 `database/seed.sql`；无需运行任何第二周增量脚本。
-- 第一周 V1 数据库：依次运行 `migrate_v1_to_v2.sql` → 当前 `schema.sql` → `migrate_week2_account.sql`。当前 schema 已创建含加入边界的新聊天表；**不要再运行**聊天增量脚本。
+- 第一周 V1 数据库：依次运行 同一版本的 `migrate_v1_to_v2.sql` → `schema.sql`，检查 `user.credential_version` 后仅在缺列时运行 `migrate_week2_account.sql`。当前 schema 已创建含加入边界的新聊天表；**不要再运行**聊天增量脚本。
 - 旧 V2 数据库：按需运行一次 `migrate_week2_account.sql`（账号版本列），并运行一次 `migrate_week2_chat.sql`（`chat_member.joined_after_message_id BIGINT NOT NULL DEFAULT 0`）；如果账号升级已完成，只运行聊天增量。增量前应确认列尚不存在，脚本按版本执行一次。存量成员默认边界 0，保留原历史，消息不重写。
 
 聊天集成测试默认使用真实 Spring/JDBC H2。可用 `CHAT_TEST_DB_URL/CHAT_TEST_DB_USER/CHAT_TEST_DB_PASSWORD` 指向专用 MySQL `moment_week2_test_*` 数据库，其他数据库名会被拒绝。测试仅清理自己的聊天和用户夹具关联数据，不清空全库；卡片测试替身只在测试配置注册。MySQL 唯一索引并发回归需测试用户具备 `TRIGGER` 权限；启用 binlog 的隔离测试实例需允许创建触发器（如 `log_bin_trust_function_creators=1`）。该回归只使用测试私有门控触发器和命名锁，均在 finally 中清理。
@@ -772,7 +772,7 @@ AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重
 
 #### 站内通知（已实现）
 
-通知 HTTP 全部需登录，从 `CurrentUserProvider` 取当前用户，不接受请求指定通知接收者。`GET /api/notifications?category=RELATION&page=1&pageSize=20` 按创建时间、通知 ID 倒序分页，省略 `category` 返回全部。分类只支持 `INTERACTION/COMMENT/RELATION/SYSTEM`，大小写严格；非法分类、分页返回 `400/40001`。
+通知 HTTP 全部需登录，从 `CurrentUserProvider` 取当前用户，不接受请求指定通知接收者。`GET /api/notifications?category=RELATION&page=1&pageSize=20` 按创建时间、通知 ID 倒序分页，省略 `category` 返回全部。支持 `INTERACTION/COMMENT/RELATION/SYSTEM`，以及胶囊页专用筛选 `CAPSULE`，大小写严格；非法分类、分页返回 `400/40001`。
 
 ```json
 {"code":0,"message":"success","data":{"items":[{"id":"18","type":"FOLLOW","category":"RELATION","actor":{"id":"3","nickname":"小频","avatarUrl":null},"targetType":"USER","targetId":"3","content":"有用户关注了你","isRead":false,"createdAt":"2026-11-29 12:30:00"}],"total":1,"page":1,"pageSize":20}}
@@ -786,6 +786,8 @@ AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重
 | COMMENT | COMMENT、REPLY |
 | INTERACTION | RATING、RESONATE、WARM、FUNNY、CHEER、FAVORITE、REACTION |
 | SYSTEM | REPORT_RESOLVED、CAPSULE_UNLOCKED |
+
+胶囊页请求 `GET /api/notifications?category=CAPSULE`，只返回当前用户的 `CAPSULE_UNLOCKED`。这类通知仍归在 `SYSTEM`，列表和未读数各计一次。胶囊到期通知的 `targetType` 为 `CAPSULE`，`targetId` 为印记 ID 字符串。
 
 `REACTION` 显式保留 V2 演示数据的旧事件，不改写存量通知。其他业务的通知生产者由各自模块接入，本批只接入关注、好友申请、接受好友。
 

@@ -53,7 +53,7 @@ class NotificationRepository {
     }
 
     PageResult<NotificationResponse> list(long user, NotificationCategory category, PageRequest page) {
-        List<String> types = Arrays.stream(NotificationType.values()).filter(type -> category == null || type.category() == category)
+        List<String> types = Arrays.stream(NotificationType.values()).filter(type -> category == null || category.includes(type))
                 .map(Enum::name).toList();
         long total = jdbc.sql("SELECT COUNT(*) FROM notification WHERE user_id=:user AND type IN (:types)")
                 .param("user", user).param("types", types).query(Long.class).single();

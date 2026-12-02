@@ -53,6 +53,20 @@ curl -i http://localhost:8080/api/posts/search
 
 第一条在连库成功时应返回 `200` 及 `data.database: UP`。第二条未带登录凭证，应返回 `401` 及业务错误码 `40101`。管理后台的本地开发端口默认为 `5173`，其他来源可通过逗号分隔的 `CORS_ALLOWED_ORIGINS` 配置。
 
+### 旧库联调出现缺表错误
+
+先对照后端的 `DB_HOST`、`DB_PORT`、`DB_NAME` 连接同一个 MySQL 库，运行以下只读查询：
+
+```sql
+SELECT DATABASE();
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = DATABASE()
+  AND table_name IN ('notification', 'user_follow', 'chat_conversation', 'chat_member', 'chat_message');
+SHOW COLUMNS FROM `user` LIKE 'credential_version';
+```
+
+五张表均由 `database/schema.sql` 创建。第一周旧库和已经升级过的 V2 库步骤不同，按当前检出版本的 [数据库升级说明](../docs/api.md) 操作。执行前核对脚本里的 `USE moment_sync` 与实际库名；只有缺少账号版本列时才执行账号增量脚本。部分升级过的库先核对具体缺表、缺列，再选对应步骤。
+
 ## 初始化本地演示账号
 
 导入 `schema.sql` 和 `seed.sql` 后，首次演示时用 `demo-accounts` profile 启动。按提示给 `student_a`、`student_b` 和 `admin_demo` 分别输入本地密码。每个密码至少 8、最多 72 个 UTF-8 字节。
