@@ -96,7 +96,7 @@ function bootstrapHost(overrides = {}) {
 
   memoryClient.configure({
     request: (opts) => http.request(opts),
-    uploadImage: (filePath) => http.uploadImage(filePath),
+    uploadImage: (filePath) => http.uploadImage(filePath, 'file', 'POST'),
     getUser: () => auth.getUser(),
     openPost: (id) => router.openDetail(id),
     openStoryDetail: (id) => router.openStoryDetail(id),

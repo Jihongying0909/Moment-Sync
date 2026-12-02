@@ -49,7 +49,7 @@ function getTimeline(query = {}) {
 
 function getFavorites(query = {}) {
   const params = {};
-  if (query.reactionType) params.reactionType = String(query.reactionType);
+  if (query.reactionType) params.type = String(query.reactionType);
   if (query.page) params.page = query.page;
   if (query.pageSize) params.pageSize = query.pageSize;
   return apiRequest('/memories/favorites', 'GET', params).then((res) => model.normalizeFavorites(res));
