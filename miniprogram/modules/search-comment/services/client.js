@@ -1,4 +1,5 @@
 // 登录、配置与详情路由由各负责人注入；不重复实现公共能力。
+const week2 = require('../../post/services/week2-model');
 let config = null;
 function configure(options) {
   if (!options || !/^https?:\/\//.test(options.baseUrl || '') || typeof options.getToken !== 'function') {
@@ -62,4 +63,47 @@ function openPost(id) {
   if (typeof current.openPost !== 'function') throw failure('详情页尚未接入', 'DETAIL_UNAVAILABLE');
   return current.openPost(String(id));
 }
-module.exports = { configure, request, search, comments, publish, loadTags, openPost };
+
+// 第二周：高级组合检索。筛选条件由 model 层过滤空值与校验日期区间。
+function advancedSearch(filters, page = 1, pageSize = 20) {
+  const query = week2.buildSearchQuery(filters, page, pageSize);
+  return request('/posts/search', 'GET', query).then(result => {
+    const items = Array.isArray(result && result.items)
+      ? result.items.map(item => week2.normalizePost(item)).filter(Boolean)
+      : [];
+    const total = Number(result && result.total) || 0;
+    return {
+      items,
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+      hasMore: items.length + (query.page - 1) * query.pageSize < total
+    };
+  });
+}
+
+function commentIdPath(id) {
+  const value = String(id || '').trim();
+  if (!/^[1-9]\d*$/.test(value)) throw failure('评论 ID 无效', 'INVALID_ID');
+  return '/comments/' + value;
+}
+
+function reply(postId, content, parentCommentId, replyToUserId) {
+  return Promise.resolve().then(() => {
+    const payload = week2.reply(content, parentCommentId, replyToUserId);
+    const path = idPath(postId);
+    return request(path, 'POST', payload);
+  });
+}
+
+function deleteComment(commentId) {
+  return request(commentIdPath(commentId), 'DELETE');
+}
+
+function report(targetType, targetId, reason) {
+  const payload = week2.report(targetType, targetId, reason);
+  return request('/reports', 'POST', payload);
+}
+
+module.exports = { configure, request, search, comments, publish, loadTags, openPost,
+  advancedSearch, reply, deleteComment, report };

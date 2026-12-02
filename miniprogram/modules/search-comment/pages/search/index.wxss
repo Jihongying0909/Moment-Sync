@@ -9,6 +9,11 @@ page { background: #f7f3e8; }
 .field-label { font-size: 25rpx; color: #606655; margin-bottom: 18rpx; }
 .search-row { display: flex; align-items: center; gap: 16rpx; }
 .search-input { flex: 1; min-width: 0; height: 86rpx; border-bottom: 2rpx dashed #919783; font-size: 28rpx; }
+.advanced-toggle { margin-top: 20rpx; font-size: 25rpx; color: #506346; }
+.divider { margin: 24rpx 0; border-top: 2rpx dashed #cdd2c5; }
+.filter-row { display: flex; align-items: center; gap: 14rpx; margin-bottom: 18rpx; }
+.filter-value { flex: 1; padding: 14rpx 18rpx; font-size: 25rpx; text-align: center; }
+.filter-chips { display: flex; flex-wrap: wrap; gap: 12rpx; margin-bottom: 20rpx; }
 .tag-label { margin-top: 30rpx; }
 .tags { display: flex; flex-wrap: wrap; gap: 14rpx; }
 .chip { margin: 0; padding: 14rpx 22rpx; font-size: 25rpx; line-height: 1.4; background: #fffdf6; color: #59624e; border: 2rpx solid #a0a48f; border-radius: 45rpx 36rpx 42rpx 32rpx; }

@@ -15,6 +15,38 @@
     </view>
     <view wx:if="{{tagsLoading}}" class="muted">正在读取标签…</view>
     <view wx:if="{{tagsError}}" class="error"><text>{{tagsError}}</text><button class="link-button" bindtap="loadTags">重新加载标签</button></view>
+    <button class="link-button advanced-toggle" bindtap="toggleAdvanced" aria-label="展开高级筛选">{{showAdvanced ? '收起高级筛选' : '展开高级筛选（日期 / 心情 / 地点 / 媒体 / 圈子 / 排序）'}}</button>
+
+    <block wx:if="{{showAdvanced}}">
+      <view class="divider"></view>
+      <view class="field-label">发布日期区间</view>
+      <view class="filter-row">
+        <picker mode="date" data-field="startDate" value="{{startDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{startDate || '开始日期'}}</view></picker>
+        <text class="muted">至</text>
+        <picker mode="date" data-field="endDate" value="{{endDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{endDate || '结束日期'}}</view></picker>
+      </view>
+      <view class="field-label">事件发生日期区间</view>
+      <view class="filter-row">
+        <picker mode="date" data-field="eventStartDate" value="{{eventStartDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{eventStartDate || '开始日期'}}</view></picker>
+        <text class="muted">至</text>
+        <picker mode="date" data-field="eventEndDate" value="{{eventEndDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{eventEndDate || '结束日期'}}</view></picker>
+      </view>
+      <view class="field-label">心情</view>
+      <input class="field-input" data-field="mood" value="{{mood}}" placeholder="例如：开心" bindinput="onFieldInput" />
+      <view class="field-label">校园地点</view>
+      <input class="field-input" data-field="campusLocation" value="{{campusLocation}}" placeholder="例如：图书馆" bindinput="onFieldInput" />
+      <view class="field-label">圈子 ID</view>
+      <input class="field-input" data-field="circleId" value="{{circleId}}" placeholder="可选，数字 ID" bindinput="onFieldInput" />
+      <view class="field-label">媒体类型</view>
+      <view class="filter-chips">
+        <button wx:for="{{mediaTypes}}" wx:key="value" class="chip {{mediaType === item.value ? 'selected' : ''}}" data-value="{{item.value}}" bindtap="onMediaType">{{item.label}}</button>
+      </view>
+      <view class="field-label">排序</view>
+      <view class="filter-chips">
+        <button wx:for="{{sorts}}" wx:key="value" class="chip {{sortBy === item.value ? 'selected' : ''}}" data-value="{{item.value}}" bindtap="onSort">{{item.label}}</button>
+      </view>
+      <button class="button primary" bindtap="onApplyAdvanced">应用筛选</button>
+    </block>
   </view>
   <view class="result-heading"><text>时光索引</text><text class="muted">{{searched ? total + ' 条印记' : '等待寻找'}}</text></view>
   <view wx:if="{{error}}" class="paper state error"><text>{{error}}</text><button class="button" bindtap="onRetry">重试</button></view>

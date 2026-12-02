@@ -1,5 +1,19 @@
 @import "../../style.wxss";
 
+.polish-entry { width: 100%; margin: 8rpx 0 20rpx; }
+.picker-value {
+  padding: 18rpx 22rpx;
+  margin: 8rpx 0 4rpx;
+  font-size: 27rpx;
+  color: #302d28;
+}
+.capsule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 27rpx;
+  color: #302d28;
+}
 .form-paper { padding: 28rpx 24rpx 8rpx; }
 .field-input {
   width: 100%;
