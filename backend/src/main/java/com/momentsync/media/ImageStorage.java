@@ -72,11 +72,11 @@ public class ImageStorage {
             Files.deleteIfExists(target);
             throw error;
         }
-        return publicBaseUrl + "/api/files/images/" + name;
+        return publicBaseUrl + LocalImageReference.ROUTE + name;
     }
 
     public Path find(String name) {
-        if (!name.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(jpg|png)")) {
+        if (!LocalImageReference.validName(name)) {
             throw missing();
         }
         Path file = directory.resolve(name);

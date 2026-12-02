@@ -80,12 +80,10 @@ class AdminController {
     }
 
     @PatchMapping("/posts/{id}/status")
-    ApiResponse<AdminPostService.PostStatus> updatePostStatus(@PathVariable long id, @RequestBody StatusRequest request) {
-        requirePositiveId(id);
-        if (!"OFFLINE".equals(request.status())) {
-            throw ApiException.invalid("目标状态须为 OFFLINE");
-        }
-        return ApiResponse.success(postService.takeOffline(id));
+    ApiResponse<AdminStatus> updatePostStatus(@PathVariable long id, @RequestBody StatusRequest request) {
+        return ApiResponse.success(postService.updateStatus(RequestValues.positiveId(id),
+                RequestValues.choice(request.status(), "印记状态", Set.of("PUBLISHED", "OFFLINE")),
+                currentUser.requireUserId()));
     }
 
     @GetMapping("/statistics")

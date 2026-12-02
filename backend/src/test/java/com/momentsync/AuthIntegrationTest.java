@@ -450,10 +450,6 @@ class AuthIntegrationTest {
         takeOffline(1, admin)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OFFLINE"));
-        mvc.perform(patch("/api/admin/posts/1/status").header(HttpHeaders.AUTHORIZATION, admin)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(40001));
         mvc.perform(get("/api/admin/posts/1").header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("OFFLINE"));
@@ -468,6 +464,26 @@ class AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"新的留言\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value(40401));
+    }
+
+    @Test
+    void restoringAnOfflinePostDoesNotOpenALockedCapsuleOrChangeVisibility() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String viewer = "Bearer " + tokens.issue(2);
+        jdbc.update("UPDATE post SET unlock_at='2099-01-01 00:00:00' WHERE id=1");
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=2");
+        for (int id : new int[]{1, 2}) {
+            takeOffline(id, admin).andExpect(status().isOk());
+            mvc.perform(patch("/api/admin/posts/{id}/status", id).header(HttpHeaders.AUTHORIZATION, admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+            mvc.perform(get("/api/posts/{id}", id).header(HttpHeaders.AUTHORIZATION, viewer))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/posts/{id}/comments", id).header(HttpHeaders.AUTHORIZATION, viewer))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(get("/api/posts/search?keyword=图书馆").header(HttpHeaders.AUTHORIZATION, viewer))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
     @Test

@@ -1,24 +1,33 @@
 package com.momentsync.admin;
 
+import com.momentsync.moderation.ModeratedContent;
+import com.momentsync.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class AdminPostService {
-    private final AdminRepository posts;
+    private final ModeratedContent posts;
+    private final AdminAudit audit;
 
-    AdminPostService(AdminRepository posts) {
+    AdminPostService(ModeratedContent posts, AdminAudit audit) {
         this.posts = posts;
+        this.audit = audit;
     }
 
     @Transactional
-    PostStatus takeOffline(long id) {
-        // 评论写入也锁定这条印记，保证评论与下架按锁的获取顺序执行。
-        if ("PUBLISHED".equals(posts.lockPostStatus(id))) {
-            posts.markOffline(id);
+    AdminStatus updateStatus(long id, String status, long admin) {
+        // 评论写入和举报处理锁定同一条印记。
+        String previous = posts.lockPost(id).filter(value -> !"DELETED".equals(value))
+                .orElseThrow(AdminPostService::notFound);
+        if (!previous.equals(status)) {
+            posts.updatePostStatus(id, status);
+            audit.record(admin, "POST_STATUS", "POST", id, previous + " → " + status);
         }
-        return new PostStatus(Long.toString(id), "OFFLINE");
+        return new AdminStatus(id, status);
     }
 
-    record PostStatus(String id, String status) {}
+    private static ApiException notFound() {
+        return new ApiException(404, 40401, "印记不存在或已删除");
+    }
 }
