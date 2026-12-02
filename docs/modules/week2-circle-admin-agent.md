@@ -1,6 +1,6 @@
 # Week 2 圈子、管理后台与拾光助手 API
 
-负责人为周黎。圈子、成员、圈内印记管理和公开话题查询已实现。举报、后台扩展和拾光助手待开发。现有后台查询、基础统计和印记下架接口见[管理后台接口](../api.md#管理后台接口)。
+负责人为周黎。圈子、话题、举报、后台治理、大屏和助手接口已在分支实现。助手的真实检索、同频推荐和故事集保存待联调。原有后台查询与基础统计见[管理后台接口](../api.md#管理后台接口)。
 
 圈子和后台的路径、页面字段参考 [PR #15](https://github.com/Jihongying0909/Moment-Sync/pull/15)。举报提交参考 [Week 2 印记前端](https://github.com/Jihongying0909/Moment-Sync/blob/fef324aca1064e3238c97d59f19bad8db6aea19a/miniprogram/modules/post/services/week2-model.js)，助手沿用 [小程序 Agent 客户端](../../miniprogram/modules/agent/services/client.js)。
 
@@ -275,4 +275,4 @@
 | `GET /api/social/similar-users` 对应的查询 | 返回真实的同频用户、同频度和共同点。 |
 | `POST /api/stories` | 在小程序确认草稿后保存，并验证印记收录权限。若候选查询已接入，可以先验收草稿预览。 |
 
-助手先用测试数据验证流程。PR 写清楚已通过的检查、尚未接入的依赖和接好后要跑的流程。
+助手用测试数据验证对话流程。接入真实查询时，分别注册实现 `AgentSearch` 和 `AgentRecommendation` 的 Spring Bean。故事集保存继续走小程序现有的确认流程。
