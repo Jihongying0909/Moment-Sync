@@ -1,0 +1,46 @@
+<view class="notebook">
+  <view class="eyebrow">拾光记忆馆 / 故事集</view>
+  <view class="heading">记忆<text class="marker">故事集</text></view>
+  <view class="subtitle">把同一次旅行、同一门课或同一季晚霞装订成册，也可以邀请好友共同编撰。</view>
+
+  <view class="stories-toolbar">
+    <button class="button primary" bindtap="onCreateStory">＋ 新建故事集</button>
+  </view>
+
+  <view wx:if="{{loading}}" class="paper state">正在整理故事集书架…</view>
+
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadStories">重新加载</button>
+  </view>
+
+  <view wx:elif="{{stories.length === 0}}" class="paper state">
+    <view class="state-title">书架上还没有故事集</view>
+    <view class="muted">新建第一本故事集，或者让「拾光助手」帮你把本月印记整理成草稿。</view>
+    <button class="button primary state-btn" bindtap="onCreateStory">立即新建故事集</button>
+  </view>
+
+  <view wx:else class="card-stack">
+    <view
+      wx:for="{{stories}}"
+      wx:key="id"
+      class="paper story-card"
+      data-id="{{item.id}}"
+      bindtap="onOpenStory"
+    >
+      <image wx:if="{{item.coverUrl}}" class="story-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+      <view class="story-body">
+        <view class="story-head">
+          <text class="story-title">{{item.title}}</text>
+          <text class="badge">{{item.visibilityLabel}}</text>
+        </view>
+        <view wx:if="{{item.description}}" class="muted story-desc">{{item.description}}</view>
+        <view class="story-meta muted">
+          <text>收录 {{item.postCount}} 条印记</text>
+          <text wx:if="{{item.collaboratorCount > 0}}"> · {{item.collaboratorCount}} 位好友共建</text>
+          <text wx:else> · 个人手账</text>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

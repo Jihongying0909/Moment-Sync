@@ -1,0 +1,209 @@
+package com.momentsync.social;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.momentsync.auth.JwtTokenService;
+
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.file.*;
+
+@SpringBootTest(properties = "moment.auth.secret=week-two-social-integration-test-only-secret")
+@AutoConfigureMockMvc
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@Transactional
+class Week2SocialIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired JwtTokenService tokens;
+    @Autowired JdbcTemplate db;
+    @Autowired ObjectMapper json;
+
+    @org.springframework.test.context.DynamicPropertySource
+    static void database(org.springframework.test.context.DynamicPropertyRegistry settings) {
+        String url =
+                System.getenv()
+                        .getOrDefault(
+                                "SOCIAL_TEST_DB_URL",
+                                "jdbc:h2:mem:week2social;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
+        if (!url.startsWith("jdbc:h2:mem:")
+                && !url.matches("jdbc:mysql://[^/]+/moment_week2_test_social_[a-zA-Z0-9_]+"))
+            throw new IllegalArgumentException("请使用独立的 moment_week2_test_social_* 测试库");
+        settings.add("spring.datasource.url", () -> url);
+        settings.add(
+                "spring.datasource.username",
+                () -> System.getenv().getOrDefault("SOCIAL_TEST_DB_USER", "sa"));
+        settings.add(
+                "spring.datasource.password",
+                () -> System.getenv().getOrDefault("SOCIAL_TEST_DB_PASSWORD", ""));
+    }
+
+    @BeforeAll
+    void schema() throws Exception {
+        for (String file : new String[] {"schema.sql", "seed.sql"}) {
+            String sql =
+                    Files.readString(Path.of("../database", file))
+                            .replaceAll("(?is)CREATE DATABASE.*?;", "")
+                            .replaceAll("(?im)^USE .*?;", "");
+            for (String statement : sql.split(";")) if (!statement.isBlank()) db.execute(statement);
+        }
+    }
+
+    ResultActions as(int user, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(
+                request.header("Authorization", "Bearer " + tokens.issue(user))
+                        .contentType("application/json"));
+    }
+
+    @Test
+    void rejectsLossyNumericConversions() throws Exception {
+        as(3, post("/api/posts/1/reactions").content("{\"type\":0}"))
+                .andExpect(status().isBadRequest());
+        as(3, post("/api/posts/1/comments").content("{\"content\":\"回复\",\"parentId\":1.5}"))
+                .andExpect(status().isBadRequest());
+        as(3, post("/api/buddies").content("{\"title\":\"自习\",\"capacity\":2.5}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void acceptsLastDatabaseDayAndRejectsUnsupportedYears() throws Exception {
+        as(2, get("/api/posts/search?publishedTo=9999-12-31"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items").isNotEmpty());
+        as(2, get("/api/posts/search?eventFrom=0001-01-01")).andExpect(status().isBadRequest());
+        as(2, post("/api/buddies").content("{\"title\":\"自习\",\"activityTime\":\"0001-01-01 12:00\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void editsRatingsAndFiltersHiddenFavorites() throws Exception {
+        for (int score : new int[] {3, 3, 4}) {
+            as(3, put("/api/posts/1/rating").content("{\"score\":" + score + "}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.ratingCount").value(1))
+                    .andExpect(jsonPath("$.data.ratingAvg").value(score));
+        }
+        as(3, put("/api/posts/1/rating").content("{\"score\":2.5}"))
+                .andExpect(status().isBadRequest());
+        assertThat(
+                        db.queryForObject(
+                                "SELECT COUNT(*) FROM notification WHERE type='RATING'",
+                                Integer.class))
+                .isEqualTo(2);
+        as(3, post("/api/posts/1/reactions").content("{\"type\":\"WARM\"}"))
+                .andExpect(status().isOk());
+        as(3, delete("/api/posts/1/reactions?type=WARM")).andExpect(status().isOk());
+        as(3, get("/api/memories/favorites")).andExpect(jsonPath("$.data.items[0].id").value("1"));
+        db.update("UPDATE post SET visibility='PRIVATE' WHERE id=1");
+        as(3, get("/api/memories/favorites")).andExpect(jsonPath("$.data.total").value(0));
+        as(3, post("/api/posts/1/reactions").content("{\"type\":\"CHEER\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void repliesAreScopedAndDeletedByAuthor() throws Exception {
+        var result =
+                as(
+                                2,
+                                post("/api/posts/1/comments")
+                                        .content("{\"content\":\"收到\",\"parentId\":\"1\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.parentId").value("1"))
+                        .andReturn();
+        String id =
+                json.readTree(result.getResponse().getContentAsByteArray()).at("/data/id").asText();
+        as(3, post("/api/posts/2/comments").content("{\"content\":\"收到\",\"parentId\":\"1\"}"))
+                .andExpect(status().isBadRequest());
+        as(3, delete("/api/comments/" + id)).andExpect(status().isNotFound());
+        as(2, delete("/api/comments/" + id)).andExpect(status().isOk());
+        assertThat(db.queryForObject("SELECT status FROM comment WHERE id=?", String.class, id))
+                .isEqualTo("DELETED");
+    }
+
+    @Test
+    void searchAndFeedsShareVisibility() throws Exception {
+        db.update("UPDATE post SET visibility='CONNECTIONS' WHERE id=2");
+        var path =
+                "/api/posts/search?topicId=2&authorId=3&campusLocation=运动场&eventFrom=2026-11-26&eventTo=2026-11-26&sort=rating";
+        as(2, get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
+        as(1, get(path)).andExpect(jsonPath("$.data.total").value(0));
+        for (String tab : new String[] {"latest", "similar", "following", "circle", "hot"})
+            as(2, get("/api/posts?tab=" + tab))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.items").isNotEmpty());
+        as(2, get("/api/social/similar-users"))
+                .andExpect(jsonPath("$.data.items[0].userId").value("3"));
+        as(2, get("/api/social/dual-timeline/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.events").isNotEmpty());
+        as(1, get("/api/social/dual-timeline/3")).andExpect(status().isForbidden());
+        db.update("UPDATE post SET campus_location='图书馆',visibility='PUBLIC' WHERE id=2");
+        as(2, get("/api/social/resonances"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isNotEmpty());
+        as(2, get("/api/posts/5")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void similarityUsesOnlyPublicSignalsAndExplainsEachWeight() throws Exception {
+        db.update("DELETE FROM user_interest_tag");
+        db.update("UPDATE post SET visibility='PRIVATE'");
+        db.update("DELETE FROM circle_member");
+        db.update("INSERT INTO user_interest_tag(user_id,tag_id) VALUES(2,1),(3,1)");
+        as(2, get("/api/users/3/profile"))
+                .andExpect(jsonPath("$.data.similarityPercent").value(40))
+                .andExpect(jsonPath("$.data.common.TAG[0]").value("学习"));
+        db.update("INSERT INTO circle_member(circle_id,user_id) VALUES(1,2),(1,3)");
+        as(2, get("/api/social/similar-users"))
+                .andExpect(jsonPath("$.data.items[0].similarityPercent").value(70));
+        db.update("DELETE FROM post_tag");
+        db.update("DELETE FROM post_reaction");
+        db.update("DELETE FROM comment WHERE parent_id IS NOT NULL");
+        db.update("DELETE FROM comment");
+        db.update("UPDATE post SET visibility='PUBLIC',campus_location='图书馆' WHERE id IN (1,2)");
+        as(2, get("/api/users/3/profile"))
+                .andExpect(jsonPath("$.data.similarityPercent").value(90));
+        db.update(
+                "INSERT INTO post_reaction(post_id,user_id,reaction_type)"
+                    + " VALUES(1,2,'CHEER'),(1,3,'WARM')");
+        as(2, get("/api/users/3/profile"))
+                .andExpect(jsonPath("$.data.similarityPercent").value(100));
+    }
+
+    @Test
+    void recruitSignUpLeaveMessageAndOpenChat() throws Exception {
+        var result =
+                as(2, post("/api/buddies").content("{\"title\":\"一起自习\",\"capacity\":2}"))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        String path =
+                "/api/buddies/"
+                        + json.readTree(result.getResponse().getContentAsByteArray())
+                                .at("/data/id")
+                                .asText();
+        as(3, post(path + "/signups").content("{\"message\":\"准时到\"}")).andExpect(status().isOk());
+        as(3, post(path + "/signup")).andExpect(status().isOk());
+        as(1, post(path + "/signup")).andExpect(status().isBadRequest());
+        as(3, get(path))
+                .andExpect(jsonPath("$.data.joined").value(true))
+                .andExpect(jsonPath("$.data.signupCount").value(2));
+        as(3, post(path + "/messages").content("{\"content\":\"在哪集合？\"}"))
+                .andExpect(status().isOk());
+        as(2, get(path + "/messages")).andExpect(jsonPath("$.data[0].userId").value("3"));
+        as(3, post(path + "/direct"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.type").value("DIRECT"));
+        as(3, post(path + "/group")).andExpect(status().isForbidden());
+        as(2, post(path + "/group"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversationId").isString());
+    }
+}

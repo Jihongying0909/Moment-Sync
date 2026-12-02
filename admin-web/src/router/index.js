@@ -6,6 +6,10 @@ import NotFoundView from '../views/NotFoundView.vue'
 import PostDetailView from '../views/PostDetailView.vue'
 import PostsView from '../views/PostsView.vue'
 import UsersView from '../views/UsersView.vue'
+import CommentsView from '../views/CommentsView.vue'
+import CommunitiesView from '../views/CommunitiesView.vue'
+import ReportsView from '../views/ReportsView.vue'
+import SecurityView from '../views/SecurityView.vue'
 import { ADMIN_TOKEN_KEY } from '../config.js'
 
 const router = createRouter({
@@ -20,6 +24,10 @@ const router = createRouter({
         { path: 'users', name: 'users', component: UsersView, meta: { title: '用户管理' } },
         { path: 'posts', name: 'posts', component: PostsView, meta: { title: '内容管理' } },
         { path: 'posts/:id', name: 'post-detail', component: PostDetailView, meta: { title: '印记详情' } },
+        { path: 'comments', name: 'comments', component: CommentsView, meta: { title: '评论治理' } },
+        { path: 'communities', name: 'communities', component: CommunitiesView, meta: { title: '话题与圈子' } },
+        { path: 'reports', name: 'reports', component: ReportsView, meta: { title: '举报审核' } },
+        { path: 'security', name: 'security', component: SecurityView, meta: { title: '敏感词与日志' } },
       ],
     },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView, meta: { public: true } },

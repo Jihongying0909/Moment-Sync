@@ -17,9 +17,12 @@ public class ImageController {
     private final ImageStorage storage;
     private final CurrentUserProvider users;
 
-    public ImageController(ImageStorage storage, CurrentUserProvider users) {
+    private final PostImageVisibility visibility;
+
+    ImageController(ImageStorage storage, CurrentUserProvider users, PostImageVisibility visibility) {
         this.storage = storage;
         this.users = users;
+        this.visibility = visibility;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -36,8 +39,10 @@ public class ImageController {
     @GetMapping("/{name}")
     public ResponseEntity<Resource> image(@PathVariable String name) {
         var file = storage.find(name);
+        visibility.requireReadable(name);
         return ResponseEntity.ok()
                 .contentType(name.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
+                .header("Cache-Control", "no-store")
                 .header("X-Content-Type-Options", "nosniff")
                 .body(new FileSystemResource(file));
     }

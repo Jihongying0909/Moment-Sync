@@ -55,9 +55,9 @@ class ConfigMediaIntegrationTest {
         String schema = Files.readString(Path.of("../database/schema.sql"))
                 .replaceAll("(?is)CREATE DATABASE.*?;", "").replaceAll("(?im)^USE .*?;", "");
         for (String statement : schema.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
-        for (String table : new String[]{"comment", "post_tag", "post_media", "post", "tag", "`user`"})
+        for (String table : new String[]{"admin_audit_log", "comment", "post_tag", "post_media", "post", "tag", "`user`"})
             jdbc.update("DELETE FROM " + table);
-        String seed = Files.readString(Path.of("../database/seed.sql")).replaceAll("(?im)^USE .*?;", "");
+        String seed = Files.readString(Path.of("src/test/resources/week1-seed.sql")).replaceAll("(?im)^USE .*?;", "");
         for (String statement : seed.split(";")) if (!statement.isBlank()) jdbc.execute(statement);
     }
     @AfterAll static void cleanup() throws Exception {
@@ -113,6 +113,26 @@ class ConfigMediaIntegrationTest {
             assertThat(new String(downloaded, java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain("<script>");
         }
     }
+    @Test void takingOfflineAnImageWithAnEncodedReferenceBlocksItsPublicUrl() throws Exception {
+        String body = mvc.perform(multipart("/api/files/images").file("file", image("png"))
+                        .header("Authorization", auth())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String path = java.net.URI.create(json.readTree(body).path("data").path("imageUrl").asText()).getPath();
+        int fileName = path.lastIndexOf('/') + 1;
+        String reference = path.substring(0, fileName) + String.format("%%%02X", (int) path.charAt(fileName))
+                + path.substring(fileName + 1) + "?v=1#preview";
+        jdbc.update("INSERT INTO post_media(post_id,media_url) VALUES (1,?),(2,?),(2,?)",
+                reference, "https://unrelated.example.test" + path, "/unrelated" + path);
+        mvc.perform(get(path)).andExpect(status().isOk());
+        mvc.perform(patch("/api/admin/posts/1/status").header("Authorization", "Bearer " + tokens.issue(1))
+                        .contentType("application/json").content("{\"status\":\"OFFLINE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get(path)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/posts/1").header("Authorization", "Bearer " + tokens.issue(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imageUrl").value(org.hamcrest.Matchers.startsWith("data:image/png;base64,")));
+    }
+
     @Test void rejectsMissingMultipleEmptyFakeAndUnsupportedFiles() throws Exception {
         mvc.perform(multipart("/api/files/images").header("Authorization", auth()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
@@ -146,9 +166,9 @@ class ConfigMediaIntegrationTest {
     @Test void disabledAccountsCannotReadConfigurationOrUpload() throws Exception {
         String bearer = auth();
         jdbc.update("UPDATE `user` SET status='DISABLED' WHERE id=2");
-        mvc.perform(get("/api/tags").header("Authorization", bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/tags").header("Authorization", bearer)).andExpect(status().isForbidden());
         mvc.perform(multipart("/api/files/images").file("file", image("png")).header("Authorization", bearer))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isForbidden());
     }
     @Test void realHttpMultipartParserEnforcesSizeAndReturnsJson() throws Exception {
         var client = java.net.http.HttpClient.newHttpClient();

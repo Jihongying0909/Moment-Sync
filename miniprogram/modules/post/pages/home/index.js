@@ -135,5 +135,11 @@ Page({
   onOpenSearch: function () {
     Promise.resolve().then(function () { return api.openSearch(); })
       .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
+  },
+
+  onOpenAgentChat: function () {
+    Promise.resolve().then(function () {
+      return typeof api.openAgentChat === 'function' ? api.openAgentChat() : false;
+    }).catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
   }
 });

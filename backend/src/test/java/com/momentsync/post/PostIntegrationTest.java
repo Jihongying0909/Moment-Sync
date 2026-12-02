@@ -1,15 +1,20 @@
 package com.momentsync.post;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.momentsync.auth.JwtTokenService;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,12 +29,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "moment.auth.secret=test-only-fixed-secret-for-post-integration")
 @AutoConfigureMockMvc
@@ -62,7 +61,7 @@ class PostIntegrationTest {
         for (String table : List.of("comment", "post_tag", "post_media", "post", "tag", "`user`")) {
             jdbc.update("DELETE FROM " + table);
         }
-        executeScript(Files.readString(Path.of("../database/seed.sql")).replaceAll("(?im)^USE .*?;", ""));
+        executeScript(Files.readString(Path.of("src/test/resources/week1-seed.sql")).replaceAll("(?im)^USE .*?;", ""));
         token = tokens.issue(2L);
     }
 
@@ -133,6 +132,8 @@ class PostIntegrationTest {
     void unavailablePostsDisappearFromAllPublicEntrypoints(String visibility) throws Exception {
         if ("PRIVATE".equals(visibility)) {
             jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=1");
+            detail("1").andExpect(status().isOk());
+            token = tokens.issue(3L);
         } else {
             jdbc.update("UPDATE post SET status=? WHERE id=1", visibility);
         }
@@ -215,8 +216,8 @@ class PostIntegrationTest {
         mvc.perform(get("/api/posts").header("Authorization", "Bearer invalid"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value(40101));
         jdbc.update("UPDATE `user` SET status='DISABLED' WHERE id=2");
-        publish(draft()).andExpect(status().isUnauthorized());
-        detail("1").andExpect(status().isUnauthorized());
+        publish(draft()).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        detail("1").andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
         assertThat(rowCounts()).containsExactly(3L, 0L, 4L);
     }
 

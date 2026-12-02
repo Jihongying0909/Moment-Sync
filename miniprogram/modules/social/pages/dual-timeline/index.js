@@ -1,0 +1,2 @@
+const social=require('../../services/client');const {getServices}=require('../../../../app');
+Page({data:{detail:null,loading:true,error:''},onLoad(o){social.getDualTimeline(o.userId).then(detail=>this.setData({detail})).catch(e=>this.setData({error:e.message})).finally(()=>this.setData({loading:false}))},openPost(e){const id=e.currentTarget.dataset.id;if(id)getServices().router.openDetail(id)}});

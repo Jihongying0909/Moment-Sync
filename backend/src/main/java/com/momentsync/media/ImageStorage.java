@@ -72,11 +72,32 @@ public class ImageStorage {
             Files.deleteIfExists(target);
             throw error;
         }
-        return publicBaseUrl + "/api/files/images/" + name;
+        return publicBaseUrl + LocalImageReference.ROUTE + name;
+    }
+
+    String localFileName(String url) {
+        String name = LocalImageReference.name(url);
+        if (name == null) return null;
+        String path = LocalImageReference.path(url);
+        String rootRoute = LocalImageReference.ROUTE + name;
+        String configuredRoute = LocalImageReference.path(publicBaseUrl + rootRoute);
+        if (!rootRoute.equals(path) && !configuredRoute.equals(path)) return null;
+
+        var reference = URI.create(url);
+        if (reference.getScheme() == null && reference.getRawAuthority() == null) return name;
+        var origin = URI.create(publicBaseUrl);
+        return origin.getScheme().equalsIgnoreCase(reference.getScheme())
+                && origin.getHost().equalsIgnoreCase(reference.getHost())
+                && effectivePort(origin) == effectivePort(reference) ? name : null;
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() >= 0) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
 
     public Path find(String name) {
-        if (!name.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\\.(jpg|png)")) {
+        if (!LocalImageReference.validName(name)) {
             throw missing();
         }
         Path file = directory.resolve(name);

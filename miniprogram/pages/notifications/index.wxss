@@ -1,0 +1,9 @@
+.page { padding: 20rpx; background: #f7f3e8; min-height: 100vh; }
+.header { display: flex; justify-content: space-between; padding: 20rpx; align-items: center; }
+.title { font-weight: bold; font-size: 32rpx; color: #4d5146;}
+.btn-read { font-size: 26rpx; color: #888; }
+.notify-card { background: #fff; padding: 20rpx; border-radius: 12rpx; margin-bottom: 20rpx; border-left: 8rpx solid #f2e4ad; }
+.notify-card.read { border-left-color: #eee; opacity: 0.6; }
+.content { font-size: 28rpx; color: #333; margin-bottom: 10rpx; }
+.time { font-size: 24rpx; color: #aaa; }
+.empty { text-align: center; color: #888; margin-top: 50rpx; }

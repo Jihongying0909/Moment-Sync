@@ -51,15 +51,7 @@ HTTP 路由为 `/api/posts/search` 和 `/api/posts/{id}/comments`，统一使用
 
 ## 敏感词接入（江可妮、吴家裔）
 
-评论已自动调用 `ContentPolicy.check(content)`。发布印记时可注入同一个接口，分别对标题、正文调用 `check`。
-
-默认词表在 `backend/src/main/resources/interaction-sensitive-words.txt`，UTF-8，一行一个词，支持空行和 `#` 注释。当前演示词为“敏感词测试”“代开发票”“办假证”。可在后端配置：
-
-```properties
-moment.interaction.sensitive-words=file:/absolute/path/sensitive-words.txt
-```
-
-缺失或空词表会阻止启动，更新词表后需重启。校验做 NFKC、英文大小写和空白/零宽字符归一化；这是本地子串匹配，不包含完整审核、同音识别或模型能力。命中返回 HTTP 422，不返回具体命中的词。
+发布印记和评论共用 `ContentPolicy`。服务从数据库词库读取启用词条。后台增删提交后，下次校验就能用到新词库。匹配前会统一字符形式、英文大小写和空白。命中返回 HTTP 422，响应不显示词条。[词库接口](week2-circle-admin-agent.md#敏感词和审计日志)
 
 ## 小程序接入（登录、配置、首页与详情负责人）
 
@@ -244,6 +236,6 @@ mvn -f backend/pom.xml -Dtest=InteractionIntegrationTest test
 2. 配置负责人提供 `{id,name}[]` 标签适配；搜索“晚霞”和标签“摄影”得到对应印记；不同标签返回空结果。
 3. 首页负责人注册搜索页并放置入口；点击搜索结果打开已有详情页。
 4. 详情负责人挂载评论组件；发布普通评论，刷新页面后内容仍在，数量同步增加。
-5. 提交“敏感词测试”，提示修改且数据库无新增；发布负责人单独接入 `ContentPolicy` 后再验证标题和正文。
+5. 用后台词库已启用的测试词提交评论，确认接口提示修改，评论列表没有新增。
 6. 后台负责人下架目标印记，确认搜索不显示且评论读写返回 404。
 7. 在微信开发者工具与真机检查中文长文、图片比例、窄屏布局、网络失败、登录过期和重复点击，然后由测试负责人标记完整验收。

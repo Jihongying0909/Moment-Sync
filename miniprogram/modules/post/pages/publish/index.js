@@ -31,7 +31,7 @@ Page({
     tagIds: [], mood: '', campusLocation: '',
     configError: '', error: '', status: 'idle',
     uploading: false, submitting: false,
-    polished: false
+    polishVisible: false
   },
 
   onLoad: function (options) {
@@ -192,48 +192,63 @@ Page({
     this.setData({ campusLocation: value, locationOptions: model.decorateOptions(this.data.locations, value) });
   },
 
-  // 拾光助手润色：只展示建议，用户确认后才回填。
-  onPolish: function () {
-    var self = this;
-    if (!this.data.title || !this.data.content) {
-      wx.showToast({ title: '请先写标题和正文', icon: 'none' });
+  onOpenPolish: function () {
+    if (!String(this.data.title || '').trim() && !String(this.data.content || '').trim()) {
+      wx.showToast({ title: '请先写一点标题或正文草稿', icon: 'none' });
       return;
     }
-    wx.showLoading({ title: '润色中…' });
-    api.polish({
-      title: this.data.title,
-      content: this.data.content,
-      tagIds: this.data.tagIds,
-      mood: this.data.mood,
-      campusLocation: this.data.campusLocation
-    }).then(function (suggestion) {
-      wx.hideLoading();
-      var data = suggestion || {};
-      var polishedTitle = data.title || data.polishedTitle || self.data.title;
-      var polishedContent = data.content || data.polishedContent || self.data.content;
-      wx.showModal({
-        title: '拾光润色建议',
-        content: '标题：' + polishedTitle + '\n\n正文：' + polishedContent,
-        confirmText: '采用并回填',
-        success: function (res) {
-          if (!res.confirm) return;
-          var patch = {
-            title: polishedTitle, titleLength: polishedTitle.length,
-            content: polishedContent, contentLength: polishedContent.length,
-            polished: true
-          };
-          if (Array.isArray(data.tagIds) && data.tagIds.length) {
-            patch.tagIds = data.tagIds.map(String);
+    this.setData({ polishVisible: true, error: '' });
+  },
+
+  onClosePolish: function () {
+    this.setData({ polishVisible: false });
+  },
+
+  onApplyPolish: function (event) {
+    var detail = (event && event.detail) || {};
+    var nextTitle = detail.polishedTitle || this.data.title;
+    var nextContent = detail.polishedContent || this.data.content;
+    var nextMood = detail.recommendedMood || this.data.mood;
+    // 兼容两种润色返回：公共组件给 recommendedTags（对象数组），第二周接口给 tagIds（ID 数组）。
+    var nextTagIds = this.data.tagIds.slice();
+    var recTags = Array.isArray(detail.recommendedTags) ? detail.recommendedTags : [];
+    var availableTags = Array.isArray(this.data.tags) ? this.data.tags : [];
+
+    if (!recTags.length && Array.isArray(detail.tagIds) && detail.tagIds.length) {
+      nextTagIds = detail.tagIds.map(String).filter(function (id) { return !!id; }).slice(0, 5);
+    }
+
+    if (recTags.length && availableTags.length) {
+      var matched = [];
+      for (var i = 0; i < recTags.length && matched.length < 5; i += 1) {
+        var rec = recTags[i] || {};
+        var recId = rec.id ? String(rec.id) : '';
+        var recName = rec.name ? String(rec.name).toLowerCase() : '';
+        for (var j = 0; j < availableTags.length; j += 1) {
+          var opt = availableTags[j];
+          var optVal = String(opt.value || '');
+          var optLabel = String(opt.label || '').toLowerCase();
+          if ((recId && optVal === recId) || (recName && optLabel === recName)) {
+            if (matched.indexOf(optVal) === -1) matched.push(optVal);
+            break;
           }
-          if (data.mood) patch.mood = String(data.mood);
-          self.setData(patch);
-          self.refreshOptionSelection();
         }
-      });
-    }).catch(function (error) {
-      wx.hideLoading();
-      wx.showToast({ title: error.message || '润色暂不可用', icon: 'none' });
+      }
+      if (matched.length) nextTagIds = matched;
+    }
+
+    this.setData({
+      title: nextTitle,
+      titleLength: String(nextTitle || '').length,
+      content: nextContent,
+      contentLength: String(nextContent || '').length,
+      mood: nextMood,
+      moodOptions: model.decorateOptions(this.data.moods, nextMood),
+      tagIds: nextTagIds,
+      tagOptions: model.decorateOptions(this.data.tags, nextTagIds),
+      polishVisible: false
     });
+    wx.showToast({ title: '已采用拾光润色建议', icon: 'none' });
   },
 
   onSubmit: function () {

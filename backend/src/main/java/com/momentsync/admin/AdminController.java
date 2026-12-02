@@ -1,16 +1,22 @@
 package com.momentsync.admin;
 
 import java.io.IOException;
+import java.time.LocalDate;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiException;
+import com.momentsync.web.RequestValues;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -25,9 +31,15 @@ class AdminController {
     private final AdminRepository admin;
     private final AdminPostService postService;
 
-    AdminController(AdminRepository admin, AdminPostService postService) {
+    private final AdminAccountService accounts;
+    private final CurrentUserProvider currentUser;
+
+    AdminController(AdminRepository admin, AdminPostService postService, AdminAccountService accounts,
+            CurrentUserProvider currentUser) {
         this.admin = admin;
         this.postService = postService;
+        this.accounts = accounts;
+        this.currentUser = currentUser;
     }
 
     @GetMapping("/users")
@@ -44,32 +56,41 @@ class AdminController {
         return ApiResponse.success(admin.users(query, status, new PageRequest(page, pageSize)));
     }
 
+    @PatchMapping("/users/{id}/status")
+    ApiResponse<AdminStatus> updateUserStatus(@PathVariable long id, @RequestBody StatusRequest request) {
+        return ApiResponse.success(accounts.updateStatus(RequestValues.positiveId(id),
+                RequestValues.choice(request.status(), "账号状态", Set.of("ACTIVE", "DISABLED")),
+                currentUser.requireUserId()));
+    }
+
     @GetMapping("/posts")
     ApiResponse<PageResult<AdminRepository.PostRow>> posts(@RequestParam(required = false) String visibility,
-            @RequestParam(required = false) String status, @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize) {
-        if (visibility != null && !visibility.equals("PUBLIC") && !visibility.equals("PRIVATE")) {
-            throw ApiException.invalid("可见性须为 PUBLIC 或 PRIVATE");
-        }
-        if (status != null && !status.equals("PUBLISHED") && !status.equals("OFFLINE")) {
-            throw ApiException.invalid("印记状态须为 PUBLISHED 或 OFFLINE");
-        }
-        return ApiResponse.success(admin.posts(visibility, status, new PageRequest(page, pageSize)));
+            @RequestParam(required = false) String status, @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) Long authorId, @RequestParam(required = false) Long circleId,
+            @RequestParam(required = false) String mediaType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(admin.posts(new AdminPostQuery(visibility, status, keyword, authorId, circleId,
+                mediaType, createdFrom, createdTo, new PageRequest(page, pageSize))));
     }
 
     @GetMapping("/posts/{id}")
     ApiResponse<AdminRepository.PostDetail> post(@PathVariable long id) {
         requirePositiveId(id);
-        return ApiResponse.success(admin.post(id));
+        return ApiResponse.success(postService.detail(id));
     }
 
     @PatchMapping("/posts/{id}/status")
-    ApiResponse<AdminPostService.PostStatus> updatePostStatus(@PathVariable long id, @RequestBody StatusRequest request) {
-        requirePositiveId(id);
-        if (!"OFFLINE".equals(request.status())) {
-            throw ApiException.invalid("目标状态须为 OFFLINE");
-        }
-        return ApiResponse.success(postService.takeOffline(id));
+    ApiResponse<AdminStatus> updatePostStatus(@PathVariable long id, @RequestBody StatusRequest request) {
+        return ApiResponse.success(postService.updateStatus(RequestValues.positiveId(id),
+                RequestValues.choice(request.status(), "印记状态", Set.of("PUBLISHED", "OFFLINE")),
+                currentUser.requireUserId()));
+    }
+
+    @DeleteMapping("/posts/{id}")
+    ApiResponse<AdminStatus> deletePost(@PathVariable long id) {
+        return ApiResponse.success(postService.delete(RequestValues.positiveId(id), currentUser.requireUserId()));
     }
 
     @GetMapping("/statistics")

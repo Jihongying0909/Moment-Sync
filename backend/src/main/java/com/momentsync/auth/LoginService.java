@@ -8,6 +8,7 @@ import com.momentsync.auth.ActiveAccounts.LoginAccount;
 import com.momentsync.web.ApiException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class LoginService {
@@ -27,21 +28,18 @@ class LoginService {
         this.dummyHash = passwords.encode("unused-password-for-missing-account");
     }
 
-    LoginResponse login(String username, String password) {
+    @Transactional
+    public LoginResponse login(String username, String password) {
         return issue(verifyCredentials(username, password));
     }
 
-    LoginResponse adminLogin(String username, String password) {
+    @Transactional
+    public LoginResponse adminLogin(String username, String password) {
         LoginAccount account = verifyCredentials(username, password);
         if (!"ADMIN".equals(account.user().role())) {
             throw new ApiException(403, 40301, "没有管理员权限");
         }
         return issue(account);
-    }
-
-    AccountResponse currentUser(long userId) {
-        return accounts.findProfile(userId)
-                .orElseThrow(() -> new ApiException(401, 40101, "登录已失效，请重新登录"));
     }
 
     private LoginAccount verifyCredentials(String username, String password) {
@@ -62,7 +60,14 @@ class LoginService {
         if (hash.isEmpty() || !passwordMatches) {
             throw new ApiException(401, 40101, "账号或密码不正确");
         }
-        return account.orElseThrow();
+        LoginAccount verified = account.orElseThrow();
+        if ("DISABLED".equals(verified.status())) {
+            throw new ApiException(403, 40302, "当前账号已被禁用");
+        }
+        if (!"ACTIVE".equals(verified.status())) {
+            throw new ApiException(401, 40101, "账号或密码不正确");
+        }
+        return verified;
     }
 
     private LoginResponse issue(LoginAccount account) {

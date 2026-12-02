@@ -1,4 +1,9 @@
 spring:
+  jackson:
+    deserialization:
+      fail-on-trailing-tokens: true
+      accept-float-as-int: false
+      fail-on-numbers-for-enums: true
   servlet:
     multipart:
       max-file-size: 10MB

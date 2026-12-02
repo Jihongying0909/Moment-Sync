@@ -3,8 +3,6 @@
   <view class="heading">{{mode === 'edit' ? '修改这段' : '写下此刻的'}}<text class="marker">光</text></view>
   <view class="subtitle">标题、正文、照片或视频，再加上标签、心情、地点与可见范围。</view>
 
-  <button class="button polish-entry" bindtap="onPolish" aria-label="拾光润色">✨ 拾光润色（生成建议，确认后回填）</button>
-
   <view class="paper form-paper">
     <view class="field-label">标题</view>
     <input class="field-input" value="{{title}}" maxlength="100" placeholder="给这段时光起个名字" placeholder-style="color:#95988b;font-size:28rpx;" aria-label="印记标题，最多100字" bindinput="onTitleInput" />
@@ -15,6 +13,11 @@
       <textarea class="field-textarea" value="{{content}}" maxlength="2000" auto-height placeholder="今天发生了什么值得记住的小事？" placeholder-style="color:#95988b;font-size:28rpx;line-height:42rpx;" aria-label="印记正文，最多2000字" bindinput="onContentInput" />
     </view>
     <view class="counter">{{contentLength}} / 2000</view>
+
+    <view class="polish-bar">
+      <text class="muted polish-hint">想润色表达或自动推荐标签、心情？</text>
+      <button class="button polish-btn" disabled="{{submitting || uploading}}" bindtap="onOpenPolish">✨ 拾光润色</button>
+    </view>
 
     <view class="divider"></view>
     <media-picker media="{{media}}" multi="{{true}}" disabled="{{submitting}}" bind:change="onMediaChange" bind:error="onMediaError" />
@@ -64,4 +67,15 @@
     {{uploading ? '上传中…' : (submitting ? '保存中…' : (mode === 'edit' ? '保存修改' : '发布印记'))}}
   </button>
   <view class="muted submit-note">发布失败时内容会保留，可直接重试；未发布内容会自动存为本地草稿。</view>
+
+  <polish-modal
+    visible="{{polishVisible}}"
+    title="{{title}}"
+    content="{{content}}"
+    mood="{{mood}}"
+    campus-location="{{campusLocation}}"
+    tag-ids="{{tagIds}}"
+    bind:close="onClosePolish"
+    bind:apply="onApplyPolish"
+  />
 </view>

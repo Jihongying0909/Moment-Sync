@@ -25,6 +25,7 @@
 
   <view class="toolbar">
     <button class="button primary" bindtap="onOpenPublish" aria-label="发布新印记">＋ 写下印记</button>
+    <button class="button" bindtap="onOpenAgentChat" aria-label="打开拾光助手">✨ 拾光助手</button>
   </view>
 
   <view class="result-heading">
