@@ -89,6 +89,22 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void reportSubmissionUsesTargetVisibilityAndRejectsDuplicatePendingReports() throws Exception {
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=2");
+        String user = "Bearer " + tokens.issue(2);
+        mvc.perform(post("/api/reports").header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"POST\",\"targetId\":\"2\",\"reason\":\"广告\"}"))
+                .andExpect(status().isNotFound());
+        for (int expected : new int[]{200, 409}) {
+            mvc.perform(post("/api/reports").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"targetType\":\"POST\",\"targetId\":\"1\",\"reason\":\"广告\"}"))
+                    .andExpect(status().is(expected));
+        }
+    }
+
+    @Test
     void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
         String owner = "Bearer " + tokens.issue(2);
         String user = "Bearer " + tokens.issue(3);
