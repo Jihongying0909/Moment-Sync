@@ -36,6 +36,7 @@
 | GET /api/social/similar-users | 用户分页。单项示例 `{"userId":"3","nickname":"小频","similarityPercent":40,"common":{"TAG":["摄影"],"CIRCLE":[],"LOCATION":[],"INTERACTION":[]}}` |
 | GET /api/users/3/profile | 公开资料附带 similarityPercent 和 common |
 | GET /api/social/resonances | 聚合列表。单项示例 `{"kind":"LOCATION","label":"图书馆","eventDay":"2026-11-26","postCount":3,"userCount":2}` |
+| GET /api/social/resonances/posts?kind=LOCATION&label=图书馆&eventDay=2026-11-26 | 当前组内仍公开且已解锁的印记，按 ID 倒序，支持 page、pageSize。items 每项含字符串 id 和 title |
 | GET /api/social/dual-timeline/3 | otherUser、similarityPercent、common、eventCount 及分页后的 events。事件含 id、type、actorId、postId、title、createdAt |
 
 各维度以交集数量除以并集数量，空并集得零分。标签使用公开兴趣及公开印记标签，圈子使用有效圈子成员关系，地点取自公开印记，互动使用双方在公开印记上的有效评论与四种回响。四项分别占 40%、30%、20%、10%，最后四舍五入为整数百分比。共同互动返回双方互动过的公开印记 ID。同频推荐过滤本人、停用账号和无共同点的用户。

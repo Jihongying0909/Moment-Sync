@@ -201,7 +201,7 @@ test('resonance normalization keeps backend kind label and eventDay', () => {
   assert.deepEqual(items[0].postIds, []);
 });
 
-test('resonance tap falls back to filtered search when backend omits postIds', async () => {
+test('legacy resonance cards without a group date can still open search or a post', async () => {
   const fs = require('node:fs');
   const path = require('node:path');
   const vm = require('node:vm');
@@ -211,7 +211,7 @@ test('resonance tap falls back to filtered search when backend omits postIds', a
     listFeed: async () => ({ items: [], total: 0, page: 1, pageSize: 20, hasMore: false }),
     loadResonances: async () => [],
     openDetail: id => { detailId = id; },
-    openSearchWith: filters => { navigateFilters = filters; }
+    openSearchWith: async filters => { navigateFilters = filters; }
   };
   let definition;
   const context = {
@@ -224,15 +224,15 @@ test('resonance tap falls back to filtered search when backend omits postIds', a
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'pages/home/index.js'), 'utf8'), context);
   const page = Object.assign({ data: JSON.parse(JSON.stringify(definition.data)), setData(v) { Object.assign(this.data, v); } }, definition);
-  page.data.resonances = [{ id: 'r1', kind: 'TOPIC', label: '摄影', eventDay: '2026-11-24', postIds: [], title: '摄影', count: 3 }];
-  await page.onResonance({ currentTarget: { dataset: { id: 'r1', ids: '' } } });
+  page.data.resonances = [{ id: 'r1', kind: 'TOPIC', label: '摄影', eventDay: '', postIds: [], title: '摄影', count: 3 }];
+  await page.onResonance({ currentTarget: { dataset: { index: 0 } } });
   assert.equal(detailId, undefined, 'no postIds must not open detail');
   assert.equal(navigateFilters.keyword, '摄影');
-  assert.equal(navigateFilters.eventStartDate, '2026-11-24');
-  assert.equal(navigateFilters.eventEndDate, '2026-11-24');
+  assert.equal(navigateFilters.eventStartDate, '');
+  assert.equal(navigateFilters.eventEndDate, '');
 
-  page.data.resonances = [{ id: 'r2', kind: 'LOCATION', label: '运动场', eventDay: '2026-11-25', postIds: ['11'], title: '运动场', count: 2 }];
-  await page.onResonance({ currentTarget: { dataset: { id: 'r2', ids: '11,12' } } });
+  page.data.resonances = [{ id: 'r2', kind: 'LOCATION', label: '运动场', eventDay: '', postIds: ['11'], title: '运动场', count: 2 }];
+  await page.onResonance({ currentTarget: { dataset: { index: 0 } } });
   assert.equal(detailId, '11', 'postIds present must open first detail');
 });
 

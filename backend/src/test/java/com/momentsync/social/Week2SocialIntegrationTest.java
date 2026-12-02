@@ -153,6 +153,23 @@ class Week2SocialIntegrationTest {
     }
 
     @Test
+    void resonanceMembersMatchTheCardAndRecheckVisibility() throws Exception {
+        db.update("UPDATE post SET campus_location='图书馆',event_date=NULL,created_at='2026-11-26 19:00:00' WHERE id=2");
+        db.update("UPDATE post SET event_date='2026-11-26',unlock_at='2099-01-01 00:00:00' WHERE id=5");
+        var location = "/api/social/resonances/posts?kind=LOCATION&label=图书馆&eventDay=2026-11-26";
+        as(2, get(location + "&pageSize=1&page=2")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(2))
+                .andExpect(jsonPath("$.data.items[0].id").value("1"));
+        var topic = "/api/social/resonances/posts?kind=TOPIC&label=校园生活&eventDay=2026-11-26";
+        as(2, get(topic)).andExpect(jsonPath("$.data.total").value(2));
+        db.update("UPDATE post SET visibility='PRIVATE' WHERE id=2");
+        as(3, get(location)).andExpect(jsonPath("$.data.total").value(1));
+        as(3, get(topic)).andExpect(jsonPath("$.data.items[0].id").value("4"))
+                .andExpect(jsonPath("$.data.total").value(1));
+        as(2, get(topic.replace("11-26", "11-27"))).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
     void similarityUsesOnlyPublicSignalsAndExplainsEachWeight() throws Exception {
         db.update("DELETE FROM user_interest_tag");
         db.update("UPDATE post SET visibility='PRIVATE'");

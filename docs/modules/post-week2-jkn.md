@@ -38,7 +38,7 @@
 | 视频上传 | `POST /api/files/videos` | form-data `file` + `purpose=POST`，返回 `data.url`（含 `videoUrl/imageUrl` 兼容字段） | [廖子豪契约](week2-post-memory-lzh.md#多媒体上传与读取) |
 | 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, media:[{type,url,sortOrder}], eventDate, visibility, circleId, tagIds, mood, campusLocation}`；胶囊另带 `unlockAt`，返回 `locked` 时跳胶囊列表 | 同上「发布、编辑、删除和详情」 |
 | 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | PR #18（陈昂雄） |
-| 共振 | `GET /api/social/resonances` | 实际响应 `{items:[{kind,label,eventDay,postCount,userCount}]}`；前端归一化为 `{id,title,count,kind,label,eventDay,postIds}`，**无 postIds 时降级到带地点/日期的检索聚合列表** | PR #18（陈昂雄） |
+| 共振 | `GET /api/social/resonances` | 卡片含 kind、label、eventDay、postCount、userCount。点击按前三项请求 `GET /api/social/resonances/posts`，在结果列表中选择印记进入详情 | PR #18、#19 联调 |
 | 评分 | `PUT /api/posts/{id}/rating` | **`{score: 1..5}`**（原暂定 `rating` 已改） | PR #18（陈昂雄） |
 | 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | 添加：`POST` body `{type}`；取消：`DELETE` 把 **`?type=...` 放进 URL**（后端从 query 读取，DELETE body 不生效）；type 取值 `RESONATE/WARM/FUNNY/CHEER/FAVORITE` | PR #18（陈昂雄） |
 | 举报 | `POST /api/reports` | `{targetType: POST/COMMENT, targetId, reason}` | **已确定**：周黎 PR #16，见 [举报与处理](week2-circle-admin-agent.md#举报与处理) |
@@ -56,7 +56,7 @@
 
 1. **举报弹窗误关闭**：`pages/detail/index.wxml` 的举报弹窗容器原用 `catchtap="onReportCancel"`，点击原因输入框即触发取消。改为 `catchtap="onReportDialogTap"`（空函数，仅阻止冒泡到遮罩的 `bindtap`）。印记举报（`onReport`）与评论举报（`onReportComment`）共用此弹窗，一处修复覆盖两条流程。
 2. **回响取消报「缺少回响类型」**：`toggleReaction` 原把 `type` 放在 DELETE 请求体，后端从 URL query 读取。改为 `DELETE /posts/{id}/reactions?type=WARM|FAVORITE` 且不传 body；添加回响仍走 `POST` body。
-3. **时光共振点击停留在首页**：后端共振仅返回 `{kind,label,eventDay,postCount,userCount}`、无 `postIds`，原 `postIds` 为空即 `return`。前端保留 `label/kind/eventDay`，有 `postIds` 时进第一条详情；无 `postIds` 时降级跳搜索页并按 `campusLocation`（或话题关键字）+ `eventStartDate/eventEndDate` 过滤，展示聚合列表。是否改为进单条详情/专门聚合页仍待前后端确认，当前为不改动后端的可用降级。
+3. **时光共振**：同日同地点或同话题的卡片打开组内公开印记列表，按页加载。缺少分组日期的旧卡片优先使用已有印记 ID，或按可用字段进入搜索页。
 
 > 不属于本模块、需其他成员处理的联调项：同频同学卡片跳他人主页与双人时光线入口、校园搭子表单时间格式与招募详情入口、小程序圈子置顶/移出/圈内举报处理入口、管理后台话题管理与印记列表新筛选项（均属吉虹颖 social/admin 前端及对应后端）；圈内已处理举报列表查询不到的后端排查属圈子后端 owner。
 
@@ -67,7 +67,7 @@
   node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs
   ```
   结果：**57/57 通过**（宿主 7 + 印记第一周 16 + 印记第二周 15 + 搜索评论第一周 16 + 搜索评论第二周 3）。
-- 新增测试文件：`post-week2.test.cjs`、`interaction-week2.test.cjs`；第一周既有测试未改动，通过兼容层保持全绿。联调修复补充 4 条用例：回响添加/取消的参数位置、举报弹窗容器事件绑定与两种举报入口、共振字段归一化与无 postIds 降级跳转。
+- 新增测试文件：`post-week2.test.cjs`、`interaction-week2.test.cjs`；第一周既有测试未改动，通过兼容层保持全绿。联调修复补充 4 条用例：回响添加/取消的参数位置、举报弹窗容器事件绑定与两种举报入口、共振字段归一化与旧卡片跳转。
 - JS/JSON 语法检查通过，`app.json` 注册页面文件齐全。
 - 待联调/真机验收：视频上传与播放、多图排序、评分与回响计数、二级评论与删评、举报弹窗、胶囊未到期锁内容、五栏流与共振条真实数据。
 

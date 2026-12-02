@@ -46,6 +46,10 @@ Page({
     }
   },
 
+  openTimeline() {
+    return getServices().router.openDualTimeline(this.data.userId);
+  },
+
   async startChat() {
     const { http, router } = getServices();
     const { userId } = this.data;
@@ -56,11 +60,11 @@ Page({
         method: 'POST',
         data: { type: 'DIRECT', userId: userId }
       });
-      wx.hideLoading();
-      router.openChatRoom(res.id); 
+      if (!(await router.openChatRoom(res.id))) throw new Error('无法打开会话');
     } catch (err) {
-      wx.hideLoading();
       wx.showToast({ title: err.message || '无法发起聊天，必须是好友', icon: 'none' });
+    } finally {
+      wx.hideLoading();
     }
   }
 });

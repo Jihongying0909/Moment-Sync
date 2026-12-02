@@ -350,6 +350,7 @@ test('miniprogram manifest integrity: all app.json pages and component reference
   const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   assert.ok(Array.isArray(appJson.pages) && appJson.pages.length >= 6);
 
+  assert.equal(new Set(appJson.pages).size, appJson.pages.length, 'Duplicate page route');
   for (const pageRoute of appJson.pages) {
     for (const ext of ['.js', '.json', '.wxml']) {
       const fullPath = path.join(root, pageRoute + ext);

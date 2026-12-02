@@ -191,7 +191,7 @@ function createRouter(deps = {}) {
       if (!ok) {
         const api = getWx();
         if (api && typeof api.showToast === 'function') {
-          api.showToast({ title: '他人主页接入中', icon: 'none' });
+          api.showToast({ title: '无法打开他人主页', icon: 'none' });
         }
       }
       return ok;
@@ -218,6 +218,12 @@ function createRouter(deps = {}) {
   function openDualTimeline(userId) {
     const value = isValidEntityId(userId); if (!value) return Promise.reject(new Error('用户 ID 无效'));
     return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}`);
+  }
+
+  function openChatRoom(id) {
+    const value = isValidEntityId(id);
+    if (!value) return Promise.reject(new Error('会话 ID 无效'));
+    return callWxNav('navigateTo', `${ROUTES.CHAT_ROOM}?id=${value}`);
   }
 
   function openLogin() {
@@ -262,6 +268,7 @@ function createRouter(deps = {}) {
     openAnnualReport,
     openAgentChat,
     openUserProfile,
+    openChatRoom,
     openCircleDetail,
     openCircleEditor,
     openTopicDetail,

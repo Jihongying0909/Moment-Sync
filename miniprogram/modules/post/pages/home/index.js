@@ -21,19 +21,20 @@ Page({
 
   onLoad: function () {
     this._generation = 0;
-    this.loadResonances();
     this.refresh();
+    this.loadResonances();
   },
 
   onUnload: function () {
+    this._resonanceGeneration += 1;
     this._generation += 1;
   },
 
   loadResonances: function () {
     var self = this;
-    var generation = this._generation;
+    var generation = this._resonanceGeneration = (this._resonanceGeneration || 0) + 1;
     return api.loadResonances().then(function (items) {
-      if (generation === self._generation) self.setData({ resonances: items.slice(0, 3) });
+      if (generation === self._resonanceGeneration) self.setData({ resonances: items.slice(0, 3) });
     }).catch(function () {
       // 共振条为增强功能，失败时不阻塞首页流。
     });
@@ -94,30 +95,27 @@ Page({
   },
 
   onResonance: function (event) {
-    var dataset = event.currentTarget.dataset || {};
-    var postIds = dataset.ids || '';
-    var self = this;
-    // 有 postIds：后端已给出聚合内印记，进入第一条详情。
-    if (postIds) {
-      return Promise.resolve().then(function () { return api.openDetail(String(postIds).split(',')[0]); })
+    var item = this.data.resonances[event.currentTarget.dataset.index];
+    if (!item) return;
+    if ((item.kind === 'LOCATION' || item.kind === 'TOPIC') && item.eventDay && item.label) {
+      return wx.navigateTo({
+        url: '/modules/post/pages/resonance/index?kind=' + encodeURIComponent(item.kind)
+          + '&eventDay=' + encodeURIComponent(item.eventDay) + '&label=' + encodeURIComponent(item.label),
+        fail: function () { wx.showToast({ title: '无法打开共振列表', icon: 'none' }); }
+      });
+    }
+    if (item.postIds && item.postIds.length) {
+      return Promise.resolve().then(function () { return api.openDetail(item.postIds[0]); })
         .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
     }
-    // 无 postIds：后端共振仅返回地点/话题 + 日期 + 数量，降级到聚合检索列表。
-    var item = (self.data.resonances || []).filter(function (entry) {
-      return String(entry.id) === String(dataset.id);
-    })[0] || {};
-    if (!item.label && !item.eventDay) {
-      wx.showToast({ title: '该共振暂未提供可查看的印记', icon: 'none' });
-      return;
+    if (item.label || item.eventDay) {
+      var filters = { eventStartDate: item.eventDay, eventEndDate: item.eventDay };
+      filters[item.kind === 'TOPIC' ? 'keyword' : 'campusLocation'] = item.label;
+      return api.openSearchWith(filters).catch(function (error) {
+        wx.showToast({ title: error.message, icon: 'none' });
+      });
     }
-    var filters = {};
-    if (item.kind === 'TOPIC') filters.keyword = item.label;
-    else filters.campusLocation = item.label;
-    filters.eventStartDate = item.eventDay;
-    filters.eventEndDate = item.eventDay;
-    var navigate = typeof api.openSearchWith === 'function' ? api.openSearchWith : api.openSearch;
-    return Promise.resolve().then(function () { return navigate(filters); })
-      .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
+    wx.showToast({ title: '暂时无法查看这组印记', icon: 'none' });
   },
 
   onOpenPost: function (event) {

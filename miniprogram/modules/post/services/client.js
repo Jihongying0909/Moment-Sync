@@ -326,7 +326,7 @@ function openSearch() {
   return navigate('/modules/search-comment/pages/search/index');
 }
 
-// 时光共振降级：后端未返回 postIds 时，带地点/日期跳到搜索页查看聚合列表。
+// 旧共振卡片缺少完整分组信息时，按已有条件打开搜索页。
 function openSearchWith(filters) {
   var query = [];
   var source = filters || {};

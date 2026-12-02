@@ -4,6 +4,7 @@ Page({
   data: {
     conversationId: '',
     messages: [],
+    sending: false,
     inputText: '',
     status: 'connecting',
     myId: '',
@@ -16,15 +17,15 @@ Page({
   onLoad(options) {
     const { auth } = getServices();
     const user = auth.getUser() || {};
-    
+
     if (!options.id) {
       wx.showToast({ title: '缺少会话ID', icon: 'none' });
       return wx.navigateBack();
     }
     this.setData({ conversationId: options.id, myId: String(user.id) });
-    
-    this.loadHistory();
+
     this.initWebSocket();
+    return this.loadHistory();
   },
 
   onUnload() {
@@ -40,7 +41,10 @@ Page({
         method: 'GET'
       });
       const history = (res.items || []).reverse();
-      this.setData({ messages: history }, () => {
+      const ids = new Set(history.map(msg => msg.id));
+      const live = this.data.messages.filter(msg => !ids.has(msg.id));
+      this.setData({ messages: history.concat(live) }, () => {
+        this.markAsRead();
         this.scrollToBottom();
       });
     } catch (err) {
@@ -50,7 +54,8 @@ Page({
 
   initWebSocket() {
     const { ws } = getServices();
-    
+
+    this.setData({ status: ws.getStatus().state });
     this.statusListener = ws.onStatus((res) => {
       this.setData({ status: res.state });
       if (res.state === 'closed') {
@@ -87,21 +92,23 @@ Page({
     this.setData({ inputText: e.detail.value });
   },
 
-  onSend() {
-    const content = String(this.data.inputText || '').trim();
-    if (!content) return;
+  async onSend() {
+    const content = this.data.inputText.trim();
+    if (!content || this.data.sending) return;
 
-    const { ws } = getServices();
-    const reqId = ws.sendChatMessage({
-      conversationId: this.data.conversationId,
-      messageType: 'TEXT',
-      content: content
-    });
-
-    if (reqId) {
+    this.setData({ sending: true });
+    try {
+      const message = await getServices().http.request({
+        path: `/chats/conversations/${this.data.conversationId}/messages`,
+        method: 'POST',
+        data: { messageType: 'TEXT', content }
+      });
+      this.appendMessage(message);
       this.setData({ inputText: '' });
-    } else {
-      wx.showToast({ title: '发送失败，连接已断开', icon: 'none' });
+    } catch (err) {
+      wx.showToast({ title: err.message, icon: 'none' });
+    } finally {
+      this.setData({ sending: false });
     }
   },
 

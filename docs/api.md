@@ -656,6 +656,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | [查询和处理圈内举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/circles/{id}/reports`、`/api/circles/{id}/reports/{reportId}` | 圈主或圈管理员 |
 | 同频用户推荐列表（含加权同频度与共同点） | GET | `/api/social/similar-users` | 需登录 |
 | 时光共振聚合列表 | GET | `/api/social/resonances` | 需登录 |
+| 共振卡片内的公开印记 | GET | `/api/social/resonances/posts?kind=LOCATION&label=图书馆&eventDay=2026-11-26` | 需登录，kind 为 LOCATION 或 TOPIC，支持 page、pageSize |
 | 好友/互关用户双人时光线 | GET | `/api/social/dual-timeline/{otherUserId}` | 需登录 |
 | 校园搭子招募列表 / 发布 / 报名参与 | GET / POST | `/api/buddies`、`/api/buddies/{id}/signup` | 需登录 |
 

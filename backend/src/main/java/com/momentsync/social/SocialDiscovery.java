@@ -45,31 +45,32 @@ class SocialDiscovery {
                         pageSize));
     }
 
+    private static final String EVENT_DAY = "CAST(COALESCE(p.event_date,p.created_at) AS DATE)";
+
     @GetMapping("/resonances")
     ApiResponse<?> resonances(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
         users.requireUserId();
         var pagination = new PageRequest(page, pageSize);
-        String day = "CAST(COALESCE(p.event_date,p.created_at) AS DATE)";
         String place =
                 "SELECT 'LOCATION' AS kind,p.campus_location AS label,"
-                        + day
+                        + EVENT_DAY
                         + " AS eventDay,COUNT(*) AS postCount, COUNT(DISTINCT p.user_id) AS"
                         + " userCount FROM post p WHERE p.campus_location IS NOT NULL AND "
                         + PostVisibility.PUBLIC
                         + " GROUP BY p.campus_location,"
-                        + day
+                        + EVENT_DAY
                         + " HAVING COUNT(*)>=2";
         String topic =
                 "SELECT 'TOPIC',t.name,"
-                        + day
+                        + EVENT_DAY
                         + ",COUNT(*),COUNT(DISTINCT p.user_id) FROM post p JOIN post_tag pt ON"
                         + " pt.post_id=p.id JOIN tag t ON t.id=pt.tag_id WHERE t.status='ACTIVE'"
                         + " AND "
                         + PostVisibility.PUBLIC
                         + " GROUP BY t.name,"
-                        + day
+                        + EVENT_DAY
                         + " HAVING COUNT(*)>=2";
         return ApiResponse.success(
                 jdbc.query(
@@ -87,6 +88,31 @@ class SocialDiscovery {
                                         rs.getLong(4),
                                         rs.getLong(5))));
     }
+
+    @GetMapping("/resonances/posts")
+    ApiResponse<?> resonancePosts(
+            @RequestParam String kind, @RequestParam String label,
+            @RequestParam java.time.LocalDate eventDay,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        users.requireUserId();
+        var pagination = new PageRequest(page, pageSize);
+        String source = switch (kind) {
+            case "LOCATION" -> " FROM post p WHERE p.campus_location=:label";
+            case "TOPIC" -> " FROM post p JOIN post_tag pt ON pt.post_id=p.id"
+                    + " JOIN tag t ON t.id=pt.tag_id WHERE t.status='ACTIVE' AND t.name=:label";
+            default -> throw ApiException.invalid("共振类型无效");
+        };
+        String filter = source + " AND " + EVENT_DAY + "=:eventDay AND " + PostVisibility.PUBLIC;
+        var params = Map.of("label", label, "eventDay", eventDay, "now", PostVisibility.now(),
+                "size", pageSize, "offset", pagination.offset());
+        var total = jdbc.queryForObject("SELECT COUNT(*)" + filter, params, Long.class);
+        var items = jdbc.query("SELECT p.id,p.title" + filter + " ORDER BY p.id DESC LIMIT :size OFFSET :offset",
+                params, (rs, n) -> new ResonancePost(rs.getString(1), rs.getString(2)));
+        return ApiResponse.success(new PageResult<>(items, total, page, pageSize));
+    }
+
+    record ResonancePost(String id, String title) {}
 
     @GetMapping("/dual-timeline/{other}")
     ApiResponse<?> timeline(
