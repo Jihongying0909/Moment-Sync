@@ -1,33 +1,36 @@
 package com.momentsync.admin;
 
+import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
-import com.momentsync.web.RequestValues;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class AdminCircles {
-    private final JdbcClient jdbc;
+    private final AdminCircleRepository circles;
 
-    AdminCircles(JdbcClient jdbc) {
-        this.jdbc = jdbc;
+    private final AdminAudit audit;
+
+    AdminCircles(AdminCircleRepository circles, AdminAudit audit) {
+        this.circles = circles;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
-    PageResult<Row> list(String keyword, String status, PageRequest page) {
-        return new AdminPage("FROM circle c JOIN `user` u ON u.id=c.owner_id WHERE 1=1")
-                .filter("status", status, "c.status=:status")
-                .filter("keyword", keyword.isEmpty() ? null : RequestValues.contains(keyword), "c.name LIKE :keyword ESCAPE '!'")
-                .read(jdbc, """
-                        c.id,c.name,c.description,c.category,c.status,u.nickname,
-                        (SELECT COUNT(*) FROM circle_member m WHERE m.circle_id=c.id) AS member_count
-                        """, "c.created_at DESC,c.id DESC", page, (rs, row) -> new Row(rs.getString("id"),
-                        rs.getString("name"), rs.getString("description"), rs.getString("category"),
-                        rs.getString("status"), rs.getString("nickname"), rs.getLong("member_count")));
+    PageResult<AdminCircleRepository.Row> list(String keyword, String status, PageRequest page) {
+        return circles.list(keyword, status, page);
     }
 
-    record Row(String id, String name, String description, String category, String status,
-               String ownerNickname, long memberCount) {}
+    @Transactional
+    AdminStatus updateStatus(long id, String status, long admin) {
+        String previous = circles.lockStatus(id)
+                .orElseThrow(() -> new ApiException(404, 40401, "圈子不存在"));
+        if (!status.equals(previous)) {
+            circles.updateStatus(id, status);
+            audit.record(admin, "CIRCLE_STATUS", "CIRCLE", id, previous + " → " + status);
+        }
+        return new AdminStatus(id, status);
+    }
+
 }
