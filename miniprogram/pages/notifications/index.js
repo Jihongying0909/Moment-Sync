@@ -21,10 +21,15 @@ Page({
 
   async loadNotifications() {
     const { http } = getServices();
+    const currentTab = this.data.activeTab; 
+    
     try {
       let path = '/notifications?page=1&pageSize=20';
-      if (this.data.activeTab) path += `&category=${this.data.activeTab}`;
+      if (currentTab) path += `&category=${currentTab}`;
       const res = await http.request({ path, method: 'GET' });
+
+      if (currentTab !== this.data.activeTab) return;
+      
       this.setData({ notifications: res.items || [] });
     } catch (err) {
       wx.showToast({ title: '加载失败', icon: 'none' });

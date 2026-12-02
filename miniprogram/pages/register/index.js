@@ -17,7 +17,8 @@ Page({
       const res = await http.request({
         path: '/auth/register',
         method: 'POST',
-        data: { username, password, nickname }
+        data: { username, password, nickname },
+        authRequired: false
       });
       
       if (auth.saveLogin) {

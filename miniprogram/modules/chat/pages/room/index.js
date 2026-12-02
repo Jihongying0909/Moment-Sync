@@ -52,9 +52,12 @@ Page({
     const { ws } = getServices();
     
     this.statusListener = ws.onStatus((res) => {
+      const oldState = this.data.status; 
+      
       this.setData({ status: res.state });
-      if (res.state === 'closed') {
-        wx.showToast({ title: '无法连接聊天服务器', icon: 'none' });
+      
+      if (res.state === 'connected' && oldState !== 'connected') {
+        this.loadHistory(); 
       }
     });
 

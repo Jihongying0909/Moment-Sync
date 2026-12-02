@@ -6,16 +6,24 @@ Page({
     tagList: [], selectedTagIds: [], submitting: false
   },
 
-  onLoad() {
-    const { auth } = getServices();
-    const user = auth.getUser() || {};
-    this.setData({
-      nickname: user.nickname || '',
-      bio: user.bio || '',
-      avatarUrl: user.avatarUrl || '',
-      selectedTagIds: (user.interests || []).map(t => String(t.id))
-    });
-    this.loadTags();
+  async onLoad() {
+    const { http } = getServices();
+    wx.showLoading({ title: '加载中...' });
+    try {
+      // 进页面先拉取最新、最全的用户数据
+      const user = await http.request({ path: '/users/me', method: 'GET' });
+      this.setData({
+        nickname: user.nickname || '',
+        bio: user.bio || '',
+        avatarUrl: user.avatarUrl || '',
+        selectedTagIds: (user.interests || []).map(t => String(t.id))
+      });
+      this.loadTags();
+    } catch (err) {
+      wx.showToast({ title: '加载资料失败', icon: 'none' });
+    } finally {
+      wx.hideLoading();
+    }
   },
 
   async loadTags() {
