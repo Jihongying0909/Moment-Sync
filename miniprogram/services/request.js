@@ -133,7 +133,7 @@ function createHttpClient(deps = {}) {
     });
   }
 
-  function uploadImage(filePath, fieldName = 'file') {
+  function uploadImage(filePath, fieldName = 'file', purpose = 'GENERAL') {
     return Promise.resolve().then(() => {
       const cleanPath = String(filePath || '').trim();
       if (!cleanPath) {
@@ -150,6 +150,7 @@ function createHttpClient(deps = {}) {
           url: `${baseUrl}/files/images`,
           filePath: cleanPath,
           name: fieldName,
+          formData: { purpose },
           timeout: 60000,
           header: { Authorization: `Bearer ${token}` },
           success(res) {

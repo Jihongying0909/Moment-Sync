@@ -89,7 +89,7 @@ class PostIntegrationTest {
     }
 
     @Test
-    void acceptsTextOnlyPostAndUsesTrustedAuthorAndVisibility() throws Exception {
+    void acceptsTextOnlyPostWithChosenVisibilityAndTrustedAuthor() throws Exception {
         var body = draft().put("userId", 3).put("status", "OFFLINE").put("visibility", "PRIVATE");
         var created = data(publish(body).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.author.id").value("2"))
@@ -98,7 +98,7 @@ class PostIntegrationTest {
         assertThat(created.get("mood").isNull()).isTrue();
         assertThat(created.get("campusLocation").isNull()).isTrue();
         String id = created.get("id").asText();
-        assertThat(jdbc.queryForObject("SELECT visibility FROM post WHERE id=?", String.class, id)).isEqualTo("PUBLIC");
+        assertThat(jdbc.queryForObject("SELECT visibility FROM post WHERE id=?", String.class, id)).isEqualTo("PRIVATE");
         assertThat(jdbc.queryForObject("SELECT status FROM post WHERE id=?", String.class, id)).isEqualTo("PUBLISHED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_media WHERE post_id=?", Long.class, id)).isZero();
         detail(id).andExpect(status().isOk());

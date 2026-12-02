@@ -149,7 +149,7 @@ class Week2SocialIntegrationTest {
         as(2, get("/api/social/resonances"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isNotEmpty());
-        as(2, get("/api/posts/5")).andExpect(status().isNotFound());
+        as(2, get("/api/posts/5")).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40303));
     }
 
     @Test

@@ -1,8 +1,13 @@
 const api = require('../../services/client');
+const week2 = require('../../../post/services/week2-model');
 Component({
-  properties: { postId: { type: String, value: '', observer: 'onPostChange' } },
+  properties: {
+    postId: { type: String, value: '', observer: 'onPostChange' },
+    currentUserId: { type: String, value: '' }
+  },
   data: { items: [], total: 0, page: 0, content: '', loading: false, sending: false,
-    error: '', submitError: '', hasMore: false, loaded: false },
+    error: '', submitError: '', hasMore: false, loaded: false,
+    replyingTo: null },
   lifetimes: {
     attached() { this._ready = true; this.onPostChange(); },
     detached() {
@@ -32,7 +37,11 @@ Component({
         if (generation !== this._generation) return;
         // 分页期间有新评论时，offset 可能重叠；按 ID 去重。
         const merged = page === 1 ? result.items : this.data.items.concat(result.items);
-        const items = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index);
+        const rawItems = merged.filter((item, index) => merged.findIndex(other => other.id === item.id) === index);
+        // 兼容旧测试 stub：week2 未注入时保留原始评论结构。
+        const items = typeof week2.normalizeComments === 'function'
+          ? week2.normalizeComments(rawItems)
+          : rawItems;
         this.setData({ items, total: result.total, page, loaded: true, hasMore: page * result.pageSize < result.total });
         this.triggerEvent('countchange', { total: result.total, loaded: true });
       } catch (error) {
@@ -55,9 +64,14 @@ Component({
       const submitToken = this._submitToken = (this._submitToken || 0) + 1;
       this.setData({ sending: true, submitError: '' });
       try {
-        await api.publish(postId, content);
+        const replyTo = this.data.replyingTo;
+        if (replyTo) {
+          await api.reply(postId, content, replyTo.id, replyTo.authorId);
+        } else {
+          await api.publish(postId, content);
+        }
         if (postId !== this.data.postId || generation !== this._generation) return;
-        this.setData({ content: '' });
+        this.setData({ content: '', replyingTo: null });
         this.triggerEvent('submitted', { postId });
         wx.showToast({ title: '评论已送达', icon: 'success' });
         await this.refresh();
@@ -66,6 +80,43 @@ Component({
       } finally {
         if (submitToken === this._submitToken) this.setData({ sending: false });
       }
+    },
+    onReply(event) {
+      const dataset = event.currentTarget.dataset || {};
+      const item = (this.data.items || []).find(entry => entry.id === String(dataset.id || ''));
+      if (!item || item.parentCommentId) return;
+      this.setData({
+        replyingTo: { id: item.id, authorId: item.author.id, name: item.author.nickname },
+        content: '', submitError: ''
+      });
+    },
+    onCancelReply() {
+      this.setData({ replyingTo: null, submitError: '' });
+    },
+    async onDeleteComment(event) {
+      if (this.data.sending) return;
+      const commentId = String((event.currentTarget.dataset || {}).id || '');
+      if (!commentId) return;
+      const generation = this._generation;
+      const self = this;
+      wx.showModal({
+        title: '删除评论',
+        content: '确认删除这条评论吗？',
+        confirmColor: '#c0392b',
+        success(res) {
+          if (!res.confirm) return;
+          api.deleteComment(commentId).then(() => {
+            if (generation === self._generation) {
+              wx.showToast({ title: '已删除', icon: 'success' });
+              return self.refresh();
+            }
+          }).catch(error => wx.showToast({ title: error.message, icon: 'none' }));
+        }
+      });
+    },
+    onReportComment(event) {
+      const commentId = String((event.currentTarget.dataset || {}).id || '');
+      if (commentId) this.triggerEvent('report', { commentId });
     }
   }
 });
