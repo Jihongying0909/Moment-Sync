@@ -13,6 +13,7 @@ import com.momentsync.web.ApiException;
 import com.momentsync.web.AuthorResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import com.momentsync.web.RequestValues;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,27 +55,24 @@ class AdminRepository {
     }
 
     @Transactional(readOnly = true)
-    PageResult<PostRow> posts(String visibility, String status, PageRequest page) {
-        Map<String, Object> filters = new HashMap<>();
-        String where = " WHERE " + POST_SCOPE;
-        if (visibility != null) {
-            filters.put("visibility", visibility);
-            where += " AND p.visibility = :visibility";
-        }
-        if (status != null) {
-            filters.put("status", status);
-            where += " AND p.status = :status";
-        }
-        long total = jdbc.sql("SELECT COUNT(*) FROM post p" + where).params(filters).query(Long.class).single();
-        var items = jdbc.sql("""
-                        SELECT p.id, p.title, p.user_id, p.visibility, p.status, p.created_at, u.nickname, u.avatar_url
-                        FROM post p JOIN `user` u ON u.id = p.user_id
-                        """ + where + " ORDER BY p.created_at DESC, p.id DESC LIMIT :limit OFFSET :offset")
-                .params(filters).param("limit", page.pageSize()).param("offset", page.offset())
-                .query((rs, row) -> new PostRow(rs.getString("id"), rs.getString("title"), author(rs),
-                        rs.getString("visibility"), rs.getString("status"), createdAt(rs)))
-                .list();
-        return new PageResult<>(items, total, page.page(), page.pageSize());
+    PageResult<PostRow> posts(AdminPostQuery query) {
+        return new AdminPage("""
+                FROM post p JOIN `user` u ON u.id=p.user_id
+                WHERE p.visibility IN ('PUBLIC','CONNECTIONS','PRIVATE') AND p.status IN ('PUBLISHED','OFFLINE')
+                """)
+                .filter("visibility", query.visibility(), "p.visibility=:visibility")
+                .filter("status", query.status(), "p.status=:status")
+                .filter("authorId", query.authorId(), "p.user_id=:authorId")
+                .filter("circleId", query.circleId(), "p.circle_id=:circleId")
+                .filter("mediaType", query.mediaType(), AdminPostData.MEDIA_TYPE + "=:mediaType")
+                .filter("keyword", query.keyword().isEmpty() ? null : RequestValues.contains(query.keyword()),
+                        "(p.title LIKE :keyword ESCAPE '!' OR p.content LIKE :keyword ESCAPE '!')")
+                .filter("createdFrom", query.createdFrom(), "CAST(p.created_at AS DATE)>=:createdFrom")
+                .filter("createdTo", query.createdTo(), "CAST(p.created_at AS DATE)<=:createdTo")
+                .read(jdbc, "p.id,p.title,p.user_id,p.visibility,p.status,p.created_at,u.nickname,u.avatar_url",
+                        "p.created_at DESC,p.id DESC", query.page(),
+                        (rs, row) -> new PostRow(rs.getString("id"), rs.getString("title"), author(rs),
+                                rs.getString("visibility"), rs.getString("status"), createdAt(rs)));
     }
 
     PostDetail post(long id) {

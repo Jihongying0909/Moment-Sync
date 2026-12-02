@@ -1,6 +1,7 @@
 package com.momentsync.admin;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonParser;
@@ -14,6 +15,7 @@ import com.momentsync.web.RequestValues;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -63,15 +65,14 @@ class AdminController {
 
     @GetMapping("/posts")
     ApiResponse<PageResult<AdminRepository.PostRow>> posts(@RequestParam(required = false) String visibility,
-            @RequestParam(required = false) String status, @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "20") int pageSize) {
-        if (visibility != null && !visibility.equals("PUBLIC") && !visibility.equals("PRIVATE")) {
-            throw ApiException.invalid("可见性须为 PUBLIC 或 PRIVATE");
-        }
-        if (status != null && !status.equals("PUBLISHED") && !status.equals("OFFLINE")) {
-            throw ApiException.invalid("印记状态须为 PUBLISHED 或 OFFLINE");
-        }
-        return ApiResponse.success(admin.posts(visibility, status, new PageRequest(page, pageSize)));
+            @RequestParam(required = false) String status, @RequestParam(defaultValue = "") String keyword,
+            @RequestParam(required = false) Long authorId, @RequestParam(required = false) Long circleId,
+            @RequestParam(required = false) String mediaType,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(admin.posts(new AdminPostQuery(visibility, status, keyword, authorId, circleId,
+                mediaType, createdFrom, createdTo, new PageRequest(page, pageSize))));
     }
 
     @GetMapping("/posts/{id}")
