@@ -231,10 +231,16 @@ function normalizeResonances(raw) {
     var title = text(firstValue(item.title, item.summary, item.label));
     if (!title) continue;
     var count = Number(firstValue(item.count, item.memberCount, item.postCount));
+    // 后端 /social/resonances 返回 {kind,label,eventDay,postCount,userCount}，
+    // 无 postIds；保留 label/kind/eventDay 供前端降级到聚合检索列表。
+    var eventDay = normalizeDate(firstValue(item.eventDay, item.event_date, item.date));
     result.push({
       id: idString(item.id),
       title: title,
       count: isFinite(count) && count > 0 ? Math.floor(count) : 0,
+      kind: text(firstValue(item.kind, item.type)) || 'LOCATION',
+      label: text(firstValue(item.label, item.name)) || title,
+      eventDay: eventDay || '',
       postIds: Array.isArray(item.postIds) ? item.postIds.map(idString).filter(Boolean) : []
     });
   }
