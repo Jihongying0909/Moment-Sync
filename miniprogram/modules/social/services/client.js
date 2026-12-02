@@ -1,0 +1,21 @@
+const { getServices } = require('../../../app');
+const request = (path, options = {}) => getServices().http.request({ path, method: options.method || 'GET', data: options.data, authRequired: true });
+const id = (value) => encodeURIComponent(String(value));
+module.exports = {
+  listCircles: () => request('/circles'),
+  getCircle: (circleId) => request(`/circles/${id(circleId)}`),
+  createCircle: (data) => request('/circles', { method: 'POST', data }),
+  updateCircle: (circleId, data) => request(`/circles/${id(circleId)}`, { method: 'PUT', data }),
+  joinCircle: (circleId) => request(`/circles/${id(circleId)}/members`, { method: 'POST' }),
+  leaveCircle: (circleId) => request(`/circles/${id(circleId)}/members/me`, { method: 'DELETE' }),
+  pinPost: (circleId, postId, pinned) => request(`/circles/${id(circleId)}/posts/${id(postId)}/pin`, { method: 'PUT', data: { pinned } }),
+  removePost: (circleId, postId) => request(`/circles/${id(circleId)}/posts/${id(postId)}`, { method: 'DELETE' }),
+  listTopics: () => request('/topics'),
+  getTopic: (tagId) => request(`/topics/${id(tagId)}`),
+  listBuddies: () => request('/buddies'),
+  getBuddy: (buddyId) => request(`/buddies/${id(buddyId)}`),
+  createBuddy: (data) => request('/buddies', { method: 'POST', data }),
+  signupBuddy: (buddyId, message) => request(`/buddies/${id(buddyId)}/signups`, { method: 'POST', data: { message } }),
+  listSimilarUsers: () => request('/social/similar-users'),
+  getDualTimeline: (userId) => request(`/social/dual-timeline/${id(userId)}`)
+};
