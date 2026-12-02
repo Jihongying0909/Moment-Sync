@@ -9,8 +9,11 @@ import org.springframework.stereotype.Component;
 class PostImageVisibility {
     private final JdbcClient jdbc;
 
-    PostImageVisibility(JdbcClient jdbc) {
+    private final ImageStorage storage;
+
+    PostImageVisibility(JdbcClient jdbc, ImageStorage storage) {
         this.jdbc = jdbc;
+        this.storage = storage;
     }
 
     void requireReadable(String name) {
@@ -25,8 +28,9 @@ class PostImageVisibility {
                 """).param("name", "%" + name + "%").param("now", PostVisibility.now()).query(rs -> {
                     boolean associated = false;
                     while (rs.next()) {
-                        if (name.equals(LocalImageReference.name(rs.getString("media_url")))) {
-                            if (rs.getBoolean("readable")) return true;
+                        String reference = rs.getString("media_url");
+                        if (name.equals(LocalImageReference.name(reference))) {
+                            if (rs.getBoolean("readable") && name.equals(storage.localFileName(reference))) return true;
                             associated = true;
                         }
                     }

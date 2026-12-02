@@ -1,5 +1,6 @@
 package com.momentsync.admin;
 
+import com.momentsync.media.ImageReviewPreview;
 import com.momentsync.moderation.ModeratedContent;
 import com.momentsync.web.ApiException;
 import org.springframework.stereotype.Service;
@@ -10,9 +11,19 @@ class AdminPostService {
     private final ModeratedContent posts;
     private final AdminAudit audit;
 
-    AdminPostService(ModeratedContent posts, AdminAudit audit) {
+    private final AdminRepository admin;
+    private final ImageReviewPreview preview;
+
+    AdminPostService(ModeratedContent posts, AdminAudit audit, AdminRepository admin, ImageReviewPreview preview) {
         this.posts = posts;
         this.audit = audit;
+        this.admin = admin;
+        this.preview = preview;
+    }
+
+    AdminRepository.PostDetail detail(long id) {
+        var post = admin.post(id);
+        return post.withImageUrl(preview.forAdminDetail(post.imageUrl()));
     }
 
     @Transactional

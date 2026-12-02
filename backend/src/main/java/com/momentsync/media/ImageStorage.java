@@ -75,6 +75,27 @@ public class ImageStorage {
         return publicBaseUrl + LocalImageReference.ROUTE + name;
     }
 
+    String localFileName(String url) {
+        String name = LocalImageReference.name(url);
+        if (name == null) return null;
+        String path = LocalImageReference.path(url);
+        String rootRoute = LocalImageReference.ROUTE + name;
+        String configuredRoute = LocalImageReference.path(publicBaseUrl + rootRoute);
+        if (!rootRoute.equals(path) && !configuredRoute.equals(path)) return null;
+
+        var reference = URI.create(url);
+        if (reference.getScheme() == null && reference.getRawAuthority() == null) return name;
+        var origin = URI.create(publicBaseUrl);
+        return origin.getScheme().equalsIgnoreCase(reference.getScheme())
+                && origin.getHost().equalsIgnoreCase(reference.getHost())
+                && effectivePort(origin) == effectivePort(reference) ? name : null;
+    }
+
+    private static int effectivePort(URI uri) {
+        if (uri.getPort() >= 0) return uri.getPort();
+        return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
+    }
+
     public Path find(String name) {
         if (!LocalImageReference.validName(name)) {
             throw missing();

@@ -22,7 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 class AdminRepository {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String USER_SCOPE = "role = 'USER' AND status IN ('ACTIVE', 'DISABLED')";
-    private static final String POST_SCOPE = "p.visibility IN ('PUBLIC', 'PRIVATE')"
+    private static final String POST_SCOPE = "p.visibility IN ('PUBLIC', 'CONNECTIONS', 'PRIVATE')"
             + " AND p.status IN ('PUBLISHED', 'OFFLINE')";
 
     private final JdbcClient jdbc;
@@ -147,7 +147,11 @@ class AdminRepository {
 
     record PostDetail(String id, String title, AuthorResponse author, String visibility, String status,
                       String createdAt, String content, String imageUrl, List<TagRow> tags, String mood,
-                      String campusLocation) {}
+                      String campusLocation) {
+        PostDetail withImageUrl(String preview) {
+            return new PostDetail(id, title, author, visibility, status, createdAt, content, preview, tags, mood, campusLocation);
+        }
+    }
 
     record TagRow(String id, String name) {}
 

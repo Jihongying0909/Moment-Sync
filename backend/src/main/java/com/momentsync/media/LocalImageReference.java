@@ -12,16 +12,20 @@ final class LocalImageReference {
     private LocalImageReference() {}
 
     static String name(String reference) {
+        String path = path(reference);
+        if (path == null) return null;
+        int start = path.lastIndexOf(ROUTE);
+        if (start < 0) return null;
+        String name = path.substring(start + ROUTE.length());
+        return validName(name) ? name : null;
+    }
+
+    static String path(String reference) {
         if (reference == null) return null;
         try {
             String path = URI.create(reference).getPath();
-            if (path == null) return null;
             // Decode percent escapes before resolving dot segments, just as when resolving the file route.
-            String normalized = new URI(null, null, path, null).normalize().getPath();
-            int start = normalized.lastIndexOf(ROUTE);
-            if (start < 0) return null;
-            String name = normalized.substring(start + ROUTE.length());
-            return validName(name) ? name : null;
+            return path == null ? null : new URI(null, null, path, null).normalize().getPath();
         } catch (IllegalArgumentException | URISyntaxException ignored) {
             return null;
         }

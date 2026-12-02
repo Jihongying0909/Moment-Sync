@@ -78,7 +78,7 @@ class AdminController {
     @GetMapping("/posts/{id}")
     ApiResponse<AdminRepository.PostDetail> post(@PathVariable long id) {
         requirePositiveId(id);
-        return ApiResponse.success(admin.post(id));
+        return ApiResponse.success(postService.detail(id));
     }
 
     @PatchMapping("/posts/{id}/status")

@@ -121,12 +121,16 @@ class ConfigMediaIntegrationTest {
         int fileName = path.lastIndexOf('/') + 1;
         String reference = path.substring(0, fileName) + String.format("%%%02X", (int) path.charAt(fileName))
                 + path.substring(fileName + 1) + "?v=1#preview";
-        jdbc.update("INSERT INTO post_media(post_id,media_url) VALUES (1,?)", reference);
+        jdbc.update("INSERT INTO post_media(post_id,media_url) VALUES (1,?),(2,?),(2,?)",
+                reference, "https://unrelated.example.test" + path, "/unrelated" + path);
         mvc.perform(get(path)).andExpect(status().isOk());
         mvc.perform(patch("/api/admin/posts/1/status").header("Authorization", "Bearer " + tokens.issue(1))
                         .contentType("application/json").content("{\"status\":\"OFFLINE\"}"))
                 .andExpect(status().isOk());
         mvc.perform(get(path)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/posts/1").header("Authorization", "Bearer " + tokens.issue(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.imageUrl").value(org.hamcrest.Matchers.startsWith("data:image/png;base64,")));
     }
 
     @Test void rejectsMissingMultipleEmptyFakeAndUnsupportedFiles() throws Exception {
