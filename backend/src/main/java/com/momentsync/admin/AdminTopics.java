@@ -54,6 +54,29 @@ class AdminTopics {
         return find(id);
     }
 
+    @Transactional
+    Row edit(long id, AdminTopicInput input, long admin) {
+        var previous = lock(id);
+        if (!previous.name().equals(input.name()) || !Objects.equals(previous.description(), input.description())) {
+            try {
+                jdbc.sql("UPDATE tag SET name=:name,description=:description WHERE id=:id")
+                        .param("name", input.name()).param("description", input.description()).param("id", id).update();
+            } catch (DuplicateKeyException exception) {
+                throw nameTaken();
+            }
+            audit.record(admin, "TOPIC_UPDATE", "TOPIC", id, "修改话题");
+        }
+        return find(id);
+    }
+
+    private State lock(long id) {
+        return jdbc.sql("SELECT name,description,status FROM tag WHERE id=:id FOR UPDATE")
+                .param("id", id).query((rs, row) -> new State(rs.getString("name"), rs.getString("description"),
+                        rs.getString("status"))).optional().orElseThrow(() -> new ApiException(404, 40401, "话题不存在"));
+    }
+
+    private record State(String name, String description, String status) {}
+
     private Row find(long id) {
         return jdbc.sql("SELECT " + SUMMARY + " FROM tag t WHERE t.id=:id")
                 .param("now", PostVisibility.now()).param("id", id).query(AdminTopics::row).single();

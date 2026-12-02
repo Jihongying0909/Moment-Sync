@@ -9,7 +9,9 @@ import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import com.momentsync.web.RequestValues;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,5 +41,11 @@ class AdminTopicController {
     @PostMapping
     ApiResponse<AdminTopics.Row> create(@RequestBody JsonNode body) {
         return ApiResponse.success(topics.create(AdminTopicInput.from(body), currentUser.requireUserId()));
+    }
+
+    @PutMapping("/{id}")
+    ApiResponse<AdminTopics.Row> edit(@PathVariable long id, @RequestBody JsonNode body) {
+        return ApiResponse.success(topics.edit(RequestValues.positiveId(id), AdminTopicInput.from(body),
+                currentUser.requireUserId()));
     }
 }
