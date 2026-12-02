@@ -32,6 +32,13 @@ public class CircleService {
         return circles.activeMemberRole(CommunityQuery.positiveId(circleId), CommunityQuery.positiveId(userId));
     }
 
+    public void checkManager(long circleId, long userId) {
+        if (!isActive(circleId)) throw notFound();
+        if (activeMemberRole(circleId, userId).filter(CircleRole::canManage).isEmpty()) {
+            throw new ApiException(403, 40301, "需要圈主或圈管理员权限");
+        }
+    }
+
     /** 在印记发布或编辑的写事务中先锁圈子和成员，再锁印记。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public void requireActiveMember(long circleId, long userId) {

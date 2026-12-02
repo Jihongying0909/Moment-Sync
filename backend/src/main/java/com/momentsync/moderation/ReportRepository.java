@@ -78,7 +78,7 @@ class ReportRepository {
         return Objects.requireNonNull(key.getKey()).longValue();
     }
 
-    PageResult<ReportRow> list(ReportFilter filter) {
+    PageResult<ReportRow> list(ReportFilter filter, Long circleId, Long viewer) {
 
         var parameters = new HashMap<String, Object>();
         String where = " WHERE 1=1 ";
@@ -90,6 +90,13 @@ class ReportRepository {
             where += " AND r.target_type=:type";
             parameters.put("type", filter.targetType());
         }
+        if (circleId != null) {
+            where += " AND r.circle_id=:circleId AND p.circle_id=:circleId"
+                    + " AND (r.target_type='POST' OR c.status='PUBLISHED') AND " + PostVisibility.FOR_VIEWER;
+            parameters.put("circleId", circleId);
+            parameters.put("viewer", viewer);
+            parameters.put("now", PostVisibility.now());
+        }
         var page = filter.page();
         long total = jdbc.sql("SELECT COUNT(*) " + TARGETS + where).params(parameters).query(Long.class).single();
         var items = jdbc.sql("""
@@ -97,13 +104,13 @@ class ReportRepository {
                        CASE WHEN r.target_type='POST' THEN p.content ELSE c.content END AS target_content
                 """ + TARGETS + where + " ORDER BY r.created_at DESC,r.id DESC LIMIT :limit OFFSET :offset")
                 .params(parameters).param("limit", page.pageSize()).param("offset", page.offset())
-                .query((rs, row) -> row(rs)).list();
+                .query((rs, row) -> row(rs, circleId != null)).list();
         return new PageResult<>(items, total, page.page(), page.pageSize());
     }
 
-    private static ReportRow row(ResultSet rs) throws SQLException {
-        return new ReportRow(rs.getString("id"), rs.getString("reporter_id"),
-                rs.getString("reporter_nickname"), rs.getString("target_type"),
+    private static ReportRow row(ResultSet rs, boolean circleOnly) throws SQLException {
+        return new ReportRow(rs.getString("id"), circleOnly ? null : rs.getString("reporter_id"),
+                circleOnly ? null : rs.getString("reporter_nickname"), rs.getString("target_type"),
                 rs.getString("target_id"), rs.getString("circle_id"), rs.getString("target_title"),
                 rs.getString("target_content"), rs.getString("reason_detail"), rs.getString("status"),
                 rs.getString("handler_id"), rs.getString("handle_note"), time(rs, "handled_at"), time(rs, "created_at"));

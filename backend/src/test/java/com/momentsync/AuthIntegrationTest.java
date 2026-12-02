@@ -105,6 +105,30 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void circleReportsHideReporterIdentityAndEnforceCurrentCircleScope() throws Exception {
+        jdbc.update("INSERT INTO circle(id,name,owner_id) VALUES (21,'举报圈',2),(22,'外圈',3)");
+        jdbc.update("INSERT INTO circle_member(circle_id,user_id,role) VALUES (21,2,'OWNER'),(21,3,'MEMBER'),(22,3,'OWNER')");
+        jdbc.update("UPDATE post SET circle_id=21 WHERE id=1");
+        jdbc.update("""
+                INSERT INTO content_report (id,reporter_id,target_type,target_id,circle_id,reason_category)
+                VALUES (51,3,'POST',1,21,'OTHER')
+                """);
+        String member = "Bearer " + tokens.issue(3);
+        String owner = "Bearer " + tokens.issue(2);
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, member))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/circles/22/reports").header(HttpHeaders.AUTHORIZATION, member))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value("51"))
+                .andExpect(jsonPath("$.data.items[0].reporterId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].reporterNickname").doesNotExist());
+        jdbc.update("UPDATE post SET circle_id=22 WHERE id=1");
+        mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+    }
+
+    @Test
     void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
         String owner = "Bearer " + tokens.issue(2);
         String user = "Bearer " + tokens.issue(3);

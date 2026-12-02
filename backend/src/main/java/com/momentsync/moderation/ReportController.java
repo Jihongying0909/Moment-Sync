@@ -6,6 +6,7 @@ import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -34,5 +35,13 @@ class ReportController {
             @RequestParam(required = false) String targetType, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
         return ApiResponse.success(reports.list(ReportFilter.from(status, targetType, page, pageSize)));
+    }
+
+    @GetMapping("/api/circles/{circleId}/reports")
+    ApiResponse<PageResult<ReportRow>> circleReports(@PathVariable long circleId,
+            @RequestParam(required = false) String status, @RequestParam(required = false) String targetType,
+            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(reports.listInCircle(circleId, currentUser.requireUserId(),
+                ReportFilter.from(status, targetType, page, pageSize)));
     }
 }

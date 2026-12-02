@@ -2,6 +2,7 @@ package com.momentsync.moderation;
 
 import java.util.Objects;
 
+import com.momentsync.circle.CircleService;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.PageResult;
 import org.springframework.stereotype.Service;
@@ -12,8 +13,11 @@ import org.springframework.transaction.annotation.Transactional;
 class ReportService {
     private final ReportRepository reports;
 
-    ReportService(ReportRepository reports) {
+    private final CircleService circles;
+
+    ReportService(ReportRepository reports, CircleService circles) {
         this.reports = reports;
+        this.circles = circles;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -34,7 +38,13 @@ class ReportService {
 
     @Transactional(readOnly = true)
     PageResult<ReportRow> list(ReportFilter filter) {
-        return reports.list(filter);
+        return reports.list(filter, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    PageResult<ReportRow> listInCircle(long circleId, long viewer, ReportFilter filter) {
+        circles.checkManager(circleId, viewer);
+        return reports.list(filter, circleId, viewer);
     }
 
     record Submitted(String id, String status) {}
