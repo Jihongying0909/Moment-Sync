@@ -49,8 +49,8 @@ public class PostRepository {
         PageRequest pagination = query.pagination();
         var params = new MapSqlParameterSource("limit", pagination.pageSize())
                 .addValue("offset", pagination.offset());
-        params.addValue("viewer", viewer);
-        String where = " WHERE " + PostVisibility.VISIBLE;
+        params.addValue("viewer", viewer).addValue("now", PostVisibility.now());
+        String where = " WHERE " + PostVisibility.FOR_VIEWER;
         if (!query.keyword().isEmpty()) {
             // 将通配符和转义符视为普通文字。
             String literal = query.keyword().replace("!", "!!").replace("%", "!%").replace("_", "!_");
@@ -112,7 +112,7 @@ public class PostRepository {
             default -> throw ApiException.invalid("未知排序方式");
         };
         switch (tab) {
-            case "following" -> where += " AND " + PostVisibility.FOLLOWING;
+            case "following" -> where += " AND " + "EXISTS (SELECT 1 FROM user_follow f WHERE f.follower_id=:viewer AND f.followee_id=p.user_id)";
             case "circle" -> where += " AND EXISTS (SELECT 1 FROM circle_member cm JOIN circle c ON c.id=cm.circle_id WHERE c.status='ACTIVE' AND cm.circle_id=p.circle_id AND cm.user_id=:viewer)";
             case "hot" -> order = "((SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id) + "
                     + "(SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.status='PUBLISHED') + p.rating_count) DESC,";
@@ -141,11 +141,11 @@ public class PostRepository {
     }
 
     PageResult<PostResponse> saved(long viewer, String type, PageRequest page) {
-        var params = new MapSqlParameterSource("viewer",viewer).addValue("type",type)
+        var params = new MapSqlParameterSource("viewer",viewer).addValue("type",type).addValue("now", PostVisibility.now())
                 .addValue("limit",page.pageSize()).addValue("offset",page.offset());
         String predicate = type.equals("REACTIONS") ? "r.reaction_type<>'FAVORITE'" : "r.reaction_type=:type";
         String subquery = " FROM post_reaction r WHERE r.post_id=p.id AND r.user_id=:viewer AND " + predicate;
-        String where = " WHERE " + PostVisibility.VISIBLE + " AND EXISTS (SELECT 1" + subquery + ")";
+        String where = " WHERE " + PostVisibility.FOR_VIEWER + " AND EXISTS (SELECT 1" + subquery + ")";
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM post p" + where,params,Long.class);
         var rows = readPosts(where + " ORDER BY (SELECT MAX(r.created_at)" + subquery
                 + ") DESC,p.id DESC LIMIT :limit OFFSET :offset",params);
@@ -153,7 +153,7 @@ public class PostRepository {
     }
 
     PostResponse findVisible(long postId, long viewer) {
-        return readPosts(" WHERE p.id=:id AND " + PostVisibility.VISIBLE, new MapSqlParameterSource("id", postId).addValue("viewer", viewer))
+        return readPosts(" WHERE p.id=:id AND " + PostVisibility.FOR_VIEWER, new MapSqlParameterSource("id", postId).addValue("viewer", viewer).addValue("now", PostVisibility.now()))
                 .stream().findFirst().orElseThrow(() -> new ApiException(404, 40401, "印记不存在或已不可见"));
     }
 
@@ -217,8 +217,8 @@ public class PostRepository {
 
     public long visibleAuthor(long postId, long viewer, boolean lock) {
         var found = jdbc.queryForList("SELECT p.user_id FROM post p WHERE p.id=:id AND "
-                        + PostVisibility.VISIBLE + (lock ? " FOR UPDATE" : ""),
-                Map.of("id", postId, "viewer", viewer), Long.class);
+                        + PostVisibility.FOR_VIEWER + (lock ? " FOR UPDATE" : ""),
+                Map.of("id", postId, "viewer", viewer, "now", PostVisibility.now()), Long.class);
         if (found.isEmpty()) throw new ApiException(404, 40401, "印记不存在或已不可见");
         return found.get(0);
     }

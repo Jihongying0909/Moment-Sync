@@ -78,7 +78,7 @@ class SocialDiscovery {
                                 + topic
                                 + " ORDER BY eventDay DESC,postCount DESC,kind,label LIMIT :size"
                                 + " OFFSET :offset",
-                        Map.of("size", pageSize, "offset", pagination.offset()),
+                        Map.of("now", PostVisibility.now(), "size", pageSize, "offset", pagination.offset()),
                         (rs, n) ->
                                 new Resonance(
                                         rs.getString(1),
@@ -100,6 +100,7 @@ class SocialDiscovery {
         var pagination = new PageRequest(page, pageSize);
         var params =
                 Map.of(
+                        "now", PostVisibility.now(),
                         "viewer",
                         viewer,
                         "other",
@@ -116,13 +117,13 @@ class SocialDiscovery {
                     + " eventId,p.title title FROM comment x JOIN post p ON p.id=x.post_id WHERE "
                         + pair
                         + " AND x.status='PUBLISHED' AND "
-                        + PostVisibility.VISIBLE;
+                        + PostVisibility.FOR_VIEWER;
         String reactions =
                 "SELECT x.reaction_type,x.created_at,x.user_id,p.id,x.id,p.title FROM post_reaction"
                     + " x JOIN post p ON p.id=x.post_id WHERE "
                         + pair
                         + " AND x.reaction_type<>'FAVORITE' AND "
-                        + PostVisibility.VISIBLE;
+                        + PostVisibility.FOR_VIEWER;
         String follows =
                 "SELECT 'FOLLOW',created_at,follower_id,NULL,follower_id,'关注' FROM user_follow"
                     + " WHERE (follower_id=:viewer AND followee_id=:other) OR (follower_id=:other"

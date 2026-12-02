@@ -48,7 +48,9 @@ public class SimilarityService {
     }
 
     private List<Match> matches(long viewer, List<Long> participants) {
-        var params = Map.of("participants", participants);
+        Map<String, Object> params = new HashMap<>();
+        params.put("now", PostVisibility.now());
+        if (!participants.isEmpty()) params.put("participants", participants);
         var profiles = new LinkedHashMap<Long, Profile>();
         jdbc.query(
                 "SELECT id,nickname FROM `user` WHERE status='ACTIVE'"
@@ -63,40 +65,40 @@ public class SimilarityService {
         load(
                 profiles,
                 Feature.TAG,
-                participants, "i.user_id",
+                params, "i.user_id",
                 "SELECT i.user_id,t.name FROM user_interest_tag i JOIN tag t ON t.id=i.tag_id WHERE"
                     + " t.status='ACTIVE'");
         load(
                 profiles,
                 Feature.TAG,
-                participants, "p.user_id",
+                params, "p.user_id",
                 "SELECT p.user_id,t.name FROM post p JOIN post_tag x ON x.post_id=p.id JOIN tag t"
                     + " ON t.id=x.tag_id WHERE t.status='ACTIVE' AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.CIRCLE,
-                participants, "m.user_id",
+                params, "m.user_id",
                 "SELECT m.user_id,c.name FROM circle_member m JOIN circle c ON c.id=m.circle_id"
                     + " WHERE c.status='ACTIVE'");
         load(
                 profiles,
                 Feature.LOCATION,
-                participants, "p.user_id",
+                params, "p.user_id",
                 "SELECT p.user_id,p.campus_location FROM post p WHERE p.campus_location IS NOT NULL"
                     + " AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.INTERACTION,
-                participants, "c.user_id",
+                params, "c.user_id",
                 "SELECT c.user_id,p.id FROM comment c JOIN post p ON p.id=c.post_id WHERE"
                     + " c.status='PUBLISHED' AND "
                         + PostVisibility.PUBLIC);
         load(
                 profiles,
                 Feature.INTERACTION,
-                participants, "r.user_id",
+                params, "r.user_id",
                 "SELECT r.user_id,p.id FROM post_reaction r JOIN post p ON p.id=r.post_id WHERE"
                     + " r.reaction_type<>'FAVORITE' AND "
                         + PostVisibility.PUBLIC);
@@ -132,10 +134,10 @@ public class SimilarityService {
         return List.copyOf(result);
     }
 
-    private void load(Map<Long, Profile> profiles, Feature feature, List<Long> participants, String userColumn, String sql) {
+    private void load(Map<Long, Profile> profiles, Feature feature, Map<String, ?> params, String userColumn, String sql) {
         jdbc.query(
-                sql + (participants.isEmpty() ? "" : " AND " + userColumn + " IN (:participants)"),
-                Map.of("participants",participants),
+                sql + (params.containsKey("participants") ? " AND " + userColumn + " IN (:participants)" : ""),
+                params,
                 (RowCallbackHandler)
                         rs -> {
                             Profile profile = profiles.get(rs.getLong(1));
