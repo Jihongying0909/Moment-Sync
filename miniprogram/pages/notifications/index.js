@@ -7,9 +7,9 @@ Page({
     tabs: [
       { label: '全部', value: '' },
       { label: '互动', value: 'INTERACTION' },
-      { label: '评论', value: 'COMMENT' },
       { label: '社交', value: 'RELATION' },
-      { label: '系统', value: 'SYSTEM' }
+      { label: '系统', value: 'SYSTEM' },
+      { label: '胶囊', value: 'CAPSULE' } // 修改了这里
     ]
   },
 
@@ -38,5 +38,25 @@ Page({
       wx.showToast({ title: '已全部已读', icon: 'success' });
       this.loadNotifications();
     } catch (err) {}
+  },
+
+  // 新增：点击通知跳转
+  onTapNotification(e) {
+    const item = e.currentTarget.dataset.item;
+    // 如果后端返回了 targetType 和 targetId，就可以跳转
+    if (!item || !item.targetType || !item.targetId) return;
+
+    const { router } = getServices();
+    
+    if (item.targetType === 'POST') {
+      router.openDetail(item.targetId);
+    } else if (item.targetType === 'USER') {
+      router.openUserProfile(item.targetId);
+    } else if (item.targetType === 'CAPSULE') {
+      // 如果有胶囊详情页，可以在这里跳转，目前先跳到胶囊列表
+      router.openCapsules(); 
+    } else if (item.targetType === 'FRIEND_REQUEST') {
+      wx.navigateTo({ url: '/pages/friends/index' });
+    }
   }
 });

@@ -2,9 +2,12 @@ const { getServices } = require('../../app');
 
 Page({
   data: {
-    activeTab: 'friends', // friends 或 requests
+    // 增加两个 Tab
+    activeTab: 'friends', // friends, requests, following, followers
     friendsList: [],
     requestsList: [],
+    followingList: [],
+    followersList: [],
     loading: false
   },
 
@@ -20,18 +23,30 @@ Page({
 
   async loadData() {
     this.setData({ loading: true });
-    const { http } = getServices();
+    const { http, auth } = getServices();
+    const myId = (auth.getUser() || {}).id;
+    
     try {
       if (this.data.activeTab === 'friends') {
         const res = await http.request({ path: '/friends?page=1&pageSize=50', method: 'GET' });
         this.setData({ friendsList: res.items || [] });
-      } else {
+      } 
+      else if (this.data.activeTab === 'requests') {
         const res = await http.request({ path: '/friends/requests?direction=incoming&status=PENDING', method: 'GET' });
         const list = (res.items || []).map(item => ({ ...item, senderName: `用户 ${item.senderId}` }));
         this.setData({ requestsList: list });
       }
+      else if (this.data.activeTab === 'following') {
+        const res = await http.request({ path: `/users/${myId}/following?page=1&pageSize=50`, method: 'GET' });
+        this.setData({ followingList: res.items || [] });
+      }
+      else if (this.data.activeTab === 'followers') {
+        const res = await http.request({ path: `/users/${myId}/followers?page=1&pageSize=50`, method: 'GET' });
+        this.setData({ followersList: res.items || [] });
+      }
     } catch (err) {
-      this.setData({ friendsList: [], requestsList: [] });
+      // 报错时清空列表，防止页面白屏
+      this.setData({ friendsList: [], requestsList: [], followingList: [], followersList: [] });
     } finally {
       this.setData({ loading: false });
     }

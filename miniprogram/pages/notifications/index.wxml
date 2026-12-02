@@ -10,7 +10,12 @@
     <text class="btn-read" bindtap="markAllRead">一键已读</text>
   </view>
 
-  <view class="notify-card {{item.isRead ? 'read' : ''}}" wx:for="{{notifications}}" wx:key="id">
+  <!-- 增加了 bindtap="onTapNotification" 和 data-item="{{item}}" -->
+  <view class="notify-card {{item.isRead ? 'read' : ''}}" 
+        wx:for="{{notifications}}" 
+        wx:key="id"
+        bindtap="onTapNotification"
+        data-item="{{item}}">
     <view class="content">{{item.content}}</view>
     <view class="time">{{item.createdAt}}</view>
   </view>
