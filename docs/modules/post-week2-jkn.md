@@ -31,20 +31,24 @@
 
 ## 2. 接口契约与联调约定
 
-第二周 `docs/api.md` 目前只给出契约大纲（路径与方法），以下为前端按大纲实现的**暂定字段**，待后端 owner 确认后同步到 `docs/api.md`，前端只需改适配层即可：
+截至 2026-12-02，develop 已合入 PR #13/#14/#15/#16，但**本模块依赖的第二周后端大部分仍未落地**：廖子豪（视频上传、发布/编辑、可见性）与陈昂雄（五栏流、搜索、评分、回响、二级评论）的第二周接口尚无 PR，`docs/api.md` 第 2 节仍为契约大纲（只有路径与方法）。因此下表除「举报」外仍按前端暂定字段实现，待对应后端 owner 确认后同步到 `docs/api.md`，前端只需改适配层。
 
-| 能力 | 路径 | 前端提交字段 |
-| --- | --- | --- |
-| 视频上传 | `POST /api/files/videos` | form-data `file`，返回 `data.imageUrl`（兼容 `data.url`） |
-| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, imageUrl, media:[{type,url,sortOrder}], mood, campusLocation, tagIds, eventDate, visibility, circleId, unlockAt}` |
-| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` |
-| 共振 | `GET /api/social/resonances` | 响应 `{items:[{id,title,count,postIds}]}` 或数组 |
-| 评分 | `PUT /api/posts/{id}/rating` | `{rating: 1..5}` |
-| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | `{type: RESONATE/WARM/FUNNY/CHEER/FAVORITE}` |
-| 举报 | `POST /api/reports` | `{targetType: POST/COMMENT, targetId, reason}` |
-| 二级回复 | `POST /api/posts/{id}/comments` | `{content, parentCommentId, replyToUserId}` |
-| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 |
-| 高级检索 | `GET /api/posts/search` | `keyword, startDate, endDate, eventStartDate, eventEndDate, tagId/tagIds, mood, campusLocation, mediaType, circleId, sortBy, sortOrder, page, pageSize` |
+唯一已确定的字段是**举报**：周黎在 PR #16 中已实现 `POST /api/reports`，请求体 `{targetType, targetId, reason}` 与本前端暂定值一致，且其接口文档明确「举报提交参考 Week 2 印记前端」，本项无需改适配层。
+
+| 能力 | 路径 | 前端提交字段 | 后端状态 |
+| --- | --- | --- | --- |
+| 视频上传 | `POST /api/files/videos` | form-data `file`，返回 `data.imageUrl`（兼容 `data.url`） | 待廖子豪确认 |
+| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, imageUrl, media:[{type,url,sortOrder}], mood, campusLocation, tagIds, eventDate, visibility, circleId, unlockAt}` | 待廖子豪确认 |
+| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | 待陈昂雄确认 |
+| 共振 | `GET /api/social/resonances` | 响应 `{items:[{id,title,count,postIds}]}` 或数组 | 待陈昂雄确认 |
+| 评分 | `PUT /api/posts/{id}/rating` | `{rating: 1..5}` | 待陈昂雄确认 |
+| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | `{type: RESONATE/WARM/FUNNY/CHEER/FAVORITE}` | 待陈昂雄确认 |
+| 举报 | `POST /api/reports` | `{targetType: POST/COMMENT, targetId, reason}` | **已确定**：周黎 PR #16，见 [举报与处理](week2-circle-admin-agent.md#举报与处理) |
+| 二级回复 | `POST /api/posts/{id}/comments` | `{content, parentCommentId, replyToUserId}` | 待陈昂雄确认 |
+| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 | 待陈昂雄确认 |
+| 高级检索 | `GET /api/posts/search` | `keyword, startDate, endDate, eventStartDate, eventEndDate, tagId/tagIds, mood, campusLocation, mediaType, circleId, sortBy, sortOrder, page, pageSize` | 待陈昂雄确认 |
+
+> 注意：PR #14 只补了账号/好友/聊天/通知字段，PR #16 补了圈子/治理/助手字段，**都没有覆盖上表廖子豪、陈昂雄负责的部分**，不要据这两份 PR 断言印记接口已确定。
 
 兼容策略：所有新增方法在旧接口不可用时均降级到第一周实现（`listFeed→listPosts`、`getPostV2→getPost`、`uploadMedia→uploadImage`、`advancedSearch→search`），保证 develop 上的旧后端仍能跑通主流程。
 
@@ -62,5 +66,5 @@
 ## 4. 未做的事
 
 - 未改动 `app.json`：本次编辑页复用 `publish/index?id=xxx`，没有新增需要注册的二级页面，符合分工文档「新增页面在合入 develop 时再追加」的约定。
-- 未引入 `polish-modal` 组件：该组件在段晨鸣的 `feature/week2-frontend-dcm` 分支尚未合入 develop，直接引用会导致编译失败；本周用接口调用 + 确认弹窗实现同一安全闭环，待组件合入后可无缝替换。
+- `polish-modal` 组件：段晨鸣的 PR #13 已合入 develop，develop 的 `publish` 页已改为 `<polish-modal />` 接入。本交付分支基于 develop `7320348`（PR #13 之前），本周用接口调用 + 自绘确认弹窗实现同一安全闭环；合入 develop 时需处理 `pages/publish/` 冲突并改用公共组件，届时删除本分支自绘弹窗即可，不改接口调用。
 - 未触碰其他成员目录（账号/聊天/同频/记忆馆/后台）。
