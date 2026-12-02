@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.momentsync.web.ApiException;
 import com.momentsync.web.AuthorResponse;
@@ -129,6 +130,16 @@ class AdminRepository {
                 .query((rs, row) -> new Statistics(rs.getLong("user_count"), rs.getLong("post_count"),
                         rs.getLong("comment_count")))
                 .single();
+    }
+
+    Optional<String> lockOrdinaryUserStatus(long id) {
+        return jdbc.sql("SELECT status FROM `user` WHERE id=:id AND role='USER' FOR UPDATE")
+                .param("id", id).query(String.class).optional();
+    }
+
+    void updateUserStatus(long id, String status) {
+        jdbc.sql("UPDATE `user` SET status=:status WHERE id=:id")
+                .param("status", status).param("id", id).update();
     }
 
     private static ApiException postNotFound() {

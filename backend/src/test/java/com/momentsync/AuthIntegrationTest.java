@@ -210,6 +210,24 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void enablingAnAccountRestoresItsUnexpiredTokenAfterDisableBlocksRequests() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String user = "Bearer " + tokens.issue(2);
+        setPassword("student_a", "student-password");
+        mvc.perform(patch("/api/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DISABLED\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, user))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        login("/api/auth/login", "student_a", "student-password")
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40302));
+        mvc.perform(patch("/api/admin/users/2/status").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, user)).andExpect(status().isOk());
+    }
+
+    @Test
     void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
         String owner = "Bearer " + tokens.issue(2);
         String user = "Bearer " + tokens.issue(3);

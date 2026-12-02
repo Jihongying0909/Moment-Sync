@@ -1,13 +1,16 @@
 package com.momentsync.admin;
 
 import java.io.IOException;
+import java.util.Set;
 
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.DeserializationContext;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiException;
+import com.momentsync.web.RequestValues;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
@@ -25,9 +28,15 @@ class AdminController {
     private final AdminRepository admin;
     private final AdminPostService postService;
 
-    AdminController(AdminRepository admin, AdminPostService postService) {
+    private final AdminAccountService accounts;
+    private final CurrentUserProvider currentUser;
+
+    AdminController(AdminRepository admin, AdminPostService postService, AdminAccountService accounts,
+            CurrentUserProvider currentUser) {
         this.admin = admin;
         this.postService = postService;
+        this.accounts = accounts;
+        this.currentUser = currentUser;
     }
 
     @GetMapping("/users")
@@ -42,6 +51,13 @@ class AdminController {
             throw ApiException.invalid("账号状态须为 ACTIVE 或 DISABLED");
         }
         return ApiResponse.success(admin.users(query, status, new PageRequest(page, pageSize)));
+    }
+
+    @PatchMapping("/users/{id}/status")
+    ApiResponse<AdminStatus> updateUserStatus(@PathVariable long id, @RequestBody StatusRequest request) {
+        return ApiResponse.success(accounts.updateStatus(RequestValues.positiveId(id),
+                RequestValues.choice(request.status(), "账号状态", Set.of("ACTIVE", "DISABLED")),
+                currentUser.requireUserId()));
     }
 
     @GetMapping("/posts")
