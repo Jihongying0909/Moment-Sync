@@ -56,7 +56,7 @@
     <comment-panel id="comments" post-id="{{post.id}}" current-user-id="{{currentUserId}}" bind:countchange="onCommentCountChange" bind:report="onReportComment" />
 
     <view wx:if="{{showReport}}" class="report-mask" bindtap="onReportCancel">
-      <view class="paper report-dialog" catchtap="onReportCancel">
+      <view class="paper report-dialog" catchtap="onReportDialogTap">
         <view class="report-title">举报{{reportTarget === 'COMMENT' ? '评论' : '印记'}}</view>
         <textarea class="report-input" value="{{reportReason}}" maxlength="200" placeholder="请填写举报原因" bindinput="onReportReasonInput" aria-label="举报原因" />
         <view class="report-actions">

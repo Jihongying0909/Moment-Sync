@@ -1,6 +1,6 @@
 # 第二周 · 江可妮前端交付说明
 
-- 交付分支：`feature/week2-post-jkn`（基于 `develop` 的 `7320348`）
+- 交付分支：`feature/week2-post-jkn-backend-adapter`（基于 `feature/week2-post-jkn-api-confirm`，对齐廖子豪 PR #19 / 陈昂雄 PR #18 后端字段）
 - 开发位置：`miniprogram/modules/post/`、`miniprogram/modules/search-comment/`
 - 对应任务：[Week2前端分工](../tasks/Week2前端分工.md)「江可妮 · 多媒体印记升级、首页五栏流、多维检索与互动体系」
 - 后端对接：廖子豪（多媒体发布/编辑/删除）、陈昂雄（五栏流/搜索/评分/回响/二级评论）
@@ -31,26 +31,34 @@
 
 ## 2. 接口契约与联调约定
 
-截至 2026-12-02，develop 已合入 PR #13/#14/#15/#16，但**本模块依赖的第二周后端大部分仍未落地**：廖子豪（视频上传、发布/编辑、可见性）与陈昂雄（五栏流、搜索、评分、回响、二级评论）的第二周接口尚无 PR，`docs/api.md` 第 2 节仍为契约大纲（只有路径与方法）。因此下表除「举报」外仍按前端暂定字段实现，待对应后端 owner 确认后同步到 `docs/api.md`，前端只需改适配层。
+截至 2026-12-02，廖子豪的草稿 PR #19 已实现第二周印记/媒体接口并给出最终字段，其整合分支包含本前端 `b18e97e` 及陈昂雄 PR #18 的检索/互动接口。下表为**已对齐后端实现的字段**（适配见本分支 `feature/week2-post-jkn-backend-adapter`）。PR #19 是整合验收草稿、明确暂不合并，正式合并顺序需团队协调。
 
-唯一已确定的字段是**举报**：周黎在 PR #16 中已实现 `POST /api/reports`，请求体 `{targetType, targetId, reason}` 与本前端暂定值一致，且其接口文档明确「举报提交参考 Week 2 印记前端」，本项无需改适配层。
-
-| 能力 | 路径 | 前端提交字段 | 后端状态 |
+| 能力 | 路径 | 前端提交字段 | 后端依据 |
 | --- | --- | --- | --- |
-| 视频上传 | `POST /api/files/videos` | form-data `file`，返回 `data.imageUrl`（兼容 `data.url`） | 待廖子豪确认 |
-| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, imageUrl, media:[{type,url,sortOrder}], mood, campusLocation, tagIds, eventDate, visibility, circleId, unlockAt}` | 待廖子豪确认 |
-| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | 待陈昂雄确认 |
-| 共振 | `GET /api/social/resonances` | 响应 `{items:[{id,title,count,postIds}]}` 或数组 | 待陈昂雄确认 |
-| 评分 | `PUT /api/posts/{id}/rating` | `{rating: 1..5}` | 待陈昂雄确认 |
-| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | `{type: RESONATE/WARM/FUNNY/CHEER/FAVORITE}` | 待陈昂雄确认 |
+| 视频上传 | `POST /api/files/videos` | form-data `file` + `purpose=POST`，返回 `data.url`（含 `videoUrl/imageUrl` 兼容字段） | [廖子豪契约](week2-post-memory-lzh.md#多媒体上传与读取) |
+| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, media:[{type,url,sortOrder}], eventDate, visibility, circleId, tagIds, mood, campusLocation}`；胶囊另带 `unlockAt`，返回 `locked` 时跳胶囊列表 | 同上「发布、编辑、删除和详情」 |
+| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | PR #18（陈昂雄） |
+| 共振 | `GET /api/social/resonances` | 实际响应 `{items:[{kind,label,eventDay,postCount,userCount}]}`；前端归一化为 `{id,title,count,kind,label,eventDay,postIds}`，**无 postIds 时降级到带地点/日期的检索聚合列表** | PR #18（陈昂雄） |
+| 评分 | `PUT /api/posts/{id}/rating` | **`{score: 1..5}`**（原暂定 `rating` 已改） | PR #18（陈昂雄） |
+| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | 添加：`POST` body `{type}`；取消：`DELETE` 把 **`?type=...` 放进 URL**（后端从 query 读取，DELETE body 不生效）；type 取值 `RESONATE/WARM/FUNNY/CHEER/FAVORITE` | PR #18（陈昂雄） |
 | 举报 | `POST /api/reports` | `{targetType: POST/COMMENT, targetId, reason}` | **已确定**：周黎 PR #16，见 [举报与处理](week2-circle-admin-agent.md#举报与处理) |
-| 二级回复 | `POST /api/posts/{id}/comments` | `{content, parentCommentId, replyToUserId}` | 待陈昂雄确认 |
-| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 | 待陈昂雄确认 |
-| 高级检索 | `GET /api/posts/search` | `keyword, startDate, endDate, eventStartDate, eventEndDate, tagId/tagIds, mood, campusLocation, mediaType, circleId, sortBy, sortOrder, page, pageSize` | 待陈昂雄确认 |
+| 二级回复 | `POST /api/posts/{id}/comments` | **`{content, parentId}`**（顶层评论 ID，不产生第三层；原 `parentCommentId/replyToUserId` 已改） | 廖子豪契约「协作」 |
+| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 | PR #18（陈昂雄） |
+| 高级检索 | `GET /api/posts/search` | 日期映射 `publishedFrom/To`、`eventFrom/To`；评分排序 `sort=rating`、热度 `tab=hot`；升序不支持 | 廖子豪契约「协作」 |
 
-> 注意：PR #14 只补了账号/好友/聊天/通知字段，PR #16 补了圈子/治理/助手字段，**都没有覆盖上表廖子豪、陈昂雄负责的部分**，不要据这两份 PR 断言印记接口已确定。
+适配要点（相对上一交付分支）：图片/视频上传加 `purpose=POST`；评分用 `score`；回复用顶层 `parentId`；检索日期与排序参数改名并拒绝升序；编辑回填媒体复用已上传 URL、已开启胶囊保留原 `unlockAt`；创建返回 `locked` 时跳胶囊列表；评论模块两处 `../../post` 路径改为 `../../../post`。PUBLIC/CONNECTIONS/PRIVATE 的可见性以廖子豪 `PostViews` 输出为准，媒体 URL 为短期票据，不缓存为永久链接。
 
 兼容策略：所有新增方法在旧接口不可用时均降级到第一周实现（`listFeed→listPosts`、`getPostV2→getPost`、`uploadMedia→uploadImage`、`advancedSearch→search`），保证 develop 上的旧后端仍能跑通主流程。
+
+## 2.1 联调修复记录（PR #18 / #19）
+
+针对 2026-12-02 联调反馈，本分支修复三处属于本模块的缺陷：
+
+1. **举报弹窗误关闭**：`pages/detail/index.wxml` 的举报弹窗容器原用 `catchtap="onReportCancel"`，点击原因输入框即触发取消。改为 `catchtap="onReportDialogTap"`（空函数，仅阻止冒泡到遮罩的 `bindtap`）。印记举报（`onReport`）与评论举报（`onReportComment`）共用此弹窗，一处修复覆盖两条流程。
+2. **回响取消报「缺少回响类型」**：`toggleReaction` 原把 `type` 放在 DELETE 请求体，后端从 URL query 读取。改为 `DELETE /posts/{id}/reactions?type=WARM|FAVORITE` 且不传 body；添加回响仍走 `POST` body。
+3. **时光共振点击停留在首页**：后端共振仅返回 `{kind,label,eventDay,postCount,userCount}`、无 `postIds`，原 `postIds` 为空即 `return`。前端保留 `label/kind/eventDay`，有 `postIds` 时进第一条详情；无 `postIds` 时降级跳搜索页并按 `campusLocation`（或话题关键字）+ `eventStartDate/eventEndDate` 过滤，展示聚合列表。是否改为进单条详情/专门聚合页仍待前后端确认，当前为不改动后端的可用降级。
+
+> 不属于本模块、需其他成员处理的联调项：同频同学卡片跳他人主页与双人时光线入口、校园搭子表单时间格式与招募详情入口、小程序圈子置顶/移出/圈内举报处理入口、管理后台话题管理与印记列表新筛选项（均属吉虹颖 social/admin 前端及对应后端）；圈内已处理举报列表查询不到的后端排查属圈子后端 owner。
 
 ## 3. 测试与验收
 
@@ -58,8 +66,8 @@
   ```bash
   node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs
   ```
-  结果：**53/53 通过**（宿主 7 + 印记第一周 16 + 印记第二周 11 + 搜索评论第一周 16 + 搜索评论第二周 3）。
-- 新增测试文件：`post-week2.test.cjs`、`interaction-week2.test.cjs`；第一周既有测试未改动，通过兼容层保持全绿。
+  结果：**57/57 通过**（宿主 7 + 印记第一周 16 + 印记第二周 15 + 搜索评论第一周 16 + 搜索评论第二周 3）。
+- 新增测试文件：`post-week2.test.cjs`、`interaction-week2.test.cjs`；第一周既有测试未改动，通过兼容层保持全绿。联调修复补充 4 条用例：回响添加/取消的参数位置、举报弹窗容器事件绑定与两种举报入口、共振字段归一化与无 postIds 降级跳转。
 - JS/JSON 语法检查通过，`app.json` 注册页面文件齐全。
 - 待联调/真机验收：视频上传与播放、多图排序、评分与回响计数、二级评论与删评、举报弹窗、胶囊未到期锁内容、五栏流与共振条真实数据。
 

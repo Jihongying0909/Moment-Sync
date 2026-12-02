@@ -94,9 +94,29 @@ Page({
   },
 
   onResonance: function (event) {
-    var postIds = event.currentTarget.dataset.ids || '';
-    if (!postIds) return;
-    Promise.resolve().then(function () { return api.openDetail(String(postIds).split(',')[0]); })
+    var dataset = event.currentTarget.dataset || {};
+    var postIds = dataset.ids || '';
+    var self = this;
+    // 有 postIds：后端已给出聚合内印记，进入第一条详情。
+    if (postIds) {
+      return Promise.resolve().then(function () { return api.openDetail(String(postIds).split(',')[0]); })
+        .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
+    }
+    // 无 postIds：后端共振仅返回地点/话题 + 日期 + 数量，降级到聚合检索列表。
+    var item = (self.data.resonances || []).filter(function (entry) {
+      return String(entry.id) === String(dataset.id);
+    })[0] || {};
+    if (!item.label && !item.eventDay) {
+      wx.showToast({ title: '该共振暂未提供可查看的印记', icon: 'none' });
+      return;
+    }
+    var filters = {};
+    if (item.kind === 'TOPIC') filters.keyword = item.label;
+    else filters.campusLocation = item.label;
+    filters.eventStartDate = item.eventDay;
+    filters.eventEndDate = item.eventDay;
+    var navigate = typeof api.openSearchWith === 'function' ? api.openSearchWith : api.openSearch;
+    return Promise.resolve().then(function () { return navigate(filters); })
       .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
   },
 

@@ -3,8 +3,6 @@
   <view class="heading">{{mode === 'edit' ? '修改这段' : '写下此刻的'}}<text class="marker">光</text></view>
   <view class="subtitle">标题、正文、照片或视频，再加上标签、心情、地点与可见范围。</view>
 
-  <button class="button polish-entry" bindtap="onOpenPolish" aria-label="拾光润色">✨ 拾光润色（生成建议，确认后回填）</button>
-
   <view class="paper form-paper">
     <view class="field-label">标题</view>
     <input class="field-input" value="{{title}}" maxlength="100" placeholder="给这段时光起个名字" placeholder-style="color:#95988b;font-size:28rpx;" aria-label="印记标题，最多100字" bindinput="onTitleInput" />
@@ -68,7 +66,7 @@
   <button class="button primary submit" loading="{{submitting}}" disabled="{{submitting || uploading}}" bindtap="onSubmit">
     {{uploading ? '上传中…' : (submitting ? '保存中…' : (mode === 'edit' ? '保存修改' : '发布印记'))}}
   </button>
-  <view class="muted submit-note">发布失败时内容会保留，可直接重试。</view>
+  <view class="muted submit-note">发布失败时内容会保留，可直接重试；未发布内容会自动存为本地草稿。</view>
 
   <polish-modal
     visible="{{polishVisible}}"

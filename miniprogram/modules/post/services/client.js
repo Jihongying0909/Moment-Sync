@@ -171,7 +171,10 @@ function toggleReaction(id, type, active) {
     var postId = model.parseId(id);
     var reaction = week2.reactionType(type);
     var method = active ? 'DELETE' : 'POST';
-    return request('/posts/' + postId + '/reactions', method, { type: reaction });
+    var path = '/posts/' + postId + '/reactions';
+    // 后端从 URL query 读取回响类型；DELETE 请求体不被解析，取消时把 type 放进 URL。
+    if (method === 'DELETE') path += '?type=' + encodeURIComponent(reaction);
+    return request(path, method, method === 'DELETE' ? undefined : { type: reaction });
   });
 }
 
@@ -323,6 +326,23 @@ function openSearch() {
   return navigate('/modules/search-comment/pages/search/index');
 }
 
+// 时光共振降级：后端未返回 postIds 时，带地点/日期跳到搜索页查看聚合列表。
+function openSearchWith(filters) {
+  var query = [];
+  var source = filters || {};
+  ['campusLocation', 'eventStartDate', 'eventEndDate', 'keyword'].forEach(function (key) {
+    var value = model.text(source[key]);
+    if (value) query.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+  });
+  var url = '/modules/search-comment/pages/search/index';
+  if (query.length) url += '?' + query.join('&');
+  var current = settings();
+  if (typeof current.openSearchWith === 'function') {
+    return Promise.resolve().then(function () { return current.openSearchWith(source); });
+  }
+  return navigate(url);
+}
+
 function openAgentChat() {
   var current = settings();
   if (typeof current.openAgentChat === 'function') {
@@ -346,6 +366,7 @@ module.exports = {
   openHome: openHome,
   openPublish: openPublish,
   openSearch: openSearch,
+  openSearchWith: openSearchWith,
   openAgentChat: openAgentChat,
   // 第二周新增接口
   listFeed: listFeed,

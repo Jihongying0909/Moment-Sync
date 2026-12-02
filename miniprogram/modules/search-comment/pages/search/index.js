@@ -24,7 +24,18 @@ Page({
     sortBy: '', sortOrder: 'DESC',
     sorts: SORTS, mediaTypes: MEDIA_TYPES
   },
-  onLoad() { this._generation = 0; this.loadTags(); this.runSearch(); },
+  onLoad(options) {
+    this._generation = 0;
+    // 时光共振降级跳转：接受 campusLocation / eventStartDate / eventEndDate / keyword。
+    const incoming = options || {};
+    const carried = {};
+    ['campusLocation', 'eventStartDate', 'eventEndDate', 'keyword'].forEach(field => {
+      if (incoming[field]) carried[field] = decodeURIComponent(incoming[field]);
+    });
+    this.setData(carried);
+    this.loadTags();
+    this.runSearch();
+  },
   onUnload() { this._generation += 1; },
   onInput(event) { this.setData({ keyword: event.detail.value }); },
   onConfirm() { this.runSearch(); },

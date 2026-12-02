@@ -135,6 +135,9 @@ Page({
     this.setData({ reportReason: event.detail.value || '' });
   },
 
+  // 弹窗容器用 catchtap 阻止冒泡到遮罩的 bindtap，避免点输入框/按钮时误关闭弹窗。
+  onReportDialogTap: function () {},
+
   onReportCancel: function () {
     this.setData({ showReport: false });
   },

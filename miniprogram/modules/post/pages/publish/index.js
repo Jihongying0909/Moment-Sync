@@ -209,9 +209,14 @@ Page({
     var nextTitle = detail.polishedTitle || this.data.title;
     var nextContent = detail.polishedContent || this.data.content;
     var nextMood = detail.recommendedMood || this.data.mood;
+    // 兼容两种润色返回：公共组件给 recommendedTags（对象数组），第二周接口给 tagIds（ID 数组）。
     var nextTagIds = this.data.tagIds.slice();
     var recTags = Array.isArray(detail.recommendedTags) ? detail.recommendedTags : [];
     var availableTags = Array.isArray(this.data.tags) ? this.data.tags : [];
+
+    if (!recTags.length && Array.isArray(detail.tagIds) && detail.tagIds.length) {
+      nextTagIds = detail.tagIds.map(String).filter(function (id) { return !!id; }).slice(0, 5);
+    }
 
     if (recTags.length && availableTags.length) {
       var matched = [];
@@ -270,6 +275,7 @@ Page({
     if (!media.length && draft.imagePath) {
       media = [{ path: draft.imagePath, type: 'IMAGE', size: draft.imageSize || 0, sortOrder: 0 }];
     }
+    // 编辑回填的媒体 path 可能是远端 URL，统一取 path/url 并把已上传地址写入缓存，避免重复上传。
     media = media.map(function (item) { return Object.assign({}, item, { path: item.path || item.url }); });
     media.forEach(function (item) { if (/^https?:\/\//.test(item.path || '') || /^\/api\//.test(item.path || '')) uploaded[item.path] = item.url || item.path; });
     var pending = media.filter(function (item) { return !uploaded[item.path]; });
