@@ -82,6 +82,7 @@ function uploadImage(filePath) {
         url: current.baseUrl + '/files/images',
         filePath: path,
         name: current.uploadField || 'file',
+        formData: { purpose: 'POST' },
         timeout: 60000,
         header: { Authorization: 'Bearer ' + token },
         success: function (res) {
@@ -117,7 +118,7 @@ function listFeed(query) {
   var pageQuery = week2.buildFeedQuery(source.tab, source.page, source.pageSize);
   return request('/posts', 'GET', pageQuery).then(function (result) {
     var page = model.normalizePage(result, pageQuery.page, pageQuery.pageSize);
-    page.items = page.items.map(function (item) { return week2.normalizePost(item) || item; });
+    page.items = (result.items || []).map(function (item) { return week2.normalizePost(item) || item; });
     return page;
   });
 }
@@ -161,7 +162,7 @@ function ratePost(id, value) {
   return Promise.resolve().then(function () {
     var postId = model.parseId(id);
     var score = week2.rating(value);
-    return request('/posts/' + postId + '/rating', 'PUT', { rating: score });
+    return request('/posts/' + postId + '/rating', 'PUT', { score: score });
   });
 }
 
@@ -193,6 +194,7 @@ function uploadMedia(filePath, kind) {
         url: current.baseUrl + url,
         filePath: path,
         name: field,
+        formData: { purpose: 'POST' },
         timeout: 120000,
         header: { Authorization: 'Bearer ' + token },
         success: function (res) {
@@ -227,7 +229,8 @@ function getPost(id) {
 
 function createPost(payload) {
   return request('/posts', 'POST', payload).then(function (result) {
-    var post = model.normalizePost(result);
+    var post = week2.normalizePost(result);
+    if (post) post.locked = result.locked === true;
     if (!post || !post.id) throw model.failure('发布成功但返回数据异常，请刷新列表确认', 'INVALID_POST');
     return post;
   });
@@ -320,7 +323,18 @@ function openSearch() {
   return navigate('/modules/search-comment/pages/search/index');
 }
 
+function openAgentChat() {
+  var current = settings();
+  if (typeof current.openAgentChat === 'function') {
+    return Promise.resolve().then(function () { return current.openAgentChat(); });
+  }
+  return navigate('/modules/agent/pages/chat/index');
+}
+
+function openCapsules() { return navigate('/modules/memory/pages/capsules/index'); }
+
 module.exports = {
+  openCapsules: openCapsules,
   configure: configure,
   request: request,
   uploadImage: uploadImage,
@@ -332,6 +346,7 @@ module.exports = {
   openHome: openHome,
   openPublish: openPublish,
   openSearch: openSearch,
+  openAgentChat: openAgentChat,
   // 第二周新增接口
   listFeed: listFeed,
   loadResonances: loadResonances,

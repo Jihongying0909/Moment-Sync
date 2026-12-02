@@ -14,7 +14,7 @@ test('advancedSearch filters empty conditions and normalizes posts', async () =>
   assert.equal(received.url, 'https://example.test/api/posts/search');
   assert.equal(received.data.keyword, '晚霞');
   assert.equal(received.data.mediaType, 'IMAGE');
-  assert.equal(received.data.sortBy, 'rating');
+  assert.equal(received.data.sort, 'rating');
   assert.equal('startDate' in received.data, false);
   assert.equal(result.items[0].id, '9007199254740993');
 });
@@ -27,7 +27,7 @@ test('reply deleteComment and report hit correct endpoints with string IDs', asy
   } });
   await client.reply('7', '写得真好', '8', '3');
   assert.equal(calls[0].url, 'https://example.test/api/posts/7/comments');
-  assert.deepEqual(calls[0].data, { content: '写得真好', parentCommentId: '8', replyToUserId: '3' });
+  assert.deepEqual(calls[0].data, { content: '写得真好', parentId: '8' });
   await client.deleteComment('9007199254740993');
   assert.equal(calls[1].method, 'DELETE');
   assert.equal(calls[1].url, 'https://example.test/api/comments/9007199254740993');

@@ -1,6 +1,6 @@
 # 第二周 · 江可妮前端交付说明
 
-- 交付分支：`feature/week2-post-jkn`（基于 `develop` 的 `7320348`）
+- 交付分支：`feature/week2-post-jkn-backend-adapter`（基于 `feature/week2-post-jkn-api-confirm`，对齐廖子豪 PR #19 / 陈昂雄 PR #18 后端字段）
 - 开发位置：`miniprogram/modules/post/`、`miniprogram/modules/search-comment/`
 - 对应任务：[Week2前端分工](../tasks/Week2前端分工.md)「江可妮 · 多媒体印记升级、首页五栏流、多维检索与互动体系」
 - 后端对接：廖子豪（多媒体发布/编辑/删除）、陈昂雄（五栏流/搜索/评分/回响/二级评论）
@@ -31,24 +31,22 @@
 
 ## 2. 接口契约与联调约定
 
-截至 2026-12-02，develop 已合入 PR #13/#14/#15/#16，但**本模块依赖的第二周后端大部分仍未落地**：廖子豪（视频上传、发布/编辑、可见性）与陈昂雄（五栏流、搜索、评分、回响、二级评论）的第二周接口尚无 PR，`docs/api.md` 第 2 节仍为契约大纲（只有路径与方法）。因此下表除「举报」外仍按前端暂定字段实现，待对应后端 owner 确认后同步到 `docs/api.md`，前端只需改适配层。
+截至 2026-12-02，廖子豪的草稿 PR #19 已实现第二周印记/媒体接口并给出最终字段，其整合分支包含本前端 `b18e97e` 及陈昂雄 PR #18 的检索/互动接口。下表为**已对齐后端实现的字段**（适配见本分支 `feature/week2-post-jkn-backend-adapter`）。PR #19 是整合验收草稿、明确暂不合并，正式合并顺序需团队协调。
 
-唯一已确定的字段是**举报**：周黎在 PR #16 中已实现 `POST /api/reports`，请求体 `{targetType, targetId, reason}` 与本前端暂定值一致，且其接口文档明确「举报提交参考 Week 2 印记前端」，本项无需改适配层。
-
-| 能力 | 路径 | 前端提交字段 | 后端状态 |
+| 能力 | 路径 | 前端提交字段 | 后端依据 |
 | --- | --- | --- | --- |
-| 视频上传 | `POST /api/files/videos` | form-data `file`，返回 `data.imageUrl`（兼容 `data.url`） | 待廖子豪确认 |
-| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, imageUrl, media:[{type,url,sortOrder}], mood, campusLocation, tagIds, eventDate, visibility, circleId, unlockAt}` | 待廖子豪确认 |
-| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | 待陈昂雄确认 |
-| 共振 | `GET /api/social/resonances` | 响应 `{items:[{id,title,count,postIds}]}` 或数组 | 待陈昂雄确认 |
-| 评分 | `PUT /api/posts/{id}/rating` | `{rating: 1..5}` | 待陈昂雄确认 |
-| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | `{type: RESONATE/WARM/FUNNY/CHEER/FAVORITE}` | 待陈昂雄确认 |
+| 视频上传 | `POST /api/files/videos` | form-data `file` + `purpose=POST`，返回 `data.url`（含 `videoUrl/imageUrl` 兼容字段） | [廖子豪契约](week2-post-memory-lzh.md#多媒体上传与读取) |
+| 发布/编辑 | `POST /api/posts`、`PUT /api/posts/{id}` | `{title, content, media:[{type,url,sortOrder}], eventDate, visibility, circleId, tagIds, mood, campusLocation}`；胶囊另带 `unlockAt`，返回 `locked` 时跳胶囊列表 | 同上「发布、编辑、删除和详情」 |
+| 五栏流 | `GET /api/posts` | `?tab=latest/following/similar/hot/circle&page&pageSize` | PR #18（陈昂雄） |
+| 共振 | `GET /api/social/resonances` | 响应 `{items:[{id,title,count,postIds}]}` 或数组 | PR #18（陈昂雄） |
+| 评分 | `PUT /api/posts/{id}/rating` | **`{score: 1..5}`**（原暂定 `rating` 已改） | PR #18（陈昂雄） |
+| 回响/收藏 | `POST/DELETE /api/posts/{id}/reactions` | `{type: RESONATE/WARM/FUNNY/CHEER/FAVORITE}` | PR #18（陈昂雄） |
 | 举报 | `POST /api/reports` | `{targetType: POST/COMMENT, targetId, reason}` | **已确定**：周黎 PR #16，见 [举报与处理](week2-circle-admin-agent.md#举报与处理) |
-| 二级回复 | `POST /api/posts/{id}/comments` | `{content, parentCommentId, replyToUserId}` | 待陈昂雄确认 |
-| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 | 待陈昂雄确认 |
-| 高级检索 | `GET /api/posts/search` | `keyword, startDate, endDate, eventStartDate, eventEndDate, tagId/tagIds, mood, campusLocation, mediaType, circleId, sortBy, sortOrder, page, pageSize` | 待陈昂雄确认 |
+| 二级回复 | `POST /api/posts/{id}/comments` | **`{content, parentId}`**（顶层评论 ID，不产生第三层；原 `parentCommentId/replyToUserId` 已改） | 廖子豪契约「协作」 |
+| 删评 | `DELETE /api/comments/{commentId}` | 无请求体 | PR #18（陈昂雄） |
+| 高级检索 | `GET /api/posts/search` | 日期映射 `publishedFrom/To`、`eventFrom/To`；评分排序 `sort=rating`、热度 `tab=hot`；升序不支持 | 廖子豪契约「协作」 |
 
-> 注意：PR #14 只补了账号/好友/聊天/通知字段，PR #16 补了圈子/治理/助手字段，**都没有覆盖上表廖子豪、陈昂雄负责的部分**，不要据这两份 PR 断言印记接口已确定。
+适配要点（相对上一交付分支）：图片/视频上传加 `purpose=POST`；评分用 `score`；回复用顶层 `parentId`；检索日期与排序参数改名并拒绝升序；编辑回填媒体复用已上传 URL、已开启胶囊保留原 `unlockAt`；创建返回 `locked` 时跳胶囊列表；评论模块两处 `../../post` 路径改为 `../../../post`。PUBLIC/CONNECTIONS/PRIVATE 的可见性以廖子豪 `PostViews` 输出为准，媒体 URL 为短期票据，不缓存为永久链接。
 
 兼容策略：所有新增方法在旧接口不可用时均降级到第一周实现（`listFeed→listPosts`、`getPostV2→getPost`、`uploadMedia→uploadImage`、`advancedSearch→search`），保证 develop 上的旧后端仍能跑通主流程。
 

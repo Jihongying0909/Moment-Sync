@@ -58,6 +58,7 @@ Page({
     var generation = this._generation;
     return api.getPostV2(id).then(function (post) {
       if (generation !== self._generation) return;
+      self._originalUnlockAt = post.unlockAt || "";
       self.setData({
         title: post.title, titleLength: post.title.length,
         content: post.content, contentLength: post.content.length,
@@ -243,7 +244,8 @@ Page({
     try {
       draft = week2.validateDraft(Object.assign({}, this.data, {
         unlockAt: this.data.isCapsule ? this.data.unlockAt : '',
-        now: Date.now()
+        now: Date.now(),
+        existingUnlockAt: this.data.mode === "edit" ? this._originalUnlockAt : ""
       }));
     } catch (error) {
       this.setData({ error: error.message, status: 'error' });
@@ -258,6 +260,9 @@ Page({
     if (!media.length && draft.imagePath) {
       media = [{ path: draft.imagePath, type: 'IMAGE', size: draft.imageSize || 0, sortOrder: 0 }];
     }
+    // 编辑回填的媒体 path 可能是远端 URL，统一取 path/url 并把已上传地址写入缓存，避免重复上传。
+    media = media.map(function (item) { return Object.assign({}, item, { path: item.path || item.url }); });
+    media.forEach(function (item) { if (/^https?:\/\//.test(item.path || '') || /^\/api\//.test(item.path || '')) uploaded[item.path] = item.url || item.path; });
     var pending = media.filter(function (item) { return !uploaded[item.path]; });
     this.setData({
       submitting: true, uploading: pending.length > 0,
@@ -278,7 +283,7 @@ Page({
 
     return Promise.resolve()
       .then(function () {
-        if (!pending.length) return media.map(function (item) { return uploaded[item.path]; });
+        if (!pending.length) return media.map(function (item) { return { path: item.path, url: uploaded[item.path], type: item.type }; });
         return pending.reduce(function (chain, item) {
           return chain.then(function (acc) {
             return uploadOne(item).then(function (result) {
@@ -311,7 +316,7 @@ Page({
         self.setData({ submitting: false, status: 'success' });
         self.clearDraft();
         wx.showToast({ title: self.data.mode === 'edit' ? '已保存' : '发布成功', icon: 'success' });
-        Promise.resolve().then(function () { return api.openHome(); }).catch(function () {});
+        Promise.resolve().then(function () { return post.locked && api.openCapsules ? api.openCapsules() : api.openHome(); }).catch(function () {});
         return post;
       })
       .catch(function (error) {

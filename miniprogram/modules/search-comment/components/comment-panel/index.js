@@ -1,5 +1,5 @@
 const api = require('../../services/client');
-const week2 = require('../../post/services/week2-model');
+const week2 = require('../../../post/services/week2-model');
 Component({
   properties: {
     postId: { type: String, value: '', observer: 'onPostChange' },
@@ -84,7 +84,7 @@ Component({
     onReply(event) {
       const dataset = event.currentTarget.dataset || {};
       const item = (this.data.items || []).find(entry => entry.id === String(dataset.id || ''));
-      if (!item) return;
+      if (!item || item.parentCommentId) return;
       this.setData({
         replyingTo: { id: item.id, authorId: item.author.id, name: item.author.nickname },
         content: '', submitError: ''

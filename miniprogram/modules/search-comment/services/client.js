@@ -67,6 +67,15 @@ function openPost(id) {
 // 第二周：高级组合检索。筛选条件由 model 层过滤空值与校验日期区间。
 function advancedSearch(filters, page = 1, pageSize = 20) {
   const query = week2.buildSearchQuery(filters, page, pageSize);
+  const names = { startDate: 'publishedFrom', endDate: 'publishedTo', eventStartDate: 'eventFrom', eventEndDate: 'eventTo' };
+  Object.keys(names).forEach(key => { if (query[key]) { query[names[key]] = query[key]; delete query[key]; } });
+  if (query.sortBy) {
+    if (query.sortBy === 'hot') query.tab = 'hot';
+    else query.sort = query.sortBy === 'rating' ? 'rating' : 'latest';
+    delete query.sortBy;
+  }
+  if (query.sortOrder === 'asc') throw failure('当前检索支持降序排列', 40001);
+  delete query.sortOrder;
   return request('/posts/search', 'GET', query).then(result => {
     const items = Array.isArray(result && result.items)
       ? result.items.map(item => week2.normalizePost(item)).filter(Boolean)
@@ -92,7 +101,7 @@ function reply(postId, content, parentCommentId, replyToUserId) {
   return Promise.resolve().then(() => {
     const payload = week2.reply(content, parentCommentId, replyToUserId);
     const path = idPath(postId);
-    return request(path, 'POST', payload);
+    return request(path, 'POST', { content: payload.content, parentId: payload.parentCommentId });
   });
 }
 

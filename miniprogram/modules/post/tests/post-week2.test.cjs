@@ -138,7 +138,7 @@ test('client second-week endpoints use correct paths methods and payloads', asyn
   await client.ratePost('3', 4);
   assert.equal(calls[1].method, 'PUT');
   assert.equal(calls[1].url, 'https://example.test/api/posts/3/rating');
-  assert.deepEqual(calls[1].data, { rating: 4 });
+  assert.deepEqual(calls[1].data, { score: 4 });
   await client.toggleReaction('3', 'WARM', true);
   assert.equal(calls[2].method, 'DELETE');
   assert.equal(calls[2].url, 'https://example.test/api/posts/3/reactions');

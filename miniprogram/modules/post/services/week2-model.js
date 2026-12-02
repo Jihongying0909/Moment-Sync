@@ -84,13 +84,13 @@ function normalizeDate(value) {
 }
 
 // 时光胶囊开启时间必须晚于当前时刻，未到期由后端严格锁内容。
-function normalizeUnlockAt(value, now) {
+function normalizeUnlockAt(value, now, existing) {
   var raw = text(value);
   if (!raw) return '';
   var timestamp = Date.parse(raw.replace(' ', 'T'));
   if (!isFinite(timestamp)) throw failure('开启时间格式无效', 40001);
   var current = now instanceof Date ? now.getTime() : (typeof now === 'number' ? now : Date.now());
-  if (timestamp <= current) throw failure('开启时间必须晚于现在', 40001);
+  if (timestamp <= current && raw !== existing) throw failure('开启时间必须晚于现在', 40001);
   return raw;
 }
 
@@ -145,7 +145,7 @@ function validateDraft(draft) {
   if (videos.length > 1) throw failure('每条印记最多上传 1 个视频', 40001);
 
   var eventDate = normalizeDate(firstValue(source.eventDate, source.event_date));
-  var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now);
+  var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
   if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
 
   var circleId = idString(source.circleId);
@@ -328,7 +328,7 @@ function normalizeComments(raw) {
       content: text(item.content),
       author: base.normalizeAuthor(item.author || item.user),
       createdAt: text(firstValue(item.createdAt, item.created_at)),
-      parentCommentId: idString(firstValue(item.parentCommentId, item.parent_id)),
+      parentCommentId: idString(firstValue(item.parentId, item.parentCommentId, item.parent_id)),
       replyToUserId: idString(firstValue(item.replyToUserId, item.reply_to_user_id)),
       replyToName: text(firstValue(item.replyToName, item.reply_to_name))
     });
