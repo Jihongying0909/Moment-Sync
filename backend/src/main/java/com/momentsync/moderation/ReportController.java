@@ -3,6 +3,9 @@ package com.momentsync.moderation;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiResponse;
+import com.momentsync.web.PageResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -25,5 +28,11 @@ class ReportController {
         var type = ReportTarget.parse(text(body, "targetType", 20, true));
         return ApiResponse.success(reports.submit(currentUser.requireUserId(), type,
                 stringId(body.path("targetId")), text(body, "reason", 200, true)));
+    }
+    @GetMapping("/api/admin/reports")
+    ApiResponse<PageResult<ReportRow>> adminReports(@RequestParam(required = false) String status,
+            @RequestParam(required = false) String targetType, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(reports.list(ReportFilter.from(status, targetType, page, pageSize)));
     }
 }

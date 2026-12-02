@@ -3,6 +3,7 @@ package com.momentsync.moderation;
 import java.util.Objects;
 
 import com.momentsync.web.ApiException;
+import com.momentsync.web.PageResult;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,11 @@ class ReportService {
             throw new ApiException(409, 40901, "已有待处理的举报");
         }
         return new Submitted(Long.toString(reports.insert(reporter, type, targetId, circle, reason)), "PENDING");
+    }
+
+    @Transactional(readOnly = true)
+    PageResult<ReportRow> list(ReportFilter filter) {
+        return reports.list(filter);
     }
 
     record Submitted(String id, String status) {}

@@ -1,15 +1,26 @@
 package com.momentsync.moderation;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.format.DateTimeFormatter;
+import java.util.HashMap;
 import java.util.Objects;
 
 import com.momentsync.post.PostVisibility;
 import com.momentsync.web.ApiException;
+import com.momentsync.web.PageResult;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
 
 @Repository
 class ReportRepository {
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String TARGETS = """
+            FROM content_report r JOIN `user` reporter ON reporter.id=r.reporter_id
+            LEFT JOIN comment c ON r.target_type='COMMENT' AND c.id=r.target_id
+            LEFT JOIN post p ON p.id=CASE WHEN r.target_type='POST' THEN r.target_id ELSE c.post_id END
+            """;
     private final JdbcClient jdbc;
 
     ReportRepository(JdbcClient jdbc) {
@@ -65,6 +76,42 @@ class ReportRepository {
                 """).param("reporter", reporter).param("type", type.name()).param("targetId", targetId)
                 .param("circle", circle).param("reason", reason).update(key, "id");
         return Objects.requireNonNull(key.getKey()).longValue();
+    }
+
+    PageResult<ReportRow> list(ReportFilter filter) {
+
+        var parameters = new HashMap<String, Object>();
+        String where = " WHERE 1=1 ";
+        if (filter.status() != null) {
+            where += " AND r.status=:status";
+            parameters.put("status", filter.status());
+        }
+        if (filter.targetType() != null) {
+            where += " AND r.target_type=:type";
+            parameters.put("type", filter.targetType());
+        }
+        var page = filter.page();
+        long total = jdbc.sql("SELECT COUNT(*) " + TARGETS + where).params(parameters).query(Long.class).single();
+        var items = jdbc.sql("""
+                SELECT r.*,reporter.nickname AS reporter_nickname,p.title AS target_title,
+                       CASE WHEN r.target_type='POST' THEN p.content ELSE c.content END AS target_content
+                """ + TARGETS + where + " ORDER BY r.created_at DESC,r.id DESC LIMIT :limit OFFSET :offset")
+                .params(parameters).param("limit", page.pageSize()).param("offset", page.offset())
+                .query((rs, row) -> row(rs)).list();
+        return new PageResult<>(items, total, page.page(), page.pageSize());
+    }
+
+    private static ReportRow row(ResultSet rs) throws SQLException {
+        return new ReportRow(rs.getString("id"), rs.getString("reporter_id"),
+                rs.getString("reporter_nickname"), rs.getString("target_type"),
+                rs.getString("target_id"), rs.getString("circle_id"), rs.getString("target_title"),
+                rs.getString("target_content"), rs.getString("reason_detail"), rs.getString("status"),
+                rs.getString("handler_id"), rs.getString("handle_note"), time(rs, "handled_at"), time(rs, "created_at"));
+    }
+
+    private static String time(ResultSet rs, String column) throws SQLException {
+        var timestamp = rs.getTimestamp(column);
+        return timestamp == null ? null : timestamp.toLocalDateTime().format(TIME);
     }
 
     static ApiException missing() {
