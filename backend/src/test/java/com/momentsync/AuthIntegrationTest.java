@@ -173,6 +173,8 @@ class AuthIntegrationTest {
                     .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
             mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
                     .andExpect(jsonPath("$.data.total").value(2));
+            mvc.perform(get("/api/admin/audit-logs?action=REPORT_RESOLVE").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(0));
 
             var executor = Executors.newFixedThreadPool(2);
             var start = new CountDownLatch(1);
@@ -193,6 +195,9 @@ class AuthIntegrationTest {
             }
             mvc.perform(get("/api/admin/reports?status=PENDING").header(HttpHeaders.AUTHORIZATION, admin))
                     .andExpect(jsonPath("$.data.items[0].id").value("61"));
+            mvc.perform(get("/api/admin/audit-logs?action=REPORT_RESOLVE").header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
             mvc.perform(get("/api/notifications?category=SYSTEM").header(HttpHeaders.AUTHORIZATION, reporter))
                     .andExpect(jsonPath("$.data.total").value(1))
                     .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
