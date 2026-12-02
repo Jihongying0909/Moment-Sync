@@ -32,3 +32,6 @@ INSERT IGNORE INTO post_tag (post_id, tag_id) VALUES
 INSERT IGNORE INTO comment (id, post_id, user_id, content) VALUES
   (1, 1, 3, '一起加油，期待看到最终成果！'),
   (2, 2, 2, '这张晚霞很有校园氛围。');
+
+-- ContentPolicy tests use the database word list.
+INSERT IGNORE INTO sensitive_word (word) VALUES ('敏感词测试'), ('代开发票'), ('办假证');
