@@ -15,6 +15,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Import;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -90,6 +91,6 @@ class ChatPostCardIntegrationTest extends ChatIntegrationFixture {
 
     @TestConfiguration
     static class CardConfiguration {
-        @Bean TestCards testOnlyChatPostCards() { return new TestCards(); }
+        @Bean @Primary TestCards testOnlyChatPostCards() { return new TestCards(); }
     }
 }

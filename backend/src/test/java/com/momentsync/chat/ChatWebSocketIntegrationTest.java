@@ -300,12 +300,12 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
-    void missingProductionPostCardProviderStillReturns503() throws Exception {
+    void publicPostCardIsResolvedForSenderAndRecipient() throws Exception {
         long conversation = direct();
-        try (Client client = auth(3001)) {
+        try (Client client = auth(3001); Client receiver = auth(3002)) {
             client.send(Map.of("type", "SEND", "conversationId", Long.toString(conversation), "messageType", "POST_CARD", "refPostId", "1"));
-            assertThat(client.await("ERROR").path("code").asInt()).isEqualTo(50301);
-            assertThat(messages.history(3001, conversation, null, 20).items()).isEmpty();
+            assertThat(client.await("ACK").at("/data/postCard/title").asText()).isEqualTo("图书馆学习记录");
+            assertThat(receiver.await("MESSAGE").at("/data/postCard/author/id").asText()).isEqualTo("2");
         }
     }
 

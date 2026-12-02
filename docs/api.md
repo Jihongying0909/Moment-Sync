@@ -683,7 +683,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | GET `/{id}/messages` | `beforeId` 可选、`pageSize=20`（1–50） | `{items,hasMore,nextBeforeId}`，按消息 ID 倒序；有下一页时把 `nextBeforeId` 原样传入 `beforeId` |
 | POST `/{id}/messages` | `{"messageType":"TEXT","content":"你好"}` | 新消息；非空白且最多 2000 Unicode 字符 |
 | POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，须已真实上传；不请求外部 URL |
-| POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 预留帖子卡片接入，当前无解析器时 `503/50301`，不写消息 |
+| POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 分享当前账号可读的印记。无权分享时返回 `403/40301`，不写消息 |
 | PUT `/{id}/messages` | `{"lastReadMessageId":"123"}` | `{lastReadMessageId,unreadCount}`；必须为本会话、本轮成员期间的真实消息，单调递增 |
 
 会话对象示例：
@@ -698,7 +698,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 
 新邀请、被踢后重新邀请、退群后重新加入均记录加入时当前最大消息 ID，且把初始已读位置设为该边界。历史、最后消息、未读和实时投递仅允许消息 `id>joined_after_message_id`。重新加入只保留**最新一轮成员期间**的可访问历史，上一轮成员期间的消息也不再显示；数据库消息本身保留。重复邀请已有成员不改变这些位置。退群先收集候选成员并按升序锁住候选用户，再锁会话；在当前锁定名册中选择继任者。等待期间若新加入的继任者未在预锁集合中，返回 `409/40901`，不提交退群或群主变化，调用方应在新事务中重试。该流程也适用于等待期间成为群主的退群成员。群主离开时原子转移给当前剩余成员中 ID 最小者（包含禁用账号；禁用期间仍不能操作，恢复后可继续管理）；无人剩余则 owner 置 null、成员清空，群结束且不可访问，原消息不删除。
 
-错误约定：参数/枚举/长度错误 `400/40001`；已存在会话的非成员、非群主、非好友操作 `403/40301`；不存在会话或指定消息、跨会话/加入边界之前/未来已读 ID `404/40401`。未知会话返回 404，已存在会话的非成员返回 403。登录失效 `401/40101`，认证时发现已禁用 `403/40302`。`POST_CARD` 尚未接入返回 `503/50301`，解析器拒绝发送者访问返回 `403/40301`。群名/成员管理操作用于私聊时返回 `400/40001`。退群遇到未预锁的新继任者时返回 `409/40901`，可在新事务重试。
+错误约定：参数/枚举/长度错误 `400/40001`；已存在会话的非成员、非群主、非好友操作 `403/40301`；不存在会话或指定消息、跨会话/加入边界之前/未来已读 ID `404/40401`。未知会话返回 404，已存在会话的非成员返回 403。登录失效 `401/40101`，认证时发现已禁用 `403/40302`。发送者无法读取引用的印记时，`POST_CARD` 返回 `403/40301`。群名/成员管理操作用于私聊时返回 `400/40001`。退群遇到未预锁的新继任者时返回 `409/40901`，可在新事务重试。
 
 #### 跨模块聊天入口与提交事件
 
@@ -715,11 +715,11 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 
 推送消费者必须使用 `@TransactionalEventListener(phase=AFTER_COMMIT)`，事务回滚不推送。使用 `ChatMessages.deliveryRecipients(conversationId)` 枚举当前成员，然后逐个调用 `delivery(recipientId,conversationId,messageId)`；后者重新校验账号、当前成员、私聊当前好友关系和本轮加入边界，被撤销的接收者返回 `Optional.empty()`，每位接收者分别解析帖子卡片。不得广播发送者的返回 DTO。`deliveryRecipients/delivery/unreadCount` 使用 REQUIRES_NEW 只读事务，让提交事件消费者看到最新状态；列表刷新应在提交后的异步消费者中调用，`list/get` 等普通领域读取会加入调用者事务，也能读取同一事务刚创建的会话。`unreadCount(userId)` 用单条聚合 SQL 统计全部当前会话，规则与列表一致，解除好友的历史未读仍统计。
 
-#### 帖子卡片接入状态
+#### 印记分享卡
 
-已完成：消息持久化引用、发送者可访问性检查的接入点、按查看者批量解析的读/列表/投递路径、默认关闭与旧快照脱敏。卡片数据库只存 `ref_post_id` 和空正文，客户端提供的标题、正文、媒体或预览快照不参与持久化。读取遇到未接入、已删除或不可见的引用，保留消息记录，返回 `content:"帖子暂不可用"`、`postCard:null`、`cardAvailable:false`，不泄露标题、正文、媒体。
+发送 `POST_CARD` 时只保存 `refPostId`，预览由服务端生成。历史消息、会话摘要和实时推送均按查看者当时的权限读取印记。公开印记可以分享给任意会话成员；关系可见的印记仅作者、关注作者的人或双向好友可见；私密印记仅作者可见。下架、删除和未解锁的印记没有预览。
 
-待接入：LZH 的共享帖子可见性入口。当前没有生产 `ChatPostCards` bean，也不复制 PUBLIC/CONNECTIONS/PRIVATE 规则或调用旧 `PostRepository.findPublic`。未来适配器实现 `ChatPostCards.resolve(long viewerId, Collection<Long> postIds) -> Map<Long,PostCardPreview>`，调用 LZH 权威可见性入口批量返回可访问的 ID；缺失 ID 表示不可访问。`PostCardPreview` 仅含 `id/title/imageUrl/author`，图片必须为权威模块给出的安全预览。集成测试中的 `TestCards` 是仅测试的显式权限集替身，不是生产规则。WebSocket 传输已在下文实时传输节实现；生产帖子卡片可见性适配仍待接入。
+可见时返回 `cardAvailable:true` 和 `postCard:{id,title,imageUrl,author}`。公开印记可显示第一张图片，关系可见和私密印记的 `imageUrl` 为 `null`。不可见时保留消息位置，返回 `cardAvailable:false`、`postCard:null` 和 `content:"帖子暂不可用"`。取消关注后，如无其他可见关系，再读取历史消息也按此处理。
 
 #### 聊天数据库升级
 
@@ -764,7 +764,7 @@ AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重
 
 资源上限默认：全局 1000 连接、每用户 5 连接、文本完整消息 16 KiB（含 UTF-8 字节检查；分片不能绕过）、单连接发送缓冲 64 KiB、发送超时 5 秒。超额连接关闭 1008；每用户认证超额先返回 `42901`。过大消息关闭 1009，二进制关闭 1003；不支持 STOMP/SockJS。格式错误、数组、错误字段类型或枚举返回 `40001`；未认证时还会关闭 1008，已认证时可修正后继续。后台推送固定 2 个工作线程、队列最多 256 个任务；队列满丢弃实时提示，HTTP/历史可恢复。部署配置和可复现测试见 backend/README.md。
 
-帖子卡片的生产可见性适配仍等待 LZH 权威入口；目前生产 SEND POST_CARD 返回 `50301`，历史中已有卡片以“帖子暂不可用”隐藏预览。测试用可见性替身仅验证逐接收者渲染，不代表生产接入完成。
+`SEND POST_CARD` 与 HTTP 共用上文的分享规则。`ACK` 是发送者的预览，每个接收者的 `MESSAGE` 单独生成。
 
 #### 站内通知（已实现）
 
