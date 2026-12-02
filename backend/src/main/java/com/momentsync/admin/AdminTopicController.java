@@ -2,11 +2,15 @@ package com.momentsync.admin;
 
 import java.util.Set;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import com.momentsync.web.RequestValues;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,8 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 class AdminTopicController {
     private final AdminTopics topics;
 
-    AdminTopicController(AdminTopics topics) {
+    private final CurrentUserProvider currentUser;
+
+    AdminTopicController(AdminTopics topics, CurrentUserProvider currentUser) {
         this.topics = topics;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
@@ -27,5 +34,10 @@ class AdminTopicController {
         if (status != null) RequestValues.choice(status, "话题状态", Set.of("ACTIVE", "DISABLED"));
         return ApiResponse.success(topics.list(RequestValues.limited(keyword, "关键词", 100), status,
                 new PageRequest(page, pageSize)));
+    }
+
+    @PostMapping
+    ApiResponse<AdminTopics.Row> create(@RequestBody JsonNode body) {
+        return ApiResponse.success(topics.create(AdminTopicInput.from(body), currentUser.requireUserId()));
     }
 }

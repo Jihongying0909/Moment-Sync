@@ -2,12 +2,16 @@ package com.momentsync.admin;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Objects;
 
 import com.momentsync.post.PostVisibility;
+import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import com.momentsync.web.RequestValues;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,8 +24,11 @@ class AdminTopics {
             + "(SELECT COUNT(DISTINCT p.user_id) " + VISIBLE_POSTS + ") AS participant_count";
     private final JdbcClient jdbc;
 
-    AdminTopics(JdbcClient jdbc) {
+    private final AdminAudit audit;
+
+    AdminTopics(JdbcClient jdbc, AdminAudit audit) {
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     @Transactional(readOnly = true)
@@ -31,6 +38,29 @@ class AdminTopics {
                 .filter("keyword", keyword.isEmpty() ? null : RequestValues.contains(keyword), "t.name LIKE :keyword ESCAPE '!'")
                 .bind("now", PostVisibility.now())
                 .read(jdbc, SUMMARY, "t.created_at DESC,t.id DESC", page, AdminTopics::row);
+    }
+
+    @Transactional
+    Row create(AdminTopicInput input, long admin) {
+        var key = new GeneratedKeyHolder();
+        try {
+            jdbc.sql("INSERT INTO tag(name,description) VALUES (:name,:description)")
+                    .param("name", input.name()).param("description", input.description()).update(key, "id");
+        } catch (DuplicateKeyException exception) {
+            throw nameTaken();
+        }
+        long id = Objects.requireNonNull(key.getKey()).longValue();
+        audit.record(admin, "TOPIC_CREATE", "TOPIC", id, "创建话题");
+        return find(id);
+    }
+
+    private Row find(long id) {
+        return jdbc.sql("SELECT " + SUMMARY + " FROM tag t WHERE t.id=:id")
+                .param("now", PostVisibility.now()).param("id", id).query(AdminTopics::row).single();
+    }
+
+    private static ApiException nameTaken() {
+        return new ApiException(409, 40901, "话题名称已存在");
     }
 
     private static Row row(ResultSet rs, int index) throws SQLException {
