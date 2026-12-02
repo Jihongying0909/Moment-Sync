@@ -45,7 +45,7 @@ JSON 请求体须为单个完整文档；拼接多个 JSON 文档或附加非空
 | `415` | `41501` | 请求的 `Content-Type` 不受支持 |
 | `422` | `42201` | 内容命中敏感词 |
 | `500` | `50001` | 未预期的服务异常 |
-| `503` | `50301` | 健康检查发现数据库不可用 |
+| `503` | `50301` | 服务所需的数据库、模型或业务查询暂不可用 |
 
 新增接口复用 `ApiResponse` 和已定义的错误码，业务校验失败用 `ApiException` 表达。需要新增业务错误码时，在对应接口条目里记录 HTTP 状态、错误码和含义。未预期的异常保留服务端日志，响应只给通用提示。
 
@@ -626,7 +626,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | 印记评分（1～5 星） | PUT | `/api/posts/{id}/rating` | 需登录 |
 | 时光回响与收藏切换（`RESONATE/WARM/FUNNY/CHEER/FAVORITE`） | POST / DELETE | `/api/posts/{id}/reactions` | 需登录 |
 | 发表二级回复 / 删除本人评论 | POST / DELETE | `/api/posts/{id}/comments`、`/api/comments/{commentId}` | 需登录 |
-| [提交内容或评论举报](modules/week2-circle-admin-agent.md#举报与结案) | POST | `/api/reports` | 需登录 |
+| [举报印记或评论](modules/week2-circle-admin-agent.md#举报与处理) | POST | `/api/reports` | 需登录 |
 
 ### 3. 个人记忆四件套（时光轴 / 故事集 / 胶囊 / 年报）
 
@@ -649,7 +649,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | 加入 / 退出圈子 | POST / DELETE | `/api/circles/{id}/members`、`/api/circles/{id}/members/me` | 需登录 |
 | 编辑圈资料 | PUT | `/api/circles/{id}` | 圈主或圈管理员 |
 | 置顶 / 移除圈内印记 | PUT / DELETE | `/api/circles/{id}/posts/{postId}/pin`、`/api/circles/{id}/posts/{postId}` | 圈主或圈管理员 |
-| [圈内举报查询 / 结案](modules/week2-circle-admin-agent.md#举报与结案) | GET / PATCH | `/api/circles/{id}/reports`、`/api/circles/{id}/reports/{reportId}` | 圈主或圈管理员 |
+| [查询和处理圈内举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/circles/{id}/reports`、`/api/circles/{id}/reports/{reportId}` | 圈主或圈管理员 |
 | 同频用户推荐列表（含加权同频度与共同点） | GET | `/api/social/similar-users` | 需登录 |
 | 时光共振聚合列表 | GET | `/api/social/resonances` | 需登录 |
 | 好友/互关用户双人时光线 | GET | `/api/social/dual-timeline/{otherUserId}` | 需登录 |
@@ -812,7 +812,7 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 | 后台评论查询与删除 | GET / DELETE | `/api/admin/comments`、`/api/admin/comments/{id}` | 管理员 |
 | 后台圈子查询与状态管理 | GET / PATCH | `/api/admin/circles`、`/api/admin/circles/{id}/status` | 管理员 |
 | 后台话题查询、创建、编辑与状态管理 | GET / POST / PUT / PATCH | `/api/admin/topics`、`/api/admin/topics/{id}`、`/api/admin/topics/{id}/status` | 管理员 |
-| 后台举报列表与审核结案 | GET / PATCH | `/api/admin/reports`、`/api/admin/reports/{id}` | 管理员 |
+| [查询和处理全站举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/admin/reports`、`/api/admin/reports/{id}` | 管理员 |
 | 后台敏感词库增删查 | GET / POST / DELETE | `/api/admin/sensitive-words`、`/api/admin/sensitive-words/{id}` | 管理员 |
 | 后台审计日志查询 | GET | `/api/admin/audit-logs` | 管理员 |
 
