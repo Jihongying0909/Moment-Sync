@@ -6,7 +6,7 @@ import java.time.ZoneId;
 /** SQL predicates for queries with post alias p and a shared :now value per request. */
 public final class PostVisibility {
     private static final ZoneId CAMPUS_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final String PUBLISHED_UNLOCKED = """
+    public static final String PUBLISHED_UNLOCKED = """
             p.status='PUBLISHED' AND (p.unlock_at IS NULL OR p.unlock_at<=:now)
             """;
 
