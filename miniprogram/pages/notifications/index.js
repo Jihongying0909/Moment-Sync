@@ -2,7 +2,7 @@ const { getServices } = require('../../app');
 
 Page({
   data: {
-    activeTab: '', // '' 为全部
+    activeTab: '', 
     notifications: [],
     tabs: [
       { label: '全部', value: '' },

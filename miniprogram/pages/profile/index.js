@@ -14,10 +14,9 @@ Page({
     const { unread } = getServices();
     if (unread) unread.syncTabBarBadge();
     this.syncSession(true);
-    this.loadRelationStats();   // 新增：加载统计
+    this.loadRelationStats();
   },
 
-  // 新增方法：
   async loadRelationStats() {
     const { auth, http } = getServices();
     if (!auth.isAuthenticated()) return;
@@ -36,7 +35,6 @@ Page({
     } catch (err) {}
   },
 
-  // 新增跳转：
   goFriends() { wx.navigateTo({ url: '/pages/friends/index' }); },
   goNotifications() { wx.navigateTo({ url: '/pages/notifications/index' }); },
 
@@ -101,23 +99,18 @@ Page({
   onOpenPublish() {
     return this.ensureAuthedNavigate('/modules/post/pages/publish/index', (router) => router.openPublish());
   },
-
   onOpenTimeline() {
     return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index', (router) => router.openTimeline());
   },
-
   onOpenStories() {
     return this.ensureAuthedNavigate('/modules/memory/pages/stories/index', (router) => router.openStories());
   },
-
   onOpenCapsules() {
     return this.ensureAuthedNavigate('/modules/memory/pages/capsules/index', (router) => router.openCapsules());
   },
-
   onOpenAnnualReport() {
     return this.ensureAuthedNavigate('/modules/memory/pages/annual-report/index', (router) => router.openAnnualReport());
   },
-
   onOpenAgentChat() {
     return this.ensureAuthedNavigate('/modules/agent/pages/chat/index', (router) => router.openAgentChat());
   },
@@ -132,12 +125,6 @@ Page({
     }
   },
 
-  goEditProfile() {
-    // 假设你建了 pages/edit-profile 页面
-    wx.navigateTo({ url: '/pages/edit-profile/index' });
-  },
-  goPassword() {
-    wx.navigateTo({ url: '/pages/password/index' });
-  },
-
+  goEditProfile() { wx.navigateTo({ url: '/pages/edit-profile/index' }); },
+  goPassword() { wx.navigateTo({ url: '/pages/password/index' }); },
 });

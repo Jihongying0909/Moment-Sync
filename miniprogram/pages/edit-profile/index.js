@@ -49,19 +49,35 @@ Page({
   },
 
   async chooseAvatar() {
-    const { http } = getServices();
+    const { http, auth } = getServices();
     wx.chooseMedia({
       count: 1, mediaType: ['image'],
       success: async (res) => {
         const tempFilePath = res.tempFiles[0].tempFilePath;
         wx.showLoading({ title: '上传中...' });
         try {
-          // 如果底层封装了 uploadImage 就用，没封装就报错
           if (http.uploadImage) {
             const imageUrl = await http.uploadImage(tempFilePath);
             this.setData({ avatarUrl: imageUrl });
           } else {
-            throw new Error('缺少 http.uploadImage 方法');
+            // 兜底：如果 http.js 没封装 uploadImage，使用原生上传
+            const baseUrl = (http.getBaseUrl && http.getBaseUrl()) || 'http://localhost:8080';
+            const token = auth.getToken();
+            const uploadRes = await new Promise((resolve, reject) => {
+              wx.uploadFile({
+                url: `${String(baseUrl).replace(/\/+$/, '')}/api/files/images`,
+                filePath: tempFilePath,
+                name: 'file',
+                header: token ? { Authorization: `Bearer ${token}` } : {},
+                success: resolve, fail: reject
+              });
+            });
+            const body = JSON.parse(uploadRes.data);
+            if (body.code === 0 && body.data) {
+              this.setData({ avatarUrl: body.data.imageUrl || body.data.url });
+            } else {
+              throw new Error(body.message || '上传失败');
+            }
           }
           wx.showToast({ title: '上传成功', icon: 'success' });
         } catch (err) {
@@ -85,7 +101,6 @@ Page({
         data: { nickname, bio: bio || null, avatarUrl: avatarUrl || null, tagIds: selectedTagIds }
       });
       
-      // 更新本地用户缓存
       const updatedUser = await http.request({ path: '/users/me', method: 'GET' });
       if (auth.setUser) auth.setUser(updatedUser);
       else wx.setStorageSync('moment_sync_user', updatedUser);

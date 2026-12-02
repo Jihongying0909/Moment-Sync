@@ -26,7 +26,8 @@
     "pages/edit-profile/index",
     "pages/friends/index",
     "pages/notifications/index",
-    "modules/chat/pages/room/index"
+    "modules/chat/pages/room/index",
+    "pages/user-profile/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",

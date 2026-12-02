@@ -1,16 +1,16 @@
 <view class="chat-container">
-  <!-- 连接状态提示 -->
   <view wx:if="{{status !== 'connected'}}" class="status-bar">
-    {{status === 'connecting' ? '正在连接...' : '连接已断开'}}
+    {{status === 'connecting' ? '正在连接服务器...' : '连接已断开'}}
   </view>
 
-  <!-- 消息列表 -->
-  <scroll-view class="message-list" scroll-y id="scroll-view">
-    <view wx:for="{{messages}}" wx:key="id" class="message-row {{item.senderId === userInfo.id ? 'self' : ''}}">
-      <!-- 头像 -->
-      <image class="avatar" src="{{item.senderAvatar || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
-      
-      <!-- 内容 -->
+  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
+    <view 
+      wx:for="{{messages}}" 
+      wx:key="id" 
+      id="msg-{{item.id}}" 
+      class="message-row {{item.senderId === myId ? 'self' : ''}}"
+    >
+      <image class="avatar" src="/assets/default-avatar.png" mode="aspectFill"></image>
       <view class="bubble">
         <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.content}}</view>
         <image wx:if="{{item.messageType === 'IMAGE'}}" class="img" src="{{item.content}}" mode="widthFix"></image>
@@ -18,7 +18,6 @@
     </view>
   </scroll-view>
 
-  <!-- 底部输入框 -->
   <view class="input-bar">
     <input class="input" value="{{inputText}}" bindinput="onInput" placeholder="输入消息..." confirm-type="send" bindconfirm="onSend" />
     <button class="send-btn" bindtap="onSend">发送</button>
