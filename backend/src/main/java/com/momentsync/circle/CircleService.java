@@ -122,12 +122,18 @@ public class CircleService {
         return new CircleResponse.Removal(Long.toString(circleId), Long.toString(postId), true);
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void removeReportedPost(long circleId, long postId, long userId) {
+        remove(circleId, postId, userId);
+    }
+
     private void lockActive(long circleId) {
         circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
                 .orElseThrow(CircleService::notFound);
     }
 
-    private void requireManager(long circleId, long userId) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireManager(long circleId, long userId) {
         lockActive(circleId);
         if (circles.lockMemberRole(circleId, userId).filter(CircleRole::canManage).isEmpty()) {
             throw new ApiException(403, 40301, "需要圈主或圈管理员权限");

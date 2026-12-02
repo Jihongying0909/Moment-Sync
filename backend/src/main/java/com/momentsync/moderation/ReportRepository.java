@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Objects;
+import java.util.Optional;
 
 import com.momentsync.post.PostVisibility;
 import com.momentsync.web.ApiException;
@@ -29,9 +30,12 @@ class ReportRepository {
     }
 
     long postId(ReportTarget type, long targetId) {
-        if (type == ReportTarget.POST) return targetId;
-        return jdbc.sql("SELECT post_id FROM comment WHERE id=:id").param("id", targetId)
-                .query(Long.class).optional().orElseThrow(ReportRepository::missing);
+        return findPostId(type, targetId).orElseThrow(ReportRepository::missing);
+    }
+
+    Optional<Long> findPostId(ReportTarget type, long targetId) {
+        if (type == ReportTarget.POST) return Optional.of(targetId);
+        return jdbc.sql("SELECT post_id FROM comment WHERE id=:id").param("id", targetId).query(Long.class).optional();
     }
 
     Long circleBeforePostLock(long postId) {
@@ -43,11 +47,6 @@ class ReportRepository {
                     .query(Long.class).optional();
         }
         return circleId;
-    }
-
-    void lockPost(long postId) {
-        jdbc.sql("SELECT id FROM post WHERE id=:id FOR UPDATE").param("id", postId)
-                .query(Long.class).optional().orElseThrow(ReportRepository::missing);
     }
 
     Long readableCircle(ReportTarget type, long targetId, long postId, long viewer) {

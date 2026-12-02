@@ -42,7 +42,7 @@ class ReportService {
         long postId = reports.postId(type, targetId);
         // 圈内处置按圈子、印记、举报的顺序加锁。
         Long expectedCircle = reports.circleBeforePostLock(postId);
-        reports.lockPost(postId);
+        content.lockPost(postId).orElseThrow(ReportRepository::missing);
         Long circle = reports.readableCircle(type, targetId, postId, reporter);
         if (!Objects.equals(expectedCircle, circle)) {
             throw new ApiException(409, 40901, "印记所属圈子已变化，请重新提交");
@@ -69,17 +69,17 @@ class ReportService {
         var before = reports.report(reportId, false);
         if (action == ReportAction.REMOVE_POST) throw forbiddenAction();
         // 先锁印记，再锁举报，与提交及其他处理请求保持一致。
-        content.lockPost(reports.postId(before.type(), before.targetId()));
+        var postStatus = reports.findPostId(before.type(), before.targetId()).flatMap(content::lockPost);
         var report = reports.report(reportId, true);
         verifyAction(report, action);
         switch (action) {
             case OFFLINE -> {
-                if (content.lockPost(report.targetId()).filter("PUBLISHED"::equals).isPresent()) {
+                if (postStatus.filter("PUBLISHED"::equals).isPresent()) {
                     content.updatePostStatus(report.targetId(), "OFFLINE");
                 }
             }
             case DELETE_COMMENT -> {
-                if (content.lockComment(report.targetId()).filter("PUBLISHED"::equals).isPresent()) {
+                if (postStatus.isPresent() && content.lockCommentAfterPost(report.targetId()).filter("PUBLISHED"::equals).isPresent()) {
                     content.deleteComment(report.targetId());
                 }
             }
@@ -87,6 +87,24 @@ class ReportService {
             default -> throw forbiddenAction();
         }
         return finish(report, admin, action, note, true);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    Processed handleCircle(long circleId, long reportId, long viewer, ReportAction action, String note) {
+        circles.requireManager(circleId, viewer);
+        var before = reports.report(reportId, false);
+        if (!Objects.equals(before.circleId(), circleId)) throw ReportRepository.missing();
+        long postId = reports.postId(before.type(), before.targetId());
+        content.lockPost(postId).orElseThrow(ReportRepository::missing);
+        var report = reports.report(reportId, true);
+        if (!Objects.equals(report.circleId(), circleId)) throw ReportRepository.missing();
+        requirePending(report);
+        Long currentCircle = reports.readableCircle(report.type(), report.targetId(), postId, viewer);
+        if (!Objects.equals(currentCircle, circleId)) throw ReportRepository.missing();
+        if (action != ReportAction.REJECT && action != ReportAction.REMOVE_POST) throw forbiddenAction();
+        verifyAction(report, action);
+        if (action == ReportAction.REMOVE_POST) circles.removeReportedPost(circleId, postId, viewer);
+        return finish(report, viewer, action, note, false);
     }
 
     private Processed finish(ReportRepository.StoredReport report, long handler, ReportAction action, String note,
@@ -103,10 +121,14 @@ class ReportService {
     }
 
     private static void verifyAction(ReportRepository.StoredReport report, ReportAction action) {
-        if (!"PENDING".equals(report.status())) throw new ApiException(409, 40901, "这条举报已处理");
+        requirePending(report);
         if (action.target != null && action.target != report.type()) {
             throw ApiException.invalid("动作与举报对象类型不匹配");
         }
+    }
+
+    private static void requirePending(ReportRepository.StoredReport report) {
+        if (!"PENDING".equals(report.status())) throw new ApiException(409, 40901, "这条举报已处理");
     }
 
     private static ApiException forbiddenAction() {

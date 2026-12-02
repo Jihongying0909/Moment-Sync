@@ -132,9 +132,27 @@ class AuthIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].id").value("51"))
                 .andExpect(jsonPath("$.data.items[0].reporterId").doesNotExist())
                 .andExpect(jsonPath("$.data.items[0].reporterNickname").doesNotExist());
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, member)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REJECT\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(patch("/api/circles/22/reports/51").header(HttpHeaders.AUTHORIZATION, member)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isNotFound());
         jdbc.update("UPDATE post SET circle_id=22 WHERE id=1");
         mvc.perform(get("/api/circles/21/reports").header(HttpHeaders.AUTHORIZATION, owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isNotFound());
+        jdbc.update("UPDATE post SET circle_id=21 WHERE id=1");
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("RESOLVED"));
+        mvc.perform(patch("/api/circles/21/reports/51").header(HttpHeaders.AUTHORIZATION, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"action\":\"REMOVE_POST\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(40901));
+        mvc.perform(get("/api/circles/21").header(HttpHeaders.AUTHORIZATION, owner))
+                .andExpect(jsonPath("$.data.posts.length()").value(0));
     }
 
     @Test

@@ -52,4 +52,11 @@ class ReportController {
         return ApiResponse.success(reports.handleAdmin(positiveId(id), currentUser.requireUserId(),
                 ReportAction.parse(text(body, "action", 20, true)), text(body, "note", 300, false)));
     }
+
+    @PatchMapping("/api/circles/{circleId}/reports/{id}")
+    ApiResponse<ReportService.Processed> handleCircle(@PathVariable long circleId, @PathVariable long id,
+            @RequestBody JsonNode body) {
+        return ApiResponse.success(reports.handleCircle(positiveId(circleId), positiveId(id), currentUser.requireUserId(),
+                ReportAction.parse(text(body, "action", 20, true)), text(body, "note", 300, false)));
+    }
 }

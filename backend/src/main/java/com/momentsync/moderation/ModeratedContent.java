@@ -28,9 +28,10 @@ public class ModeratedContent {
     public Optional<String> lockComment(long id) {
         var postId = jdbc.sql("SELECT post_id FROM comment WHERE id=:id").param("id", id)
                 .query(Long.class).optional();
-        if (postId.isEmpty() || lockPost(postId.get()).filter(status -> !"DELETED".equals(status)).isEmpty()) {
-            return Optional.empty();
-        }
+        return postId.flatMap(this::lockPost).flatMap(status -> lockCommentAfterPost(id));
+    }
+
+    Optional<String> lockCommentAfterPost(long id) {
         return jdbc.sql("SELECT status FROM comment WHERE id=:id FOR UPDATE").param("id", id)
                 .query(String.class).optional();
     }
