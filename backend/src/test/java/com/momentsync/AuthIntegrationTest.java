@@ -228,6 +228,38 @@ class AuthIntegrationTest {
     }
 
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void sensitiveWordChangesTakeEffectAtTheNextContentWrite() throws Exception {
+        String admin = "Bearer " + tokens.issue(1);
+        String user = "Bearer " + tokens.issue(2);
+        String comment = "{\"content\":\"周黎缓存验证词\"}";
+        try {
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isOk());
+            var created = mvc.perform(post("/api/admin/sensitive-words").header(HttpHeaders.AUTHORIZATION, admin)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"word\":\"周黎缓存验证词\"}"))
+                    .andExpect(status().isOk()).andReturn();
+            String id = json.readTree(created.getResponse().getContentAsString()).path("data").path("id").asText();
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value(42201));
+            mvc.perform(delete("/api/admin/sensitive-words/{id}", id).header(HttpHeaders.AUTHORIZATION, admin))
+                    .andExpect(status().isOk());
+            mvc.perform(post("/api/posts/1/comments").header(HttpHeaders.AUTHORIZATION, user)
+                            .contentType(MediaType.APPLICATION_JSON).content(comment))
+                    .andExpect(status().isOk());
+        } finally {
+            jdbc.update("DELETE FROM comment WHERE content='周黎缓存验证词'");
+            jdbc.update("""
+                    DELETE FROM admin_audit_log WHERE target_type='SENSITIVE_WORD'
+                    AND target_id IN (SELECT CAST(id AS CHAR(64)) FROM sensitive_word WHERE word='周黎缓存验证词')
+                    """);
+            jdbc.update("DELETE FROM sensitive_word WHERE word='周黎缓存验证词'");
+        }
+    }
+
+    @Test
     void onlyCircleManagersCanEditAndOwnerCannotLeave() throws Exception {
         String owner = "Bearer " + tokens.issue(2);
         String user = "Bearer " + tokens.issue(3);

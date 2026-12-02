@@ -13,10 +13,10 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Component
 class DatabaseContentPolicy implements ContentPolicy {
     private static final Pattern IGNORED = Pattern.compile("[\\p{Z}\\s\\p{Cf}]+");
-    private final SensitiveWords words;
+    private final SensitiveWordRepository words;
     private final AtomicReference<Snapshot> snapshot = new AtomicReference<>(new Snapshot(null));
 
-    DatabaseContentPolicy(SensitiveWords words) {
+    DatabaseContentPolicy(SensitiveWordRepository words) {
         this.words = words;
     }
 

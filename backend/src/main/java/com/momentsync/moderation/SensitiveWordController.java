@@ -6,7 +6,9 @@ import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import com.momentsync.web.RequestValues;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,13 +28,18 @@ class SensitiveWordController {
     }
 
     @GetMapping
-    ApiResponse<PageResult<SensitiveWords.Word>> list(@RequestParam(defaultValue = "1") int page,
+    ApiResponse<PageResult<SensitiveWordRepository.Word>> list(@RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
         return ApiResponse.success(words.list(new PageRequest(page, pageSize)));
     }
 
     @PostMapping
-    ApiResponse<SensitiveWords.Word> add(@RequestBody JsonNode body) {
+    ApiResponse<SensitiveWordRepository.Word> add(@RequestBody JsonNode body) {
         return ApiResponse.success(words.add(RequestValues.text(body, "word", 50, true), currentUser.requireUserId()));
+    }
+
+    @DeleteMapping("/{id}")
+    ApiResponse<SensitiveWords.Disabled> disable(@PathVariable long id) {
+        return ApiResponse.success(words.disable(RequestValues.positiveId(id), currentUser.requireUserId()));
     }
 }
