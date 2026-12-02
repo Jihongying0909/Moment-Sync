@@ -27,6 +27,16 @@ class AdminPostService {
         return new AdminStatus(id, status);
     }
 
+    @Transactional
+    AdminStatus delete(long id, long admin) {
+        String previous = posts.lockPost(id).orElseThrow(AdminPostService::notFound);
+        if (!"DELETED".equals(previous)) {
+            posts.updatePostStatus(id, "DELETED");
+            audit.record(admin, "POST_DELETE", "POST", id, previous + " → DELETED");
+        }
+        return new AdminStatus(id, "DELETED");
+    }
+
     private static ApiException notFound() {
         return new ApiException(404, 40401, "印记不存在或已删除");
     }

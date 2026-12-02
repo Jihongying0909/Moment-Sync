@@ -14,6 +14,7 @@ import com.momentsync.web.RequestValues;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -84,6 +85,11 @@ class AdminController {
         return ApiResponse.success(postService.updateStatus(RequestValues.positiveId(id),
                 RequestValues.choice(request.status(), "印记状态", Set.of("PUBLISHED", "OFFLINE")),
                 currentUser.requireUserId()));
+    }
+
+    @DeleteMapping("/posts/{id}")
+    ApiResponse<AdminStatus> deletePost(@PathVariable long id) {
+        return ApiResponse.success(postService.delete(RequestValues.positiveId(id), currentUser.requireUserId()));
     }
 
     @GetMapping("/statistics")
