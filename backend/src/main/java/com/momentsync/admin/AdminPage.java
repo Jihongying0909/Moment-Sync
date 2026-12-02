@@ -28,6 +28,11 @@ final class AdminPage {
         return this;
     }
 
+    AdminPage bind(String name, Object value) {
+        parameters.put(name, value);
+        return this;
+    }
+
     <T> PageResult<T> read(JdbcClient jdbc, String columns, String order, PageRequest page, RowMapper<T> mapper) {
         long total = jdbc.sql("SELECT COUNT(*) " + scope).params(parameters).query(Long.class).single();
         var items = jdbc.sql("SELECT " + columns + " " + scope + " ORDER BY " + order + " LIMIT :limit OFFSET :offset")
