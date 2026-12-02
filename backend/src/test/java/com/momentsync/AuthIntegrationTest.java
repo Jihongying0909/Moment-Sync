@@ -56,7 +56,8 @@ import org.springframework.web.servlet.function.ServerResponse;
 
 @SpringBootTest(properties = {
         "moment.auth.secret=test-only-fixed-secret-for-auth-integration",
-        "moment.auth.issuer=moment-sync-test"
+        "moment.auth.issuer=moment-sync-test",
+        "LLM_API_KEY="
 })
 @AutoConfigureMockMvc
 @Import(AuthIntegrationTest.AdminEndpointConfiguration.class)
@@ -262,6 +263,14 @@ class AuthIntegrationTest {
                     """);
             jdbc.update("DELETE FROM sensitive_word WHERE word='周黎缓存验证词'");
         }
+    }
+
+    @Test
+    void polishIsUnavailableWithoutAModelKey() throws Exception {
+        mvc.perform(post("/api/agent/polish").header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(2))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"title\":\"保留原草稿\"}"))
+                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value(50301))
+                .andExpect(jsonPath("$.message").value("润色暂不可用"));
     }
 
     @Test
