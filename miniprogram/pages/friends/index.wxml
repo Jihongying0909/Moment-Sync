@@ -1,30 +1,45 @@
 <view class="page">
-  <view class="tabs">
-    <view class="tab {{activeTab === 'friends' ? 'active' : ''}}" data-tab="friends" bindtap="switchTab">好友列表</view>
-    <view class="tab {{activeTab === 'requests' ? 'active' : ''}}" data-tab="requests" bindtap="switchTab">好友申请</view>
-  </view>
-
-  <!-- 好友列表 -->
-  <view wx:if="{{activeTab === 'friends'}}">
-    <view class="card" wx:for="{{friendsList}}" wx:key="id" bindtap="goUserProfile" data-id="{{item.id}}">
-      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
-      <view class="name">{{item.nickname}}</view>
-    </view>
-    <view wx:if="{{friendsList.length === 0}}" class="empty">暂无好友</view>
-  </view>
-
-  <!-- 好友申请 -->
-  <view wx:if="{{activeTab === 'requests'}}">
-    <view class="card" wx:for="{{requestsList}}" wx:key="id">
+  <view wx:if="{{loading}}" class="loading">加载中...</view>
+  <view wx:elif="{{error}}" class="error">{{error}}</view>
+  
+  <view wx:else class="profile-card">
+    <view class="header">
+      <image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
       <view class="info">
-        <view class="name">{{item.sender.nickname}} 请求加你为好友</view>
-        <view class="msg">{{item.message || '暂无留言'}}</view>
-      </view>
-      <view class="actions">
-        <button size="mini" type="primary" data-id="{{item.id}}" data-action="ACCEPT" bindtap="handleRequest">接受</button>
-        <button size="mini" data-id="{{item.id}}" data-action="REJECT" bindtap="handleRequest">拒绝</button>
+        <view class="name">{{profile.nickname}}</view>
+        <view class="bio">{{profile.bio || '这个人很懒，什么都没写'}}</view>
       </view>
     </view>
-    <view wx:if="{{requestsList.length === 0}}" class="empty">暂无好友申请</view>
+
+    <view class="stats">
+      <view class="stat-item">
+        <view class="num">{{profile.followingCount}}</view>
+        <view class="label">关注</view>
+      </view>
+      <view class="stat-item">
+        <view class="num">{{profile.followerCount}}</view>
+        <view class="label">粉丝</view>
+      </view>
+      <view class="stat-item">
+        <view class="num">{{profile.friendCount}}</view>
+        <view class="label">好友</view>
+      </view>
+    </view>
+
+    <view class="tags" wx:if="{{profile.interests && profile.interests.length > 0}}">
+      <view class="tag" wx:for="{{profile.interests}}" wx:key="id">{{item.name}}</view>
+    </view>
+
+    <!-- 操作按钮：如果对方是自己，不显示 -->
+    <view class="actions" wx:if="{{profile.following === false || profile.followedBy === false}}"> 
+      <button class="btn-follow {{profile.following ? 'active' : ''}}" bindtap="toggleFollow">
+        {{profile.following ? '已关注' : '+ 关注'}}
+      </button>
+      
+      <!-- 只有是好友或互关才能发消息，这里做个判断或者允许点击让后端报错 -->
+      <button class="btn-chat" bindtap="startChat" wx:if="{{profile.friend || profile.mutual}}">
+        发消息
+      </button>
+    </view>
   </view>
 </view>

@@ -6,14 +6,39 @@ Page({
     user: null,
     avatarInitial: '光',
     loading: false,
-    error: ''
+    error: '',
+    relationStats: { followingCount: 0, followerCount: 0, friendCount: 0 },
   },
 
   onShow() {
     const { unread } = getServices();
     if (unread) unread.syncTabBarBadge();
     this.syncSession(true);
+    this.loadRelationStats();   // 新增：加载统计
   },
+
+  // 新增方法：
+  async loadRelationStats() {
+    const { auth, http } = getServices();
+    if (!auth.isAuthenticated()) return;
+    const user = auth.getUser() || {};
+    const id = user.id ? String(user.id) : '';
+    if (!id) return;
+    try {
+      const data = await http.request({ path: `/users/${id}/profile`, method: 'GET' });
+      this.setData({
+        relationStats: {
+          followingCount: data.followingCount || 0,
+          followerCount: data.followerCount || 0,
+          friendCount: data.friendCount || 0
+        }
+      });
+    } catch (err) {}
+  },
+
+  // 新增跳转：
+  goFriends() { wx.navigateTo({ url: '/pages/friends/index' }); },
+  goNotifications() { wx.navigateTo({ url: '/pages/notifications/index' }); },
 
   onPullDownRefresh() {
     Promise.resolve(this.syncSession(true)).finally(() => {

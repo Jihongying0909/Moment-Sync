@@ -14,5 +14,12 @@
     <textarea value="{{bio}}" data-field="bio" bindinput="onInput" placeholder="介绍一下自己..." maxlength="300"></textarea>
   </view>
 
+  <view class="form-item">
+    <text>兴趣标签 (最多 5 个)</text>
+    <view class="tag-list">
+      <view class="tag-chip {{item.selected ? 'active' : ''}}" wx:for="{{tagList}}" wx:key="id" data-id="{{item.id}}" bindtap="toggleTag">{{item.name}}</view>
+    </view>
+  </view>
+
   <button class="btn" bindtap="onSubmit" loading="{{submitting}}">保存资料</button>
 </view>

@@ -1,6 +1,12 @@
 <view class="page">
+  <view class="tabs" style="display: flex; overflow-x: auto; margin-bottom: 20rpx; background: #fffdf6;">
+    <view wx:for="{{tabs}}" wx:key="value" 
+          style="padding: 20rpx; white-space: nowrap; {{activeTab === item.value ? 'font-weight: bold; border-bottom: 4rpx solid #4d5146;' : ''}}" 
+          data-val="{{item.value}}" bindtap="switchTab">{{item.label}}</view>
+  </view>
+
   <view class="header">
-    <text class="title">全部通知</text>
+    <text class="title">我的通知</text>
     <text class="btn-read" bindtap="markAllRead">一键已读</text>
   </view>
 

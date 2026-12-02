@@ -27,19 +27,20 @@
     <button class="button primary login-btn" bindtap="onGoLogin">前往登录</button>
   </view>
 
-  <!-- 数据统计区域 -->
-<view class="stats-row" style="display:flex; justify-content:space-around; margin: 20rpx 0;">
-  <view>印记 0</view>
-  <view>关注 {{user.followingCount || 0}}</view>
-  <view>粉丝 {{user.followerCount || 0}}</view>
-  <view>好友 {{user.friendCount || 0}}</view>
-</view>
+  <!-- 替换原来的统计区域 -->
+  <view class="stats-row" style="display:flex; justify-content:space-around; margin: 20rpx 0; padding: 20rpx 0; background: #fffdf6; border-radius: 16rpx;">
+    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followingCount}}</view><view style="font-size: 22rpx; color: #888;">关注</view></view>
+    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followerCount}}</view><view style="font-size: 22rpx; color: #888;">粉丝</view></view>
+    <view style="text-align: center; flex: 1;" bindtap="goFriends"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.friendCount}}</view><view style="font-size: 22rpx; color: #888;">好友</view></view>
+  </view>
 
-<!-- 设置入口 -->
-<view class="settings-group" style="padding: 20rpx;">
-  <button size="mini" bindtap="goEditProfile">编辑资料</button>
-  <button size="mini" bindtap="goPassword">修改密码</button>
-  <!-- 其他好友列表入口等 -->
+  <!-- 设置入口 -->
+  <view class="settings-group" style="padding: 20rpx;">
+    <button size="mini" bindtap="goEditProfile">编辑资料</button>
+    <button size="mini" bindtap="goPassword">修改密码</button>
+    <button size="mini" bindtap="goNotifications">通知中心</button>
+    <button size="mini" bindtap="goFriends">我的好友</button>
+
 
   <!-- 拾光记忆馆四件套入口（个人四维时光轴 / 记忆故事集 / 时光胶囊 / 年度拾光报告） -->
   <view class="memory-hall-head">
