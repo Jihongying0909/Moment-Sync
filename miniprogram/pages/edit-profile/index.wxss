@@ -1,0 +1,8 @@
+.page { padding: 40rpx; }
+.avatar-section { display: flex; flex-direction: column; align-items: center; margin-bottom: 40rpx; }
+.avatar { width: 160rpx; height: 160rpx; border-radius: 50%; background-color: #eee; margin-bottom: 20rpx; border: 4rpx solid #dce7cf; }
+.hint { font-size: 24rpx; color: #888; }
+.form-item { margin-bottom: 30rpx; background: #fff; padding: 20rpx; border-radius: 12rpx; border: 2rpx solid #eee; }
+.form-item text { display: block; font-size: 28rpx; color: #666; margin-bottom: 10rpx; }
+.form-item input, .form-item textarea { width: 100%; font-size: 32rpx; }
+.btn { background-color: #dce7cf; color: #4d5146; border-radius: 12rpx; margin-top: 40rpx; }

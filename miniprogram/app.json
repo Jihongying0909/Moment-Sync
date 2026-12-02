@@ -14,13 +14,19 @@
     "modules/memory/pages/story-editor/index",
     "modules/memory/pages/capsules/index",
     "modules/memory/pages/annual-report/index",
-    "modules/agent/pages/chat/index"
-    ,"modules/social/pages/circle-detail/index"
-    ,"modules/social/pages/circle-editor/index"
-    ,"modules/social/pages/topic-detail/index"
-    ,"modules/social/pages/buddy-detail/index"
-    ,"modules/social/pages/buddy-editor/index"
-    ,"modules/social/pages/dual-timeline/index"
+    "modules/agent/pages/chat/index",
+    "modules/social/pages/circle-detail/index",
+    "modules/social/pages/circle-editor/index",
+    "modules/social/pages/topic-detail/index",
+    "modules/social/pages/buddy-detail/index",
+    "modules/social/pages/buddy-editor/index",
+    "modules/social/pages/dual-timeline/index",
+    "pages/password/index",
+    "pages/register/index",
+    "pages/edit-profile/index",
+    "pages/friends/index",
+    "pages/notifications/index",
+    "modules/chat/pages/room/index"
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",

@@ -1,0 +1,5 @@
+<view class="page">
+  <input class="input" password placeholder="旧密码" data-field="oldPassword" bindinput="onInput" />
+  <input class="input" password placeholder="新密码 (至少8位)" data-field="newPassword" bindinput="onInput" />
+  <button class="btn" bindtap="onSubmit" loading="{{submitting}}">确认修改</button>
+</view>

@@ -105,5 +105,14 @@ Page({
     if (typeof wx !== 'undefined' && wx.showToast) {
       wx.showToast({ title: '已退出登录', icon: 'none' });
     }
-  }
+  },
+
+  goEditProfile() {
+    // 假设你建了 pages/edit-profile 页面
+    wx.navigateTo({ url: '/pages/edit-profile/index' });
+  },
+  goPassword() {
+    wx.navigateTo({ url: '/pages/password/index' });
+  },
+
 });

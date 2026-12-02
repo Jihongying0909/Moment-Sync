@@ -1,0 +1,30 @@
+<view class="page">
+  <view class="tabs">
+    <view class="tab {{activeTab === 'friends' ? 'active' : ''}}" data-tab="friends" bindtap="switchTab">好友列表</view>
+    <view class="tab {{activeTab === 'requests' ? 'active' : ''}}" data-tab="requests" bindtap="switchTab">好友申请</view>
+  </view>
+
+  <!-- 好友列表 -->
+  <view wx:if="{{activeTab === 'friends'}}">
+    <view class="card" wx:for="{{friendsList}}" wx:key="id" bindtap="goUserProfile" data-id="{{item.id}}">
+      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+      <view class="name">{{item.nickname}}</view>
+    </view>
+    <view wx:if="{{friendsList.length === 0}}" class="empty">暂无好友</view>
+  </view>
+
+  <!-- 好友申请 -->
+  <view wx:if="{{activeTab === 'requests'}}">
+    <view class="card" wx:for="{{requestsList}}" wx:key="id">
+      <view class="info">
+        <view class="name">{{item.sender.nickname}} 请求加你为好友</view>
+        <view class="msg">{{item.message || '暂无留言'}}</view>
+      </view>
+      <view class="actions">
+        <button size="mini" type="primary" data-id="{{item.id}}" data-action="ACCEPT" bindtap="handleRequest">接受</button>
+        <button size="mini" data-id="{{item.id}}" data-action="REJECT" bindtap="handleRequest">拒绝</button>
+      </view>
+    </view>
+    <view wx:if="{{requestsList.length === 0}}" class="empty">暂无好友申请</view>
+  </view>
+</view>

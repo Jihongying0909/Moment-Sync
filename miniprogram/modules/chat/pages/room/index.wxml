@@ -1,0 +1,15 @@
+<view class="chat-container">
+  <!-- 消息列表 -->
+  <scroll-view class="msg-list" scroll-y="true" scroll-top="{{scrollTop}}">
+    <view class="msg-item {{item.senderId === '2' ? 'self' : 'other'}}" wx:for="{{messages}}" wx:key="id">
+      <!-- 暂时用文本代替头像，如果用你自己的 ID（通常是 2）就是 self -->
+      <view class="bubble">{{item.content}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部输入框 -->
+  <view class="input-bar">
+    <input class="input" value="{{inputText}}" bindinput="onInput" placeholder="说点什么..." confirm-type="send" bindconfirm="sendMsg"/>
+    <button class="send-btn" bindtap="sendMsg">发送</button>
+  </view>
+</view>

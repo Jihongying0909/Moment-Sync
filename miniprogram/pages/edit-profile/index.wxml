@@ -1,0 +1,18 @@
+<view class="page">
+  <view class="avatar-section" bindtap="chooseAvatar">
+    <image class="avatar" src="{{avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+    <text class="hint">点击更换头像</text>
+  </view>
+
+  <view class="form-item">
+    <text>昵称</text>
+    <input value="{{nickname}}" data-field="nickname" bindinput="onInput" placeholder="输入新昵称" />
+  </view>
+
+  <view class="form-item">
+    <text>个人简介</text>
+    <textarea value="{{bio}}" data-field="bio" bindinput="onInput" placeholder="介绍一下自己..." maxlength="300"></textarea>
+  </view>
+
+  <button class="btn" bindtap="onSubmit" loading="{{submitting}}">保存资料</button>
+</view>

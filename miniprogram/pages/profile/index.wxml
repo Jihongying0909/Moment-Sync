@@ -27,6 +27,20 @@
     <button class="button primary login-btn" bindtap="onGoLogin">前往登录</button>
   </view>
 
+  <!-- 数据统计区域 -->
+<view class="stats-row" style="display:flex; justify-content:space-around; margin: 20rpx 0;">
+  <view>印记 0</view>
+  <view>关注 {{user.followingCount || 0}}</view>
+  <view>粉丝 {{user.followerCount || 0}}</view>
+  <view>好友 {{user.friendCount || 0}}</view>
+</view>
+
+<!-- 设置入口 -->
+<view class="settings-group" style="padding: 20rpx;">
+  <button size="mini" bindtap="goEditProfile">编辑资料</button>
+  <button size="mini" bindtap="goPassword">修改密码</button>
+  <!-- 其他好友列表入口等 -->
+
   <!-- 拾光记忆馆四件套入口（个人四维时光轴 / 记忆故事集 / 时光胶囊 / 年度拾光报告） -->
   <view class="memory-hall-head">
     <text class="hall-title">拾光记忆馆</text>
@@ -62,4 +76,6 @@
     </view>
     <text class="agent-entry-arrow">→</text>
   </view>
+</view>
+
 </view>
