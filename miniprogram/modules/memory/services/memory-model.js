@@ -82,7 +82,7 @@ function extractFirstImageUrl(raw) {
     : (Array.isArray(raw.postMedia) ? raw.postMedia : (Array.isArray(raw.media) ? raw.media : []));
   if (!media.length) return '';
   const sorted = media.slice().sort((a, b) => Number(a.sortOrder ?? a.sort_order ?? 0) - Number(b.sortOrder ?? b.sort_order ?? 0));
-  const img = sorted.find((m) => String(m.mediaType ?? m.media_type ?? 'IMAGE').toUpperCase() !== 'VIDEO') || sorted[0];
+  const img = sorted.find((m) => String(m.type ?? m.mediaType ?? m.media_type ?? 'IMAGE').toUpperCase() !== 'VIDEO') || sorted[0];
   return cleanText(img && (img.mediaUrl ?? img.media_url ?? img.coverUrl ?? img.url));
 }
 
@@ -472,7 +472,8 @@ function normalizeStory(raw, currentUserId = '') {
     collaborators,
     posts,
     isOwner,
-    canEdit: isOwner || isCollaborator || raw.canEdit === true,
+    canEdit: raw.canEdit === undefined ? isOwner : raw.canEdit === true,
+    canEditPosts: raw.canEditPosts === undefined ? (isOwner || isCollaborator) : raw.canEditPosts === true,
     createdAt: cleanText(raw.createdAt ?? raw.created_at),
     updatedAt: cleanText(raw.updatedAt ?? raw.updated_at)
   };

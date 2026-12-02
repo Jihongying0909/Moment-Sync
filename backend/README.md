@@ -128,3 +128,7 @@ mvn -f backend/pom.xml -Dtest=ChatWebSocketIntegrationTest,ChatWebSocketPostCard
 测试会启动绑定 `127.0.0.1` 的随机端口真实服务，通过 JDK HttpClient WebSocket 客户端验证首帧鉴权、JWT/账号撤销、跨用户访问、多人并发推送、HTTP 发送推送、已读/通知计数、回滚、排队期间踢人/退群/重新入群/解除好友、每接收者卡片隐藏、格式/大小/Origin/连接上限和队列满时恢复。
 
 默认 H2；MySQL 可设置 `WS_TEST_DB_URL`、`WS_TEST_DB_USER`、`WS_TEST_DB_PASSWORD` 后执行相同命令。URL 必须指向独立 `moment_week2_test_*` 库（例如 `jdbc:mysql://127.0.0.1:3306/moment_week2_test_ws`），先创建测试库并授权；测试自行执行 schema/seed。仅重置自身 3001–3006 用户的关系、通知与会话数据，可在同一专用库重复运行；不要指定业务库。
+
+## Week 2 多媒体与个人记忆
+
+本分支新增视频、媒体票据、印记编辑删除、故事集、时间线、胶囊通知和年度报告。已有库须按 [升级说明](../docs/modules/week2-post-memory-lzh.md#数据库升级) 补齐列和表；完整契约见同页。无需额外 Docker、Redis 或消息服务。`UPLOAD_PUBLIC_BASE_URL` 必须是客户端能访问到的后端地址，真机不能使用开发电脑的 localhost。

@@ -76,7 +76,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/files/images/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/files/images/*", "/api/files/assets/*").permitAll()
                         .requestMatchers(LOGIN_ENDPOINTS).permitAll()
                         .requestMatchers(CHAT_SOCKET).permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")

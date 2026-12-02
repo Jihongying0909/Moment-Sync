@@ -73,7 +73,7 @@
     <!-- 收录的印记编排区 -->
     <view class="section-header">
       <text class="section-title">收录印记</text>
-      <view wx:if="{{story.canEdit}}" class="section-action" bindtap="onTogglePostPanel">
+      <view wx:if="{{story.canEditPosts}}" class="section-action" bindtap="onTogglePostPanel">
         {{postPanelOpen ? '收起' : '＋ 添加印记'}}
       </view>
     </view>
@@ -120,7 +120,9 @@
             <text wx:if="{{item.campusLocation}}"> · 📍 {{item.campusLocation}}</text>
           </view>
         </view>
-        <view wx:if="{{story.canEdit}}" class="post-remove-row">
+        <view wx:if="{{story.canEditPosts}}" class="post-remove-row">
+          <text wx:if="{{index > 0}}" class="remove-link" data-postid="{{item.id}}" data-step="-1" bindtap="onMoveStoryPost">上移</text>
+          <text wx:if="{{index < story.posts.length - 1}}" class="remove-link" data-postid="{{item.id}}" data-step="1" bindtap="onMoveStoryPost">下移</text>
           <text
             class="remove-link"
             data-postid="{{item.id}}"

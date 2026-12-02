@@ -18,7 +18,7 @@
     <view class="comment-head">
       <view class="author">{{item.author.nickname}}</view>
       <view class="comment-tools">
-        <button class="link-button" data-id="{{item.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">回复</button>
+        <button wx:if="{{!item.parentCommentId}}" class="link-button" data-id="{{item.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">回复</button>
         <button wx:if="{{currentUserId && item.author.id === currentUserId}}" class="link-button danger" data-id="{{item.id}}" bindtap="onDeleteComment" aria-label="删除评论">删除</button>
         <button wx:else class="link-button" data-id="{{item.id}}" bindtap="onReportComment" aria-label="举报评论">举报</button>
       </view>

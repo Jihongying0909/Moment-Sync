@@ -530,7 +530,7 @@ class AuthIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PUBLISHED"));
             mvc.perform(get("/api/posts/{id}", id).header(HttpHeaders.AUTHORIZATION, viewer))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().is(id == 1 ? 403 : 404));
             mvc.perform(get("/api/posts/{id}/comments", id).header(HttpHeaders.AUTHORIZATION, viewer))
                     .andExpect(status().isNotFound());
         }

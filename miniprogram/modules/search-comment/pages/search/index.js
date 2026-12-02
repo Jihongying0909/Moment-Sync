@@ -1,5 +1,5 @@
 const api = require('../../services/client');
-const week2 = require('../../post/services/week2-model');
+const week2 = require('../../../post/services/week2-model');
 
 const SORTS = [
   { value: '', label: '默认排序' },
