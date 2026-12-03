@@ -1,4 +1,4 @@
-<view class="page">
+<view class="page" wx:if="{{profileStatus === 'ready'}}">
   <view class="avatar-section" bindtap="chooseAvatar">
     <image class="avatar" src="{{avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
     <text class="hint">点击更换头像</text>
@@ -23,3 +23,8 @@
 
   <button class="btn" bindtap="onSubmit" loading="{{submitting}}">保存资料</button>
 </view>
+<view class="page" wx:elif="{{profileStatus === 'error'}}">
+  <text>加载资料失败</text>
+  <button class="btn" bindtap="loadProfile">重新加载</button>
+</view>
+<view class="page" wx:else>正在加载资料…</view>

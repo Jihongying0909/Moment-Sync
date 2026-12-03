@@ -3,19 +3,30 @@ const { getServices } = require('../../app');
 Page({
   data: {
     nickname: '', bio: '', avatarUrl: '',
-    tagList: [], selectedTagIds: [], submitting: false
+    tagList: [], selectedTagIds: [], submitting: false, profileStatus: 'idle'
   },
 
   onLoad() {
-    const { auth } = getServices();
-    const user = auth.getUser() || {};
-    this.setData({
-      nickname: user.nickname || '',
-      bio: user.bio || '',
-      avatarUrl: user.avatarUrl || '',
-      selectedTagIds: (user.interests || []).map(t => String(t.id))
-    });
-    this.loadTags();
+    return this.loadProfile();
+  },
+
+  async loadProfile() {
+    if (this.data.profileStatus === 'loading') return;
+    const { http } = getServices();
+    this.setData({ profileStatus: 'loading' });
+    try {
+      const user = await http.request({ path: '/users/me', method: 'GET' });
+      this.setData({
+        nickname: user.nickname || '',
+        bio: user.bio || '',
+        avatarUrl: user.avatarUrl || '',
+        selectedTagIds: (user.interests || []).map(t => String(t.id)),
+        profileStatus: 'ready'
+      });
+      this.loadTags();
+    } catch (err) {
+      this.setData({ profileStatus: 'error' });
+    }
   },
 
   async loadTags() {
@@ -88,6 +99,7 @@ Page({
   },
 
   async onSubmit() {
+    if (this.data.profileStatus !== 'ready' || this.data.submitting) return;
     const { nickname, bio, avatarUrl, selectedTagIds } = this.data;
     if (!nickname) return wx.showToast({ title: '昵称不能为空', icon: 'none' });
 

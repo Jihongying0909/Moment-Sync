@@ -1,5 +1,9 @@
 const { getServices } = require('../../../../app');
 
+function compareMessageIds(first, second) {
+  return first.length - second.length || first.localeCompare(second);
+}
+
 Page({
   data: {
     conversationId: '',
@@ -13,6 +17,8 @@ Page({
 
   wsListener: null,
   statusListener: null,
+  historyRequestId: 0,
+  latestHistoryId: '',
 
   onLoad(options) {
     const { auth } = getServices();
@@ -29,25 +35,41 @@ Page({
   },
 
   onUnload() {
+    this.historyRequestId++;
     if (this.wsListener) this.wsListener();
     if (this.statusListener) this.statusListener();
   },
 
   async loadHistory() {
     const { http } = getServices();
+    const requestId = ++this.historyRequestId;
+    const previousHistoryId = this.latestHistoryId;
+    const path = `/chats/conversations/${this.data.conversationId}/messages?pageSize=20`;
     try {
-      const res = await http.request({
-        path: `/chats/conversations/${this.data.conversationId}/messages?pageSize=20`,
-        method: 'GET'
-      });
-      const history = (res.items || []).reverse();
-      const ids = new Set(history.map(msg => msg.id));
-      const live = this.data.messages.filter(msg => !ids.has(msg.id));
-      this.setData({ messages: history.concat(live) }, () => {
+      const history = [];
+      let beforeId = '';
+      do {
+        const res = await http.request({
+          path: beforeId ? `${path}&beforeId=${beforeId}` : path,
+          method: 'GET'
+        });
+        if (requestId !== this.historyRequestId) return;
+        history.push(...(res.items || []));
+        if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) break;
+        beforeId = String(res.nextBeforeId);
+      } while (compareMessageIds(beforeId, previousHistoryId) > 0);
+
+      if (history.length) this.latestHistoryId = String(history[0].id);
+      const messagesById = new Map(this.data.messages.map(msg => [String(msg.id), msg]));
+      for (const message of history) messagesById.set(String(message.id), message);
+      const messages = [...messagesById.values()]
+        .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
+      this.setData({ messages }, () => {
         this.markAsRead();
         this.scrollToBottom();
       });
     } catch (err) {
+      if (requestId !== this.historyRequestId) return;
       wx.showToast({ title: '加载历史失败', icon: 'none' });
     }
   },
@@ -57,8 +79,11 @@ Page({
 
     this.setData({ status: ws.getStatus().state });
     this.statusListener = ws.onStatus((res) => {
+      const previousState = this.data.status;
       this.setData({ status: res.state });
-      if (res.state === 'closed') {
+      if (res.state === 'connected' && previousState !== 'connected') {
+        this.loadHistory();
+      } else if (res.state === 'closed') {
         wx.showToast({ title: '无法连接聊天服务器', icon: 'none' });
       }
     });

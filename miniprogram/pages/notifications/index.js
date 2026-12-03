@@ -13,20 +13,29 @@ Page({
     ]
   },
 
+  notificationRequestId: 0,
+
   onShow() { this.loadNotifications(); },
 
   switchTab(e) {
-    this.setData({ activeTab: e.currentTarget.dataset.val }, () => this.loadNotifications());
+    this.setData({ activeTab: e.currentTarget.dataset.val });
+    return this.loadNotifications();
   },
 
   async loadNotifications() {
     const { http } = getServices();
+    const currentTab = this.data.activeTab;
+    const requestId = ++this.notificationRequestId;
     try {
       let path = '/notifications?page=1&pageSize=20';
-      if (this.data.activeTab) path += `&category=${this.data.activeTab}`;
+      if (currentTab) path += `&category=${currentTab}`;
       const res = await http.request({ path, method: 'GET' });
+
+      if (requestId !== this.notificationRequestId) return;
+
       this.setData({ notifications: res.items || [] });
     } catch (err) {
+      if (requestId !== this.notificationRequestId) return;
       wx.showToast({ title: '加载失败', icon: 'none' });
     }
   },
