@@ -1,0 +1,9 @@
+<view class="notebook">
+  <view class="heading">{{label}}</view>
+  <view class="subtitle">{{eventDay}} · 时光共振</view>
+  <button wx:for="{{items}}" wx:key="id" class="paper state" data-id="{{item.id}}" bindtap="openPost">{{item.title}}</button>
+  <view wx:if="{{loading}}" class="muted">正在加载印记…</view>
+  <view wx:elif="{{error}}" class="state error">{{error}}<button class="button" bindtap="loadMore">重试</button></view>
+  <button wx:elif="{{hasMore}}" class="button" bindtap="loadMore">查看更多</button>
+  <view wx:elif="{{!items.length}}" class="paper state">这组共振暂无公开印记</view>
+</view>

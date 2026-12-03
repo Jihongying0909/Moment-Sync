@@ -16,6 +16,10 @@ module.exports = {
   getBuddy: (buddyId) => request(`/buddies/${id(buddyId)}`),
   createBuddy: (data) => request('/buddies', { method: 'POST', data }),
   signupBuddy: (buddyId, message) => request(`/buddies/${id(buddyId)}/signups`, { method: 'POST', data: { message } }),
+  listBuddyMessages: (buddyId, page) => request(`/buddies/${id(buddyId)}/messages`, { data: { page, pageSize: 20 } }),
+  postBuddyMessage: (buddyId, content) => request(`/buddies/${id(buddyId)}/messages`, { method: 'POST', data: { content } }),
+  openBuddyDirect: (buddyId) => request(`/buddies/${id(buddyId)}/direct`, { method: 'POST' }),
+  openBuddyGroup: (buddyId) => request(`/buddies/${id(buddyId)}/group`, { method: 'POST' }),
   listSimilarUsers: () => request('/social/similar-users'),
   getDualTimeline: (userId) => request(`/social/dual-timeline/${id(userId)}`)
 };

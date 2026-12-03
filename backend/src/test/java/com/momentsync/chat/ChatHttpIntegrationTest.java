@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ChatHttpIntegrationTest.EventsConfiguration.class)
 class ChatHttpIntegrationTest extends ChatIntegrationFixture {
     @Autowired ImageStorage images;
+    @Autowired ChatPostCards postCards;
     @Autowired CommittedEvents events;
 
     @Test
@@ -217,10 +219,73 @@ class ChatHttpIntegrationTest extends ChatIntegrationFixture {
     }
 
     @Test
-    void postCardsFailClosedWithoutVisibilityModuleAndLegacySnapshotsAreRedacted() throws Exception {
+    @Transactional
+    void resolvesOnlyVisiblePreviewsAndOnlyPublicCovers() {
+        jdbc.update("""
+                INSERT INTO post(id,user_id,title,content,visibility,status,unlock_at) VALUES
+                (71,2001,'公开','正文','PUBLIC','PUBLISHED',NULL),
+                (72,2001,'关系可见','正文','CONNECTIONS','PUBLISHED',NULL),
+                (73,2001,'私密','正文','PRIVATE','PUBLISHED',NULL),
+                (74,2001,'未解锁','正文','PUBLIC','PUBLISHED','2099-01-01'),
+                (75,2001,'已下架','正文','PUBLIC','OFFLINE',NULL)
+                """);
+        jdbc.update("""
+                INSERT INTO post_media(post_id,media_url,sort_order) VALUES
+                (71,'/later.jpg',2),(71,'/cover.jpg',1),(72,'/restricted.jpg',0),(73,'/private.jpg',0)
+                """);
+        // 2002 is a mutual friend, 2003 follows the author, 2004 has only one friendship row.
+        jdbc.update("DELETE FROM friendship WHERE user_id=2001 AND friend_id IN (2003,2004,2005)");
+        jdbc.update("DELETE FROM friendship WHERE friend_id=2001 AND user_id IN (2003,2005)");
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES(2003,2001),(2001,2005)");
+        var ids = List.of(71L, 72L, 73L, 74L, 75L, 76L, 71L);
+        var own = postCards.resolve(2001, ids);
+        assertThat(own).containsOnlyKeys(71L, 72L, 73L);
+        assertThat(own.get(71L).imageUrl()).isEqualTo("/cover.jpg");
+        assertThat(own.get(71L).author().id()).isEqualTo("2001");
+        assertThat(own.get(72L).imageUrl()).isNull();
+        assertThat(own.get(73L).imageUrl()).isNull();
+        assertThat(postCards.resolve(2002, ids)).containsOnlyKeys(71L, 72L);
+        assertThat(postCards.resolve(2003, ids)).containsOnlyKeys(71L, 72L);
+        assertThat(postCards.resolve(2004, ids)).containsOnlyKeys(71L);
+        assertThat(postCards.resolve(2005, ids)).containsOnlyKeys(71L);
+        assertThat(postCards.resolve(2001, List.of())).isEmpty();
+    }
+
+    @Test
+    @Transactional
+    void groupHistoryAndLastMessageReflectChangesToPostAccess() {
+        long group = group(2002L, 2003L);
+        jdbc.update("INSERT INTO post(id,user_id,title,content,visibility) VALUES(71,2,'同一条分享','正文','CONNECTIONS')");
+        jdbc.update("INSERT INTO user_follow(follower_id,followee_id) VALUES(2001,2),(2002,2)");
+        var sent = messages.send(2001, group, new SendChatMessage("POST_CARD", "client snapshot", 71L));
+        assertThat(jdbc.queryForObject("SELECT content FROM chat_message WHERE id=?", String.class, id(sent))).isEmpty();
+        assertThat(messages.history(2002, group, null, 20).items().get(0).postCard().title()).isEqualTo("同一条分享");
+        assertThat(messages.history(2003, group, null, 20).items().get(0).postCard()).isNull();
+        jdbc.update("DELETE FROM user_follow WHERE follower_id=2002 AND followee_id=2");
+        assertThat(conversations.get(2002, group).lastMessage().postCard()).isNull();
+        jdbc.update("UPDATE post SET status='OFFLINE' WHERE id=71");
+        assertThat(messages.history(2001, group, null, 20).items().get(0).content()).isEqualTo("帖子暂不可用");
+        jdbc.update("DELETE FROM post WHERE id=71");
+        assertThat(conversations.get(2001, group).lastMessage().cardAvailable()).isFalse();
+    }
+
+    @Test
+    void omittedResolverRejectsSendingAndRedactsOldCardsIncludingMissingReferences() {
+        var beans = new org.springframework.beans.factory.support.DefaultListableBeanFactory();
+        var rendering = new ChatRendering(beans.getBeanProvider(ChatPostCards.class));
+        assertThatThrownBy(() -> rendering.requireShareable(2001, 1)).isInstanceOfSatisfying(ApiException.class,
+                error -> assertThat(error.code()).isEqualTo(50301));
+        var old = new ChatRepository.StoredMessage(1, 1, 2001, "POST_CARD", "old snapshot", null, null);
+        assertThat(rendering.render(2002, List.of(old)).get(0).content()).isEqualTo("帖子暂不可用");
+    }
+
+    @Test
+    @Transactional
+    void privateCardsCannotBeSentAndLegacySnapshotsAreRedacted() throws Exception {
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=1");
         long direct = direct();
         postAs(2001, path(direct) + "/messages", "{\"messageType\":\"POST_CARD\",\"refPostId\":\"1\",\"content\":\"forged title\"}")
-                .andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.code").value(50301));
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(40301));
         jdbc.update("INSERT INTO chat_message(conversation_id,sender_id,message_type,content,ref_post_id) VALUES(?,2001,'POST_CARD','legacy private title/media',1)", direct);
         getAs(2002, path(direct) + "/messages").andExpect(jsonPath("$.data.items[0].content").value("帖子暂不可用"))
                 .andExpect(jsonPath("$.data.items[0].cardAvailable").value(false)).andExpect(jsonPath("$.data.items[0].postCard").isEmpty());

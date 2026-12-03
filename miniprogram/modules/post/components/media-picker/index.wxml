@@ -1,18 +1,22 @@
 <view class="media-picker">
-  <view class="field-label">封面图片<text class="muted">（单张，不超过 {{maxSizeMb}}MB）</text></view>
-  <view wx:if="{{path}}" class="preview-wrap paper">
-    <image class="preview" src="{{path}}" mode="aspectFill" bindtap="preview" aria-label="预览已选图片" />
-    <view class="preview-actions">
-      <text class="muted">已选择一张图片</text>
-      <view class="action-row">
-        <button class="button" size="mini" disabled="{{disabled}}" bindtap="choose">更换</button>
-        <button class="button danger" size="mini" disabled="{{disabled}}" bindtap="clear">移除</button>
+  <view class="field-label">图片与视频<text class="muted">（最多 {{maxCount}} 个，图片 ≤ {{maxSizeMb}}MB，视频 ≤ {{videoSizeMb}}MB）</text></view>
+
+  <view class="media-grid">
+    <view wx:for="{{items}}" wx:key="path" wx:for-item="item" class="media-item paper">
+      <video wx:if="{{item.type === 'VIDEO'}}" class="media-thumb" src="{{item.path}}" />
+      <image wx:else class="media-thumb" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="preview" aria-label="预览第 {{index+1}} 个媒体" />
+      <view class="media-order">{{index + 1}}</view>
+      <view class="media-actions">
+        <button class="button" size="mini" data-index="{{index}}" disabled="{{disabled || index === 0}}" bindtap="moveUp" aria-label="上移">↑</button>
+        <button class="button" size="mini" data-index="{{index}}" disabled="{{disabled || index === items.length - 1}}" bindtap="moveDown" aria-label="下移">↓</button>
+        <button class="button danger" size="mini" data-index="{{index}}" disabled="{{disabled}}" bindtap="clear" aria-label="移除">移除</button>
       </view>
     </view>
+
+    <button wx:if="{{items.length < maxCount}}" class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="添加图片或视频">
+      <view class="upload-icon">＋</view>
+      <view class="upload-title">添加照片或视频</view>
+      <view class="muted">可排序，最多 {{maxCount}} 个</view>
+    </button>
   </view>
-  <button wx:else class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="选择一张图片">
-    <view class="upload-icon">＋</view>
-    <view class="upload-title">添加一张校园照片</view>
-    <view class="muted">轻点这里，从相册选择或拍照</view>
-  </button>
 </view>

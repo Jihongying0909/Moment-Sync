@@ -53,6 +53,20 @@ curl -i http://localhost:8080/api/posts/search
 
 第一条在连库成功时应返回 `200` 及 `data.database: UP`。第二条未带登录凭证，应返回 `401` 及业务错误码 `40101`。管理后台的本地开发端口默认为 `5173`，其他来源可通过逗号分隔的 `CORS_ALLOWED_ORIGINS` 配置。
 
+### 旧库联调出现缺表错误
+
+先对照后端的 `DB_HOST`、`DB_PORT`、`DB_NAME` 连接同一个 MySQL 库，运行以下只读查询：
+
+```sql
+SELECT DATABASE();
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = DATABASE()
+  AND table_name IN ('notification', 'user_follow', 'chat_conversation', 'chat_member', 'chat_message');
+SHOW COLUMNS FROM `user` LIKE 'credential_version';
+```
+
+五张表均由 `database/schema.sql` 创建。第一周旧库和已经升级过的 V2 库步骤不同，按当前检出版本的 [数据库升级说明](../docs/api.md) 操作。执行前核对脚本里的 `USE moment_sync` 与实际库名；只有缺少账号版本列时才执行账号增量脚本。部分升级过的库先核对具体缺表、缺列，再选对应步骤。
+
 ## 初始化本地演示账号
 
 导入 `schema.sql` 和 `seed.sql` 后，首次演示时用 `demo-accounts` profile 启动。按提示给 `student_a`、`student_b` 和 `admin_demo` 分别输入本地密码。每个密码至少 8、最多 72 个 UTF-8 字节。
@@ -117,7 +131,7 @@ Spring 配置前缀 `moment.chat.websocket` 的可调项如下；均须为正整
 
 提交后推送使用固定 2 个线程和 256 个排队任务，满队列丢弃提示并记录通用日志；失败连接不阻止其他接收者投递。连接状态与事件分发目前限单应用实例。客户端按服务端消息 ID 去重，断线重连后先认证，再通过 HTTP 补历史和列表/未读数。ACK 和 MESSAGE 到达顺序不固定。网络不稳时继续使用 HTTP 发送、历史、标已读；不要在不知道发送是否成功时盲目重发，以免重复消息。
 
-生产帖子卡片仍待 LZH 的权威帖子可见性接口，当前没有生产适配器；SEND POST_CARD 返回 50301，已有卡片隐藏预览。TEXT 和本站 IMAGE 不受该待接入项影响。
+聊天分享卡使用印记模块的 `PostVisibility.FOR_VIEWER`。发送、读历史和实时投递均检查当前权限。公开印记可显示封面，受限印记只显示文字。
 
 ### WebSocket 集成测试
 
@@ -127,4 +141,8 @@ mvn -f backend/pom.xml -Dtest=ChatWebSocketIntegrationTest,ChatWebSocketPostCard
 
 测试会启动绑定 `127.0.0.1` 的随机端口真实服务，通过 JDK HttpClient WebSocket 客户端验证首帧鉴权、JWT/账号撤销、跨用户访问、多人并发推送、HTTP 发送推送、已读/通知计数、回滚、排队期间踢人/退群/重新入群/解除好友、每接收者卡片隐藏、格式/大小/Origin/连接上限和队列满时恢复。
 
-默认 H2；MySQL 可设置 `WS_TEST_DB_URL`、`WS_TEST_DB_USER`、`WS_TEST_DB_PASSWORD` 后执行相同命令。URL 必须指向独立 `moment_week2_test_*` 库（例如 `jdbc:mysql://127.0.0.1:3306/moment_week2_test_ws`），先创建测试库并授权；测试自行执行 schema/seed。仅重置自身 3001–3006 用户的关系、通知与会话数据，可在同一专用库重复运行；不要指定业务库。测试中的帖子可见性替身只在测试上下文存在。
+默认 H2；MySQL 可设置 `WS_TEST_DB_URL`、`WS_TEST_DB_USER`、`WS_TEST_DB_PASSWORD` 后执行相同命令。URL 必须指向独立 `moment_week2_test_*` 库（例如 `jdbc:mysql://127.0.0.1:3306/moment_week2_test_ws`），先创建测试库并授权；测试自行执行 schema/seed。仅重置自身 3001–3006 用户的关系、通知与会话数据，可在同一专用库重复运行；不要指定业务库。
+
+## Week 2 多媒体与个人记忆
+
+本分支新增视频、媒体票据、印记编辑删除、故事集、时间线、胶囊通知和年度报告。已有库须按 [升级说明](../docs/modules/week2-post-memory-lzh.md#数据库升级) 补齐列和表；完整契约见同页。无需额外 Docker、Redis 或消息服务。`UPLOAD_PUBLIC_BASE_URL` 必须是客户端能访问到的后端地址，真机不能使用开发电脑的 localhost。

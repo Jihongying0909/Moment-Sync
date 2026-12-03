@@ -10,7 +10,12 @@
     <view class="detail-title">{{post.title}}</view>
     <view class="detail-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
 
-    <image wx:if="{{post.imageUrl}}" class="detail-image paper" src="{{post.imageUrl}}" mode="widthFix" aria-label="印记图片" />
+    <view wx:if="{{post.videoUrl}}" class="video-wrap paper">
+      <video src="{{post.videoUrl}}" />
+    </view>
+    <view wx:if="{{post.imageUrls.length}}" class="image-grid">
+      <image wx:for="{{post.imageUrls}}" wx:key="*this" class="detail-image paper" src="{{item}}" mode="aspectFill" data-index="{{index}}" bindtap="onMediaTap" aria-label="查看第 {{index+1}} 张图片" />
+    </view>
 
     <view class="paper detail-paper">
       <view class="post-content">{{post.content}}</view>
@@ -20,11 +25,45 @@
       <view class="detail-facts">
         <view class="fact"><text class="fact-label">心情</text><text>{{post.mood || '未记录'}}</text></view>
         <view class="fact"><text class="fact-label">地点</text><text>{{post.campusLocation || '未记录'}}</text></view>
+        <view class="fact"><text class="fact-label">事件日期</text><text>{{post.eventDate || '未记录'}}</text></view>
+        <view class="fact"><text class="fact-label">可见范围</text><text>{{post.visibility === 'PRIVATE' ? '仅自己' : (post.visibility === 'CONNECTIONS' ? '好友/关注者' : '公开')}}</text></view>
+        <view wx:if="{{post.unlockAt}}" class="fact"><text class="fact-label">胶囊开启</text><text>{{post.unlockAt}}</text></view>
         <view class="fact"><text class="fact-label">留言</text><text>{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
       </view>
     </view>
 
+    <view class="paper interaction-paper">
+      <view class="interaction-title">给这段时光打分</view>
+      <view class="star-row">
+        <button wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="star {{myRating >= item ? 'active' : ''}}" data-value="{{item}}" bindtap="onRate" aria-label="打 {{item}} 星">{{myRating >= item ? '★' : '☆'}}</button>
+        <text class="muted">{{post.ratingAvg ? post.ratingAvg + ' 分 · ' + post.ratingCount + ' 人' : '暂无评分'}}</text>
+      </view>
+      <view class="divider"></view>
+      <view class="interaction-title">时光回响</view>
+      <view class="reaction-row">
+        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{activeReactions.indexOf(item.value) !== -1 ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
+        <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">收藏</button>
+      </view>
+    </view>
+
+    <view class="owner-actions" wx:if="{{isMine}}">
+      <button class="button" bindtap="onEdit">编辑</button>
+      <button class="button danger" bindtap="onDelete">删除</button>
+    </view>
+    <view wx:else class="report-link"><button class="link-button" bindtap="onReport">举报此印记</button></view>
+
     <view class="comments-heading">同频留言</view>
-    <comment-panel id="comments" post-id="{{post.id}}" bind:countchange="onCommentCountChange" />
+    <comment-panel id="comments" post-id="{{post.id}}" current-user-id="{{currentUserId}}" bind:countchange="onCommentCountChange" bind:report="onReportComment" />
+
+    <view wx:if="{{showReport}}" class="report-mask" bindtap="onReportCancel">
+      <view class="paper report-dialog" catchtap="onReportDialogTap">
+        <view class="report-title">举报{{reportTarget === 'COMMENT' ? '评论' : '印记'}}</view>
+        <textarea class="report-input" value="{{reportReason}}" maxlength="200" placeholder="请填写举报原因" bindinput="onReportReasonInput" aria-label="举报原因" />
+        <view class="report-actions">
+          <button class="button" bindtap="onReportCancel">取消</button>
+          <button class="button danger" bindtap="onReportSubmit">提交举报</button>
+        </view>
+      </view>
+    </view>
   </block>
 </view>

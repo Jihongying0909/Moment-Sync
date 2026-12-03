@@ -213,6 +213,19 @@ Page({
       });
   },
 
+  onMoveStoryPost(event) {
+    const { postid, step } = event.currentTarget.dataset;
+    if (this.data.busyAction || !this.data.story?.canEditPosts) return;
+    const index = this.data.story.posts.findIndex(post => post.id === postid);
+    const target = index + Number(step);
+    if (index < 0 || target < 0 || target >= this.data.story.posts.length) return;
+    this.setData({ busyAction: true });
+    return memoryApi.addStoryPost(this.data.storyId, postid, target)
+      .then(() => this.loadStory())
+      .catch(err => wx.showToast({ title: err.message || '排序失败', icon: 'none' }))
+      .finally(() => this.setData({ busyAction: false }));
+  },
+
   onRemovePostFromStory(event) {
     const postId = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.postid;
     if (!postId || this.data.busyAction) return;

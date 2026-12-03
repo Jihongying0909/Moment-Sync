@@ -334,3 +334,22 @@ test('media picker emits chosen image, rejects oversized files and ignores cance
   picker.choose();
   assert.equal(picker.events.length, 0);
 });
+
+test('first home load keeps resonance cards and opens the exact group without postIds', async () => {
+  const pending = deferred();
+  const api = {
+    loadResonances: () => pending.promise,
+    listPosts: async () => ({ items: [], total: 0, page: 1, hasMore: false })
+  };
+  let target;
+  const page = mount('pages/home/index.js', { api, wx: { navigateTo({ url }) { target = url; } } }).instance;
+  page.onLoad();
+  const group = { kind: 'TOPIC', label: '摄影 & 校园', eventDay: '2026-11-26' };
+  pending.resolve([group]);
+  await tick();
+  assert.equal(page.data.resonances.length, 1);
+  page.onResonance({ currentTarget: { dataset: { index: 0 } } });
+  const url = new URL(target, 'https://localhost');
+  assert.equal(url.pathname, '/modules/post/pages/resonance/index');
+  assert.deepEqual(Object.fromEntries(url.searchParams), group);
+});

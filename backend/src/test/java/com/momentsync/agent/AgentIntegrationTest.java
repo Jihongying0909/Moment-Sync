@@ -31,7 +31,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
+// This suite substitutes search and deliberately tests a missing recommendation provider.
 @SpringBootTest(properties = {
+        "moment.agent.discovery-enabled=false",
         "spring.datasource.url=jdbc:h2:mem:agent;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa", "spring.datasource.password=",
         "moment.auth.secret=test-only-fixed-secret-for-agent-integration", "LLM_API_KEY=local-test-key", "LLM_MODEL=test-model"

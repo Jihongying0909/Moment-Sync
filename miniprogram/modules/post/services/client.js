@@ -3,6 +3,7 @@
 // 本模块不保存令牌，不内置演示账号或假数据。
 
 var model = require('./post-model');
+var week2 = require('./week2-model');
 
 var config = null;
 
@@ -81,6 +82,7 @@ function uploadImage(filePath) {
         url: current.baseUrl + '/files/images',
         filePath: path,
         name: current.uploadField || 'file',
+        formData: { purpose: 'POST' },
         timeout: 60000,
         header: { Authorization: 'Bearer ' + token },
         success: function (res) {
@@ -110,6 +112,113 @@ function listPosts(query) {
   });
 }
 
+// 第二周：五栏首页流。tab 由模型归一，未知值回落 latest。
+function listFeed(query) {
+  var source = query || {};
+  var pageQuery = week2.buildFeedQuery(source.tab, source.page, source.pageSize);
+  return request('/posts', 'GET', pageQuery).then(function (result) {
+    var page = model.normalizePage(result, pageQuery.page, pageQuery.pageSize);
+    page.items = (result.items || []).map(function (item) { return week2.normalizePost(item) || item; });
+    return page;
+  });
+}
+
+function loadResonances() {
+  return request('/social/resonances', 'GET').then(function (result) {
+    return week2.normalizeResonances(result);
+  });
+}
+
+function getPostV2(id) {
+  return Promise.resolve().then(function () {
+    var postId = model.parseId(id);
+    return request('/posts/' + postId, 'GET').then(function (result) {
+      var post = week2.normalizePost(result);
+      if (!post || !post.id) throw model.failure('印记数据异常，请稍后重试', 'INVALID_POST');
+      return post;
+    });
+  });
+}
+
+function updatePost(id, payload) {
+  return Promise.resolve().then(function () {
+    var postId = model.parseId(id);
+    return request('/posts/' + postId, 'PUT', payload).then(function (result) {
+      var post = week2.normalizePost(result);
+      if (!post || !post.id) throw model.failure('保存成功但返回数据异常，请刷新确认', 'INVALID_POST');
+      return post;
+    });
+  });
+}
+
+function deletePost(id) {
+  return Promise.resolve().then(function () {
+    var postId = model.parseId(id);
+    return request('/posts/' + postId, 'DELETE').then(function () { return true; });
+  });
+}
+
+function ratePost(id, value) {
+  return Promise.resolve().then(function () {
+    var postId = model.parseId(id);
+    var score = week2.rating(value);
+    return request('/posts/' + postId + '/rating', 'PUT', { score: score });
+  });
+}
+
+function toggleReaction(id, type, active) {
+  return Promise.resolve().then(function () {
+    var postId = model.parseId(id);
+    var reaction = week2.reactionType(type);
+    var method = active ? 'DELETE' : 'POST';
+    var path = '/posts/' + postId + '/reactions';
+    // 后端从 URL query 读取回响类型；DELETE 请求体不被解析，取消时把 type 放进 URL。
+    if (method === 'DELETE') path += '?type=' + encodeURIComponent(reaction);
+    return request(path, method, method === 'DELETE' ? undefined : { type: reaction });
+  });
+}
+
+function submitReport(targetType, targetId, reason) {
+  var payload = week2.report(targetType, targetId, reason);
+  return request('/reports', 'POST', payload);
+}
+
+function uploadMedia(filePath, kind) {
+  var type = week2.mediaType(kind);
+  return Promise.resolve().then(function () {
+    var current = settings();
+    var token = requireToken(current, '上传媒体');
+    var path = model.text(filePath);
+    if (!path) throw model.failure('请先选择要上传的文件', 40001);
+    var url = type === 'VIDEO' ? '/files/videos' : '/files/images';
+    var field = type === 'VIDEO' ? (current.videoField || 'file') : (current.uploadField || 'file');
+    return new Promise(function (resolve, reject) {
+      (current.upload || wx.uploadFile)({
+        url: current.baseUrl + url,
+        filePath: path,
+        name: field,
+        formData: { purpose: 'POST' },
+        timeout: 120000,
+        header: { Authorization: 'Bearer ' + token },
+        success: function (res) {
+          var body = parseResponse(res);
+          if (res.statusCode === 401) {
+            if (current.onUnauthorized) current.onUnauthorized();
+            reject(model.failure('登录已失效，请重新登录', 40101));
+          } else if (res.statusCode >= 200 && res.statusCode < 300 && body && body.code === 0) {
+            var uploaded = model.extractUploadedUrl(body.data);
+            if (!uploaded) reject(model.failure('上传成功但未取得文件地址，请重试', 'UPLOAD_NO_URL'));
+            else resolve({ path: path, type: type, url: uploaded });
+          } else {
+            reject(model.failure((body && body.message) || '文件上传失败，请稍后重试', body && body.code));
+          }
+        },
+        fail: function () { reject(model.failure('文件上传失败，请检查网络后重试', 'NETWORK')); }
+      });
+    });
+  });
+}
+
 function getPost(id) {
   return Promise.resolve().then(function () {
     var postId = model.parseId(id);
@@ -123,7 +232,8 @@ function getPost(id) {
 
 function createPost(payload) {
   return request('/posts', 'POST', payload).then(function (result) {
-    var post = model.normalizePost(result);
+    var post = week2.normalizePost(result);
+    if (post) post.locked = result.locked === true;
     if (!post || !post.id) throw model.failure('发布成功但返回数据异常，请刷新列表确认', 'INVALID_POST');
     return post;
   });
@@ -148,6 +258,25 @@ function loadConfig() {
   ]).then(function (all) {
     return { tags: all[0], moods: all[1], locations: all[2] };
   });
+}
+
+// 第二周：圈子选项。后端未就绪时返回空数组，不影响发布主流程。
+function loadCircles() {
+  return request('/circles', 'GET', { pageSize: 50 }).then(function (result) {
+    var source = result && Array.isArray(result.items) ? result.items : (Array.isArray(result) ? result : []);
+    return source.map(function (item) {
+      var id = model.text(item && item.id);
+      return {
+        value: /^[1-9]\d*$/.test(id) ? id : '',
+        label: model.text(item && (item.name || item.title))
+      };
+    }).filter(function (item) { return item.value && item.label; });
+  }).catch(function () { return []; });
+}
+
+// 第二周：拾光助手润色。仅返回建议，由用户确认后回填，不自动写库。
+function polish(draft) {
+  return request('/agent/polish', 'POST', draft);
 }
 
 function navigate(url, mode) {
@@ -197,6 +326,23 @@ function openSearch() {
   return navigate('/modules/search-comment/pages/search/index');
 }
 
+// 旧共振卡片缺少完整分组信息时，按已有条件打开搜索页。
+function openSearchWith(filters) {
+  var query = [];
+  var source = filters || {};
+  ['campusLocation', 'eventStartDate', 'eventEndDate', 'keyword'].forEach(function (key) {
+    var value = model.text(source[key]);
+    if (value) query.push(encodeURIComponent(key) + '=' + encodeURIComponent(value));
+  });
+  var url = '/modules/search-comment/pages/search/index';
+  if (query.length) url += '?' + query.join('&');
+  var current = settings();
+  if (typeof current.openSearchWith === 'function') {
+    return Promise.resolve().then(function () { return current.openSearchWith(source); });
+  }
+  return navigate(url);
+}
+
 function openAgentChat() {
   var current = settings();
   if (typeof current.openAgentChat === 'function') {
@@ -205,7 +351,10 @@ function openAgentChat() {
   return navigate('/modules/agent/pages/chat/index');
 }
 
+function openCapsules() { return navigate('/modules/memory/pages/capsules/index'); }
+
 module.exports = {
+  openCapsules: openCapsules,
   configure: configure,
   request: request,
   uploadImage: uploadImage,
@@ -217,5 +366,18 @@ module.exports = {
   openHome: openHome,
   openPublish: openPublish,
   openSearch: openSearch,
-  openAgentChat: openAgentChat
+  openSearchWith: openSearchWith,
+  openAgentChat: openAgentChat,
+  // 第二周新增接口
+  listFeed: listFeed,
+  loadResonances: loadResonances,
+  getPostV2: getPostV2,
+  updatePost: updatePost,
+  deletePost: deletePost,
+  ratePost: ratePost,
+  toggleReaction: toggleReaction,
+  submitReport: submitReport,
+  uploadMedia: uploadMedia,
+  loadCircles: loadCircles,
+  polish: polish
 };

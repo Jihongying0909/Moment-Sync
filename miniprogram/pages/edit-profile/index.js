@@ -3,26 +3,29 @@ const { getServices } = require('../../app');
 Page({
   data: {
     nickname: '', bio: '', avatarUrl: '',
-    tagList: [], selectedTagIds: [], submitting: false
+    tagList: [], selectedTagIds: [], submitting: false, profileStatus: 'idle'
   },
 
-  async onLoad() {
+  onLoad() {
+    return this.loadProfile();
+  },
+
+  async loadProfile() {
+    if (this.data.profileStatus === 'loading') return;
     const { http } = getServices();
-    wx.showLoading({ title: '加载中...' });
+    this.setData({ profileStatus: 'loading' });
     try {
-      // 进页面先拉取最新、最全的用户数据
       const user = await http.request({ path: '/users/me', method: 'GET' });
       this.setData({
         nickname: user.nickname || '',
         bio: user.bio || '',
         avatarUrl: user.avatarUrl || '',
-        selectedTagIds: (user.interests || []).map(t => String(t.id))
+        selectedTagIds: (user.interests || []).map(t => String(t.id)),
+        profileStatus: 'ready'
       });
       this.loadTags();
     } catch (err) {
-      wx.showToast({ title: '加载资料失败', icon: 'none' });
-    } finally {
-      wx.hideLoading();
+      this.setData({ profileStatus: 'error' });
     }
   },
 
@@ -96,6 +99,7 @@ Page({
   },
 
   async onSubmit() {
+    if (this.data.profileStatus !== 'ready' || this.data.submitting) return;
     const { nickname, bio, avatarUrl, selectedTagIds } = this.data;
     if (!nickname) return wx.showToast({ title: '昵称不能为空', icon: 'none' });
 

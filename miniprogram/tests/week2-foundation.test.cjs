@@ -644,3 +644,25 @@ test('V2 app.json configures 4-tab bar without style:v2 and registers all Memory
     }
   }
 });
+
+test('a slow circle response cannot replace the selected classmates', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../modules/social/pages/hub/index.js'), 'utf8');
+  let resolveCircles;
+  const social = {
+    listCircles: () => new Promise(resolve => { resolveCircles = resolve; }),
+    listSimilarUsers: async () => ({ items: [{ userId: '42', nickname: '小光' }] })
+  };
+  const app = { getServices: () => ({ auth: { isAuthenticated: () => true } }) };
+  let page;
+  require('node:vm').runInNewContext(source, {
+    require: id => id.endsWith('/app') ? app : social,
+    Page: definition => { page = definition; }
+  });
+  page.setData = patch => Object.assign(page.data, patch);
+  const old = page.loadActiveTab();
+  page.data.activeTab = 'similar';
+  await page.loadActiveTab();
+  resolveCircles({ items: [{ id: '7', name: '摄影圈' }] });
+  await old;
+  assert.equal(page.data.items[0].id, '42');
+});

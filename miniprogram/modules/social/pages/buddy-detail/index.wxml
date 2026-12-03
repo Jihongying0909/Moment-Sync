@@ -1,1 +1,44 @@
-<view class="notebook"><view wx:if="{{loading}}" class="paper state">正在打开招募便签…</view><view wx:elif="{{error}}" class="paper state error">{{error}}</view><block wx:elif="{{detail}}"><view class="paper social-hero"><view class="eyebrow">校园搭子 / {{detail.category||'一起出发'}}</view><view class="social-title">{{detail.title}}</view><view class="muted">{{detail.description}}</view><view class="social-meta"><text class="social-chip">📍 {{detail.campusLocation||'校内'}}</text><text class="social-chip">🕐 {{detail.activityTime||detail.eventTime||'待商量'}}</text><text class="social-chip">{{detail.signupCount||0}}/{{detail.capacity||'不限'}} 人</text></view></view><view class="paper social-form"><view class="field-label">给发起人留句话</view><textarea class="social-textarea" maxlength="200" value="{{message}}" bindinput="setMessage" placeholder="简单介绍你的时间或想法"/><button class="button primary social-submit" loading="{{joining}}" disabled="{{detail.joined}}" bindtap="signup">{{detail.joined?'已报名':'报名同行'}}</button></view></block></view>
+<view class="notebook">
+  <view wx:if="{{loading}}" class="paper state">正在打开招募便签…</view>
+  <view wx:elif="{{error}}" class="paper state error">{{error}}<button class="button" bindtap="load">重试</button></view>
+  <block wx:elif="{{detail}}">
+    <view class="paper social-hero">
+      <view class="eyebrow">校园搭子 / {{detail.category || '一起出发'}}</view>
+      <view class="social-title">{{detail.title}}</view>
+      <view class="muted">{{detail.description}}</view>
+      <view class="social-meta">
+        <text class="social-chip">📍 {{detail.campusLocation || '校内'}}</text>
+        <text class="social-chip">🕐 {{detail.activityTime || detail.eventTime || '待商量'}}</text>
+        <text class="social-chip">{{detail.signupCount}}/{{detail.capacity}} 人</text>
+      </view>
+      <button class="button" disabled="{{opening}}" loading="{{opening}}" bindtap="openChat">{{owner ? '发起或打开群聊' : '私聊发起人'}}</button>
+    </view>
+    <view wx:if="{{!owner}}" class="paper social-section">
+      <block wx:if="{{!detail.joined}}">
+        <view class="field-label">报名备注（仅发起人可见）</view>
+        <textarea class="social-textarea" maxlength="200" value="{{note}}" data-key="note" bindinput="setField" placeholder="简单介绍你的时间或想法（选填）"/>
+      </block>
+      <button class="button primary social-submit" loading="{{joining}}" disabled="{{joining || detail.joined || detail.signupCount >= detail.capacity}}" bindtap="signup">{{detail.joined ? '已报名' : detail.signupCount >= detail.capacity ? '已满员' : '报名同行'}}</button>
+    </view>
+    <view wx:if="{{owner && detail.signups.length}}" class="paper social-section">
+      <view class="field-label">报名同学</view>
+      <view wx:for="{{detail.signups}}" wx:key="userId" class="social-item">
+        <view>同学 {{item.userId}}</view>
+        <view wx:if="{{item.note}}" class="muted">{{item.note}}</view>
+      </view>
+    </view>
+    <view class="paper social-form">
+      <view class="field-label">公开留言</view>
+      <textarea class="social-textarea" maxlength="200" value="{{draft}}" disabled="{{posting}}" data-key="draft" bindinput="setField" placeholder="写下想问的事或同行建议"/>
+      <button class="button social-submit" loading="{{posting}}" disabled="{{!draft || posting || loadingMessages}}" bindtap="sendMessage">发布留言</button>
+      <view wx:for="{{messages}}" wx:key="id" class="social-item">
+        <view>{{item.content}}</view>
+        <view class="social-item-foot">同学 {{item.userId}} · {{item.createdAt}}</view>
+      </view>
+      <view wx:if="{{loadingMessages}}" class="muted">正在加载留言…</view>
+      <view wx:elif="{{messageError}}" class="error">{{messageError}}<button class="button" bindtap="loadMoreMessages">重试</button></view>
+      <button wx:elif="{{moreMessages}}" class="button" bindtap="loadMoreMessages">更早的留言</button>
+      <view wx:elif="{{!messages.length}}" class="muted">暂无留言</view>
+    </view>
+  </block>
+</view>

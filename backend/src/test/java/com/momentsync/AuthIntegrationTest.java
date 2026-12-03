@@ -161,6 +161,8 @@ class AuthIntegrationTest {
     void reportHandlingIsSingleUseAndRollsBackIfNotificationCannotBeWritten() throws Exception {
         String admin = "Bearer " + tokens.issue(1);
         String reporter = "Bearer " + tokens.issue(3);
+        long reporterUnread = notifications.unreadCount(3);
+        long adminUnread = notifications.unreadCount(1);
         jdbc.update("INSERT INTO post(id,user_id,title,content) VALUES (61,2,'举报测试','内容')");
         jdbc.update("""
                 INSERT INTO content_report (id,reporter_id,target_type,target_id,reason_category)
@@ -177,6 +179,7 @@ class AuthIntegrationTest {
             mvc.perform(get("/api/admin/audit-logs?action=REPORT_RESOLVE").header(HttpHeaders.AUTHORIZATION, admin))
                     .andExpect(jsonPath("$.data.total").value(0));
 
+            assertThat(notifications.unreadCount(3)).isEqualTo(reporterUnread);
             var executor = Executors.newFixedThreadPool(2);
             var start = new CountDownLatch(1);
             try {
@@ -202,6 +205,9 @@ class AuthIntegrationTest {
             mvc.perform(get("/api/notifications?category=SYSTEM").header(HttpHeaders.AUTHORIZATION, reporter))
                     .andExpect(jsonPath("$.data.total").value(1))
                     .andExpect(jsonPath("$.data.items[0].targetId").value("62"));
+            mvc.perform(get("/api/notifications/unread-count").header(HttpHeaders.AUTHORIZATION, reporter))
+                    .andExpect(jsonPath("$.data.count").value((int) reporterUnread + 1));
+            assertThat(notifications.unreadCount(1)).isEqualTo(adminUnread);
         } finally {
             jdbc.update("DELETE FROM notification WHERE target_type='REPORT' AND target_id IN (61,62)");
             jdbc.update("DELETE FROM admin_audit_log WHERE target_type='REPORT' AND target_id IN ('61','62')");
@@ -524,7 +530,7 @@ class AuthIntegrationTest {
                             .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLISHED\"}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("PUBLISHED"));
             mvc.perform(get("/api/posts/{id}", id).header(HttpHeaders.AUTHORIZATION, viewer))
-                    .andExpect(status().isNotFound());
+                    .andExpect(status().is(id == 1 ? 403 : 404));
             mvc.perform(get("/api/posts/{id}/comments", id).header(HttpHeaders.AUTHORIZATION, viewer))
                     .andExpect(status().isNotFound());
         }

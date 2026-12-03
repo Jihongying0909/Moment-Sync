@@ -1,13 +1,13 @@
 <view class="page">
   <view wx:if="{{loading}}" class="loading">加载中...</view>
   <view wx:elif="{{error}}" class="error">{{error}}</view>
-  
+
   <view wx:else class="profile-card">
     <view class="header">
       <image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
       <view class="info">
         <view class="name">{{profile.nickname}}</view>
-        <view class="bio">{{profile.bio || '这个人很懒，什么都没写'}}</view>
+        <view class="bio">{{profile.bio || '尚未填写个人简介'}}</view>
       </view>
     </view>
 
@@ -21,13 +21,14 @@
       <view class="tag" wx:for="{{profile.interests}}" wx:key="id">{{item.name}}</view>
     </view>
 
-    <view class="actions" wx:if="{{profile.following === false || profile.followedBy === false}}"> 
+    <view class="actions">
       <button class="btn-follow {{profile.following ? 'active' : ''}}" bindtap="toggleFollow">
         {{profile.following ? '已关注' : '+ 关注'}}
       </button>
-      <button class="btn-chat" bindtap="startChat" wx:if="{{profile.friend || profile.mutual}}">
+      <button class="btn-chat" bindtap="startChat" wx:if="{{profile.friend}}">
         发消息
       </button>
     </view>
+    <button class="btn-follow" wx:if="{{profile.friend || profile.mutual}}" bindtap="openTimeline">双人时光线</button>
   </view>
 </view>

@@ -48,6 +48,20 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
+    void initialCountsOnlyGoToTheNewConnection() throws Exception {
+        try (Client first = auth(3002)) {
+            first.await("CHAT_UNREAD_COUNT");
+            first.await("NOTIFICATION_UNREAD_COUNT");
+            try (Client second = auth(3002)) {
+                second.await("CHAT_UNREAD_COUNT");
+                second.await("NOTIFICATION_UNREAD_COUNT");
+                first.assertAbsent("CHAT_UNREAD_COUNT");
+                first.assertAbsent("NOTIFICATION_UNREAD_COUNT");
+            }
+        }
+    }
+
+    @Test
     void accountMutationsRevokeCommandsAndOutgoingPushes() throws Exception {
         for (String mutation : List.of("credential_version=1", "status='DISABLED'", "role='INVALID'")) {
             jdbc.update("UPDATE `user` SET credential_version=0,status='ACTIVE',role='USER' WHERE id=3002");
@@ -286,12 +300,12 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
-    void missingProductionPostCardProviderStillReturns503() throws Exception {
+    void publicPostCardIsResolvedForSenderAndRecipient() throws Exception {
         long conversation = direct();
-        try (Client client = auth(3001)) {
+        try (Client client = auth(3001); Client receiver = auth(3002)) {
             client.send(Map.of("type", "SEND", "conversationId", Long.toString(conversation), "messageType", "POST_CARD", "refPostId", "1"));
-            assertThat(client.await("ERROR").path("code").asInt()).isEqualTo(50301);
-            assertThat(messages.history(3001, conversation, null, 20).items()).isEmpty();
+            assertThat(client.await("ACK").at("/data/postCard/title").asText()).isEqualTo("图书馆学习记录");
+            assertThat(receiver.await("MESSAGE").at("/data/postCard/author/id").asText()).isEqualTo("2");
         }
     }
 

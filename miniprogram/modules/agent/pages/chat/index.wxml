@@ -53,8 +53,9 @@
             wx:for-item="buddy"
             wx:key="userId"
             class="mini-card buddy-card"
+            data-userid="{{buddy.userId}}" bindtap="onOpenUser"
           >
-            <view class="buddy-info" data-userid="{{buddy.userId}}" bindtap="onOpenUser">
+            <view class="buddy-info">
               <view class="buddy-top">
                 <text class="mini-card-title">{{buddy.nickname}}</text>
                 <text wx:if="{{buddy.similarityPercent > 0}}" class="sim-badge">同频 {{buddy.similarityPercent}}%</text>
@@ -66,7 +67,7 @@
               disabled="{{buddy.followed || buddy.followingBusy}}"
               data-msgid="{{item.id}}"
               data-userid="{{buddy.userId}}"
-              bindtap="onConfirmFollow"
+              catchtap="onConfirmFollow"
             >
               {{buddy.followed ? '已关注' : (buddy.followingBusy ? '处理中…' : '确认关注')}}
             </button>

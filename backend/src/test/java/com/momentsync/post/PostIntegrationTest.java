@@ -1,15 +1,20 @@
 package com.momentsync.post;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Stream;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.momentsync.auth.JwtTokenService;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,12 +29,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "moment.auth.secret=test-only-fixed-secret-for-post-integration")
 @AutoConfigureMockMvc
@@ -90,7 +89,7 @@ class PostIntegrationTest {
     }
 
     @Test
-    void acceptsTextOnlyPostAndUsesTrustedAuthorAndVisibility() throws Exception {
+    void acceptsTextOnlyPostWithChosenVisibilityAndTrustedAuthor() throws Exception {
         var body = draft().put("userId", 3).put("status", "OFFLINE").put("visibility", "PRIVATE");
         var created = data(publish(body).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.author.id").value("2"))
@@ -99,7 +98,7 @@ class PostIntegrationTest {
         assertThat(created.get("mood").isNull()).isTrue();
         assertThat(created.get("campusLocation").isNull()).isTrue();
         String id = created.get("id").asText();
-        assertThat(jdbc.queryForObject("SELECT visibility FROM post WHERE id=?", String.class, id)).isEqualTo("PUBLIC");
+        assertThat(jdbc.queryForObject("SELECT visibility FROM post WHERE id=?", String.class, id)).isEqualTo("PRIVATE");
         assertThat(jdbc.queryForObject("SELECT status FROM post WHERE id=?", String.class, id)).isEqualTo("PUBLISHED");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_media WHERE post_id=?", Long.class, id)).isZero();
         detail(id).andExpect(status().isOk());
@@ -133,6 +132,8 @@ class PostIntegrationTest {
     void unavailablePostsDisappearFromAllPublicEntrypoints(String visibility) throws Exception {
         if ("PRIVATE".equals(visibility)) {
             jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=1");
+            detail("1").andExpect(status().isOk());
+            token = tokens.issue(3L);
         } else {
             jdbc.update("UPDATE post SET status=? WHERE id=1", visibility);
         }

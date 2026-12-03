@@ -1,14 +1,13 @@
 package com.momentsync.comment;
 
+import com.momentsync.web.AuthorResponse;
+import com.momentsync.web.PageRequest;
+import com.momentsync.web.PageResult;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.Objects;
-
-import com.momentsync.web.AuthorResponse;
-import com.momentsync.web.PageRequest;
-import com.momentsync.web.PageResult;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -38,11 +37,11 @@ class CommentRepository {
         return new PageResult<>(items, total, pagination.page(), pagination.pageSize());
     }
 
-    CommentResponse insert(long postId, long userId, String content) {
+    CommentResponse insert(long postId, long userId, String content, Long parentId) {
         var key = new GeneratedKeyHolder();
         var params = new MapSqlParameterSource("postId", postId)
-                .addValue("userId", userId).addValue("content", content);
-        jdbc.update("INSERT INTO comment(post_id,user_id,content,status) VALUES (:postId,:userId,:content,'PUBLISHED')",
+                .addValue("userId", userId).addValue("content", content).addValue("parent",parentId);
+        jdbc.update("INSERT INTO comment(post_id,user_id,parent_id,content,status) VALUES (:postId,:userId,:parent,:content,'PUBLISHED')",
                 params, key, new String[]{"id"});
         Number id = Objects.requireNonNull(key.getKey(), "数据库未返回评论 ID");
         return jdbc.queryForObject(COMMENT_WITH_AUTHOR + " WHERE c.id=:id",
@@ -52,6 +51,6 @@ class CommentRepository {
     private CommentResponse comment(ResultSet rs) throws SQLException {
         var author = new AuthorResponse(rs.getString("user_id"), rs.getString("nickname"), rs.getString("avatar_url"));
         return new CommentResponse(rs.getString("id"), rs.getString("post_id"), author, rs.getString("content"),
-                rs.getTimestamp("created_at").toLocalDateTime().format(TIME));
+                rs.getTimestamp("created_at").toLocalDateTime().format(TIME), rs.getString("parent_id"));
     }
 }

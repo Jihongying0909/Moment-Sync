@@ -252,6 +252,22 @@ class RelationshipNotificationIntegrationTest {
     }
 
     @Test
+    void capsuleTabFiltersUnlocksWithoutChangingExistingSystemNotifications() throws Exception {
+        notifications.send(new NotificationCommand(1001, null, NotificationType.CAPSULE_UNLOCKED, "CAPSULE", 42L, "胶囊已开启"));
+        notifications.send(command(1001, null, NotificationType.REPORT_RESOLVED));
+        notifications.send(new NotificationCommand(1002, null, NotificationType.CAPSULE_UNLOCKED, "CAPSULE", 43L, "另一位用户的胶囊"));
+
+        getAs(1001, "/api/notifications?category=CAPSULE&pageSize=1").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.items[0].category").value("SYSTEM"))
+                .andExpect(jsonPath("$.data.items[0].type").value("CAPSULE_UNLOCKED"))
+                .andExpect(jsonPath("$.data.items[0].targetType").value("CAPSULE"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value("42"));
+        getAs(1001, "/api/notifications?category=SYSTEM").andExpect(jsonPath("$.data.total").value(2));
+        getAs(1001, "/api/notifications").andExpect(jsonPath("$.data.total").value(2));
+    }
+
+    @Test
     void notificationValidationRejectsInvalidTargetsActorsContentAndDisabledReceivers() {
         for (NotificationCommand command : List.of(new NotificationCommand(1001, 0L, NotificationType.FOLLOW, null, null, "body"),
                 new NotificationCommand(1001, 999999L, NotificationType.FOLLOW, null, null, "body"),

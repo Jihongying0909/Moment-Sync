@@ -31,11 +31,11 @@ Page({
     const authenticated = auth.isAuthenticated();
     this.setData({ authenticated });
     if (unread) unread.syncTabBarBadge();
-    if (authenticated) {
-      this.loadActiveTab();
-    } else {
-      this.setData({ items: [], error: '' });
-    }
+    return this.loadActiveTab();
+  },
+
+  onUnload() {
+    this.activeRequest = null;
   },
 
   onPullDownRefresh() {
@@ -58,7 +58,8 @@ Page({
   loadActiveTab() {
     const { auth } = getServices();
     if (!auth.isAuthenticated()) {
-      this.setData({ authenticated: false, items: [], error: '' });
+      this.activeRequest = null;
+      this.setData({ authenticated: false, items: [], error: '', loading: false });
       return Promise.resolve();
     }
 
@@ -66,8 +67,11 @@ Page({
     const loaders = { circles: social.listCircles, topics: social.listTopics, buddies: social.listBuddies, similar: social.listSimilarUsers };
 
     this.setData({ loading: true, error: '' });
-    return (loaders[tab] || social.listCircles)()
+    const request = (loaders[tab] || social.listCircles)();
+    this.activeRequest = request;
+    return request
       .then((res) => {
+        if (this.activeRequest !== request) return;
         const raw = normalizeList(res);
         const items = raw.map((item) => ({
           id: String(item.id ?? item.userId ?? item.circleId ?? ''),
@@ -88,13 +92,14 @@ Page({
         this.setData({ items });
       })
       .catch((err) => {
+        if (this.activeRequest !== request) return;
         this.setData({
           items: [],
           error: (err && err.message) || '同频数据暂未就绪，请稍后重试'
         });
       })
       .finally(() => {
-        this.setData({ loading: false });
+        if (this.activeRequest === request) this.setData({ loading: false });
       });
   },
 
