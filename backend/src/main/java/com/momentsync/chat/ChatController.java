@@ -1,7 +1,6 @@
 package com.momentsync.chat;
 
 import java.util.List;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
@@ -41,7 +40,8 @@ class ChatController {
     }
 
     @PostMapping
-    ApiResponse<ChatConversation> create(@RequestBody JsonNode body) {
+    ApiResponse<ChatConversation> create(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         long viewer = currentUser.requireUserId();
         String type = ChatInput.text(body, "type", true);
         return switch (type) {
@@ -57,13 +57,15 @@ class ChatController {
     }
 
     @PatchMapping("/{id}/members")
-    ApiResponse<Void> rename(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<Void> rename(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         members.rename(currentUser.requireUserId(), ChatInput.id(id), ChatInput.text(body, "name", true));
         return ApiResponse.success(null);
     }
 
     @PostMapping("/{id}/members")
-    ApiResponse<Void> invite(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<Void> invite(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         members.invite(currentUser.requireUserId(), ChatInput.id(id), ChatInput.ids(body, "userIds"));
         return ApiResponse.success(null);
     }
@@ -93,7 +95,8 @@ class ChatController {
     }
 
     @PutMapping("/{id}/messages")
-    ApiResponse<ChatRead> read(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<ChatRead> read(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         return ApiResponse.success(messages.markRead(currentUser.requireUserId(), ChatInput.id(id),
                 ChatInput.id(ChatInput.text(body, "lastReadMessageId", true))));
     }

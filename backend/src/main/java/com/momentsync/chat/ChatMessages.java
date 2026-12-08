@@ -2,7 +2,7 @@ package com.momentsync.chat;
 
 import java.util.List;
 import java.util.Optional;
-import com.momentsync.media.ImageStorage;
+import com.momentsync.media.PublicImages;
 import com.momentsync.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -19,12 +19,12 @@ public class ChatMessages {
     private final ChatAccess access;
     private final ChatRendering rendering;
     private final ChatSceneryPostcards postcards;
-    private final ImageStorage images;
+    private final PublicImages images;
     private final String imageBase;
     private final ApplicationEventPublisher events;
 
     public ChatMessages(ChatRepository repository, ChatAccess access, ChatRendering rendering,
-            ChatSceneryPostcards postcards, ImageStorage images,
+            ChatSceneryPostcards postcards, PublicImages images,
             @Value("${moment.media.public-base-url:http://localhost:8080}") String imageBase, ApplicationEventPublisher events) {
         this.repository = repository;
         this.access = access;
@@ -132,7 +132,7 @@ public class ChatMessages {
         else if (content.startsWith(imageBase + IMAGE_PATH)) prefix = imageBase + IMAGE_PATH;
         else throw ApiException.invalid("仅可发送本站已上传的图片");
         String name = content.substring(prefix.length());
-        images.find(name);
+        images.requireReadable(name);
         return imageBase + IMAGE_PATH + name;
     }
 }

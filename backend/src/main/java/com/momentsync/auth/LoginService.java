@@ -1,6 +1,5 @@
 package com.momentsync.auth;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -12,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class LoginService {
-    static final int BCRYPT_MAX_PASSWORD_BYTES = 72;
     private static final int MAX_USERNAME_LENGTH = 50;
     private static final Pattern BCRYPT_HASH = Pattern.compile("\\$2[aby]?\\$(?:0[4-9]|[12][0-9]|3[01])\\$[./A-Za-z0-9]{53}");
 
@@ -48,9 +46,7 @@ class LoginService {
                 || normalizedUsername.codePointCount(0, normalizedUsername.length()) > MAX_USERNAME_LENGTH) {
             throw ApiException.invalid("请输入有效的账号，最多 50 个字符");
         }
-        if (password == null || password.isBlank() || password.getBytes(StandardCharsets.UTF_8).length > BCRYPT_MAX_PASSWORD_BYTES) {
-            throw ApiException.invalid("请输入有效的密码，最多 72 个 UTF-8 字节");
-        }
+        AccountPasswords.requireValid(password);
 
         Optional<LoginAccount> account = accounts.findLoginAccount(normalizedUsername);
         Optional<String> hash = account.map(LoginAccount::passwordHash)
