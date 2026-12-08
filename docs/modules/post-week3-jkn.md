@@ -1,0 +1,61 @@
+# 第三周 · 江可妮前端交付说明（印记模块）
+
+- 交付分支：`feature/week3-post-jkn`
+- 基线：`origin/develop` `d85e5e8`（PR #24 合入后）
+- 目标仓库：`Jihongying0909/Moment-Sync`
+- 开发位置：`miniprogram/modules/post/`、`miniprogram/app.js`
+- 对应任务：[Week3前端分工](../tasks/Week3前端分工.md) §2「江可妮 · 印记发布风物联动、首次盖章庆祝与检索/详情收尾」
+- 后端对接：廖子豪（发帖关联风物与自动点亮）、陈昂雄（首页推荐流与高级检索）
+- 前端依赖：段晨鸣（`services/scenery.js`、`services/router.js`、风物三大页）；聊天 `POST_CARD` 显示依赖郑凯柔 / 吴家裔
+
+## 1. 本周新增内容
+
+1. **发布页风物打卡联动**：`publish/index.js` 支持从风物墙 / 明信片工坊通过 `onLoad(options)` 预填 `scenerySpotId`、`scenerySpotName`、`campusLocation`；新增粤海 / 丽湖校区切换与点位选择器（复用宿主 `services.scenery.listSpots()`）；发帖 payload 携带 `scenerySpotId`，草稿也保存该字段。
+2. **首次点亮盖章庆祝弹窗**：发帖响应兼容 `newlyUnlockedStamp` / `newly_unlocked_stamp` / `newlyUnlockedSpot` / `newly_unlocked_spot`；首次点亮时展示盖章弹窗，提供「去制明信片」「查看集章册」两个跳转。
+3. **详情页风物回链与转发**：关联风物时显示「🗺 校园风物 · XX」手账贴纸，点击走 `router.openScenerySpot(spotId)`；新增「转发到聊天」会话选择弹窗，按 `POST_CARD + refPostId` 发消息。
+4. **图片选择器交互重做**：缩略图右上角 × 删除、长按拾起拖动换序、一次多选且最多 9 张、超限整批拒绝并提示「最多只能选9张」。
+5. **首页展示优化**：`post-card` 新增 `coverImages`，封面取前 3 张、固定 `216×168rpx` 裁剪不拉伸；共振接口失败或空数据时保留共振条并显示「今天还没有同频的印记哦」。
+
+## 2. 对第一 / 二周已实现功能的修改（合入重点）
+
+| 已实现功能（第一 / 二周） | 本次改动 | 兼容性处理 | 需要谁确认 |
+| --- | --- | --- | --- |
+| 第一周发布页基础发帖、单图上传；第二周多媒体发布、草稿箱、可见性 / 胶囊 / 润色 | 发布页新增风物点位预填、选择器、草稿字段与 `scenerySpotId` 请求字段 | 老草稿无新字段时按空串恢复；风物接口失败只报错不阻断发布；编辑模式保持原 `PUT` 流程 | 廖子豪（后端字段与首次点亮响应） |
+| 第二周 `media-picker` 的 9 媒体上限、底部「移除 / 上移 / 下移」按钮 | 删除底部按钮，改为右上角 × 删除；排序只保留长按拖动；`chooseMedia` 改为一次多选 | 保留 `multi=false` 时 `{path,size}` 单图事件和 `multi=true` 的 `media` 数组；仍校验图片 10MB / 视频 100MB；已删 `moveUp/moveDown`，无兼容入口 | 江可妮自检 + UI 真机走查（交互变化） |
+| 第一周首页印记卡片、第二周五栏流与共振条 | 封面由单图 / 首图改为 `coverImages` 前三张等宽展示；共振失败不再隐藏整条 | 取数优先级 `imageUrls → media → imageUrl`；最多 3 张，1/2 张不补齐不拉伸；共振条常驻 + 空态 | 陈昂雄（共振真实数据）、视觉走查 |
+| 第一周详情页、第二周评分 / 回响 / 举报 / 编辑删除 | 新增风物手账贴纸与转发到聊天弹窗；举报弹窗逻辑未改 | 所有原互动字段与事件不变；`POST_CARD` 只存 `refPostId`，`content` 传空串（后端对此字段忽略并落空串） | 段晨鸣（风物路由）、郑凯柔 / 吴家裔（聊天卡片） |
+| 第二周 `services/client.js`、`week2-model.js` 的适配层 | 新增 `listScenerySpots`、`listShareConversations`、`sharePostToConversation`、`openScenerySpot`、`unlockedStampFromResult` | 原 `listFeed / getPostV2 / uploadMedia / advancedSearch` 等降级链全部保留；新能力无宿主服务时回落空列表 / 空操作 | 合入时核对公共 `services/router.js`、`services/scenery.js` |
+
+> 本次没有改动 `modules/search-comment/`。Week3 分工里的「首页同频推荐 / 圈子与多维检索终验」仍需与陈昂雄做真实数据联调，属于待办而非已交付代码。
+
+## 3. 接口与字段约定
+
+| 能力 | 请求 / 调用 | 字段说明 |
+| --- | --- | --- |
+| 发帖关联风物 | `POST /api/posts` | 可选 `scenerySpotId`，保持 BIGINT 字符串；响应首次点亮标志 `newlyUnlockedStamp`（手册命名）或 `newlyUnlockedSpot`（分工文档命名） |
+| 风物点位列表 | `services.scenery.listSpots({ campus })` → `GET /api/scenery/spots` | 优先复用宿主服务，失败回落空列表；校区 `YUEHAI` / `LIHU` |
+| 会话列表 | `GET /api/chats/conversations?page=1&pageSize=30` | 取 `items`，会话 ID 字符串校验 |
+| 转发印记 | `POST /api/chats/conversations/{id}/messages` | `{messageType:"POST_CARD", content:"", refPostId}`；后端 `validateContent` 对 `POST_CARD` 强制落空串，只保存 `refPostId` |
+| 风物跳转 | `router.openScenerySpot(spotId)`、`router.openSceneryPostcard(query)`、`router.openSceneryAlbum()` | 跨分包统一走宿主 `getServices().router`，主包不直接 require 分包 |
+
+## 4. 需要联调的事项
+
+- **必须 · 廖子豪**：发帖 `scenerySpotId` 落库、幂等点亮 `scenery_stamp`、响应 `newlyUnlockedStamp`。截至本次 `fetch origin`，远端各分支的 `backend/src/main/java` 中尚未检索到这两个字段的实现，需确认他的 Week3 后端分支是否已推送或在另一仓库；未就绪时弹窗不会出现，但发帖主流程可正常降级。
+- **必须 · 段晨鸣**：`services.scenery.listSpots()` 与 `router.openScenerySpot/Postcard/Album` 的真实返回；20 个点位数据校验（粤海 12 + 丽湖 8）、手绘封面 URL、风物墙跳转参数。
+- **必须 · 陈昂雄**：首页「同频推荐 / 圈子」与 `GET /api/social/resonances` 真实数据；本次只改了共振空态与封面展示，不改五栏请求逻辑。
+- **建议 · 郑凯柔 / 吴家裔**：详情页转发的 `POST_CARD` 在会话列表 / 聊天室的气泡渲染、权限校验（私密 / 关系可见印记应返回 403）。
+- **验收口径**：首次点亮有两条路径——发印记（本分支）与制明信片（段晨鸣分支），弹窗样式与跳转需两条都走一遍；本分支只覆盖发印记路径。
+
+## 5. 合并到 develop / main 的注意事项
+
+1. 本分支基于 `d85e5e8`；提 PR 前先 `fetch origin` 并确认 `develop` 是否有新提交，必要时 `merge origin/develop`（不要强推、不要 rewrite 已推送提交）。
+2. 预期冲突点：`miniprogram/app.js`（宿主服务注入）、`modules/post/pages/publish|detail|home/*`、`components/media-picker/*`、`services/client.js`、`services/week2-model.js`。解决原则：保留双方新增能力，跨模块调用统一改走 `getServices().router / scenery`，不要回退到主包直连分包。
+3. `miniprogram/project.config.json` 的改动是微信开发者工具写入的本地 appid 与格式化，不属于本次交付，**不要提交**。
+4. 保留 Week1/Week2 兼容链：`multi=false` 单图事件、`score` 评分字段、`DELETE /posts/{id}/reactions?type=...`、二级评论顶层 `parentId` 均不可回退。
+5. 继续遵守 Week3 红线：ID 全链路 BIGINT 字符串；`app.json` 禁止 `"style": "v2"`；禁止拷贝风物大图进小程序包；主包禁止直接 `require()` scenery / memory / agent 分包。
+6. 合入前跑全量测试：
+   ```bash
+   node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs admin-web/tests/*.test.js
+   ```
+   本次交付实测 **97/97 通过**。
+7. 合入顺序：Week3 前端各分支 → 后端 Week3 接口就绪并联调 → `develop` → 最终封板再合 `main`，不要直接从本分支合 `main`。
