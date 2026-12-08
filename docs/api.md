@@ -839,3 +839,15 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 ### 第二周检索、互动与校园社交接口
 
 首页与搜索筛选、评分与回响、同频推荐、时光共振、双人时光线、校园搭子及私聊拉群的请求与响应示例见[陈昂雄模块联调手册](modules/week2-social-cax.md)。招募留言保存在 buddy_message 表。
+
+### 第三周集章、明信片与发帖联动
+
+详细请求、响应、错误码和联调边界见[廖子豪 Week 3 接口说明](modules/week3-stamp-postcard-lzh.md)。
+
+| 功能 | 方法 | 路径 | 权限 |
+| --- | --- | --- | --- |
+| 发布印记关联风物、首次集章 | POST | `/api/posts`（新增 `scenerySpotId`，保持 `data.id`） | 需登录 |
+| 明信片保存与首次集章 | POST | `/api/scenery/postcards` | 需登录 |
+| 本人明信片分页 | GET | `/api/scenery/postcards/mine?page=1&size=20` | 需登录，仅本人 |
+
+本轮保留 `PUBLIC/PRIVATE` 记录可见性契约；图片 URL 的私密访问保护暂缓，不能据此声明私密图片已受保护。
