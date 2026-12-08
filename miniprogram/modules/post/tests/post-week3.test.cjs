@@ -162,3 +162,11 @@ test('media picker reorders photos by long press drag and emits only once on rel
   instance.preview({ currentTarget: { dataset: { index: 0 } } });
   assert.equal(events.length, 1);
 });
+
+test('media picker exposes only long press ordering, not arrow buttons', () => {
+  const { instance } = mountMediaPicker();
+  assert.equal(instance.moveUp, undefined);
+  assert.equal(instance.moveDown, undefined);
+  assert.equal(typeof instance.onLongPress, 'function');
+  assert.equal(typeof instance.clear, 'function');
+});

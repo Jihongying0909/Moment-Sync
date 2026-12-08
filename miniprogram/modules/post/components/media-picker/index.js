@@ -162,28 +162,6 @@ Component({
         .map(function (entry) { return entry.path; });
       wx.previewImage({ current: item.path, urls: urls });
     },
-    moveUp: function (event) {
-      var index = Number(event.currentTarget.dataset.index) || 0;
-      if (index <= 0 || this.data.disabled) return;
-      var items = this.data.items.slice();
-      var current = items[index];
-      items[index] = items[index - 1];
-      items[index - 1] = current;
-      items = items.map(function (item, i) { return Object.assign({}, item, { sortOrder: i }); });
-      this.setData({ items: items });
-      this.emitChange(items);
-    },
-    moveDown: function (event) {
-      var index = Number(event.currentTarget.dataset.index) || 0;
-      if (index >= this.data.items.length - 1 || this.data.disabled) return;
-      var items = this.data.items.slice();
-      var current = items[index];
-      items[index] = items[index + 1];
-      items[index + 1] = current;
-      items = items.map(function (item, i) { return Object.assign({}, item, { sortOrder: i }); });
-      this.setData({ items: items });
-      this.emitChange(items);
-    },
     clear: function (event) {
       if (this.data.disabled) return;
       var index = Number(event.currentTarget.dataset.index) || 0;

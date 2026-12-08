@@ -1,6 +1,6 @@
 <view class="media-picker">
   <view class="field-label">图片与视频<text class="muted">（最多 {{maxCount}} 个，图片 ≤ {{maxSizeMb}}MB，视频 ≤ {{videoSizeMb}}MB）</text></view>
-  <view class="media-tip">长按图片拖动可换顺序 · 点右上角 × 移除</view>
+  <view class="media-tip">长按图片拖动可换顺序</view>
 
   <view class="media-grid">
     <view
@@ -24,7 +24,7 @@
     <button wx:if="{{items.length < maxCount}}" class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="添加图片或视频">
       <view class="upload-icon">＋</view>
       <view class="upload-title">添加照片或视频</view>
-      <view class="muted">长按可排序，最多 {{maxCount}} 个</view>
+      <view class="muted">最多 {{maxCount}} 个</view>
     </button>
   </view>
 </view>
