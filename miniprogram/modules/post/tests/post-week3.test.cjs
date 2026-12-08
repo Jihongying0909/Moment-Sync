@@ -230,3 +230,32 @@ test('home resonance marks loaded with real data and keeps items', async () => {
   assert.equal(page.data.resonanceLoaded, true);
   assert.equal(page.data.resonances.length, 1);
 });
+
+test('post card cover shows at most three images without stretching', () => {
+  let definition;
+  const context = { Component: value => { definition = value; }, Page() {}, wx: {}, console, Promise };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data || {}));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  const derive = patch => definition.properties.post.observer.call(instance, patch);
+
+  const covers = () => Array.prototype.slice.call(instance.data.coverImages);
+  derive({ imageUrls: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] });
+  assert.equal(covers().length, 3);
+  assert.equal(covers()[2], 'c.jpg');
+  derive({ imageUrls: ['a.jpg', 'b.jpg'] });
+  assert.equal(covers().length, 2);
+  derive({ imageUrl: 'single.jpg' });
+  assert.equal(covers().length, 1);
+  assert.equal(covers()[0], 'single.jpg');
+  derive({ media: [{ type: 'IMAGE', url: 'm1.jpg' }, { type: 'VIDEO', url: 'v.mp4' }, { type: 'IMAGE', url: 'm2.jpg' }] });
+  assert.equal(covers().length, 2);
+  assert.equal(covers()[1], 'm2.jpg');
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
+  assert.match(wxml, /wx:for="{{coverImages}}"/);
+  assert.doesNotMatch(wxml, /src="{{post.imageUrl}}"/);
+  const style = fs.readFileSync(path.join(__dirname, '..', 'style.wxss'), 'utf8');
+  assert.match(style, /\.post-image\s*\{[^}]*flex:\s*0 0 216rpx[^}]*width:\s*216rpx[^}]*height:\s*168rpx/);
+});

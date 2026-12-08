@@ -1,5 +1,7 @@
 <view class="post-card paper" bindtap="open" hover-class="card-hover" aria-label="查看印记：{{post.title}}">
-  <image wx:if="{{post.imageUrl}}" class="post-image" src="{{post.imageUrl}}" mode="aspectFill" />
+  <view wx:if="{{coverImages.length}}" class="post-images">
+    <image wx:for="{{coverImages}}" wx:key="*this" class="post-image" src="{{item}}" mode="aspectFill" aria-label="印记封面图 {{index + 1}}" />
+  </view>
   <view class="post-body">
     <view class="post-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
     <view class="post-title">{{post.title}}</view>
