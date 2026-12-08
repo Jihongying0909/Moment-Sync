@@ -127,6 +127,14 @@
 
   <!-- 视图三：校园足迹 -->
   <block wx:elif="{{activeView === 'footprint'}}">
+    <view class="paper scenery-shortcut" bindtap="onOpenSceneryAlbum">
+      <view>
+        <view class="scenery-shortcut-title">🗺 校园风物集章册</view>
+        <view class="muted scenery-shortcut-desc">在粤海 & 丽湖手绘地图上查看 20 处深大风物点亮进度</view>
+      </view>
+      <text class="scenery-shortcut-arrow">→</text>
+    </view>
+
     <view wx:if="{{footprints.length === 0}}" class="paper state">
       <view class="state-title">还没有点亮校园足迹</view>
       <view class="muted">记录印记时标注校园地点（如图书馆、运动场），足迹卡片会自动汇总到这里。</view>

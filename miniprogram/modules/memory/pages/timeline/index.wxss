@@ -182,3 +182,27 @@
   margin-top: 6rpx;
   font-size: 22rpx;
 }
+
+.scenery-shortcut {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 22rpx 24rpx;
+  margin-bottom: 20rpx;
+  background: #f4f8ee;
+}
+.scenery-shortcut-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #26301f;
+}
+.scenery-shortcut-desc {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+}
+.scenery-shortcut-arrow {
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #26301f;
+}

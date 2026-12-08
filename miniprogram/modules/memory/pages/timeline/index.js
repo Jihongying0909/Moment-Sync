@@ -133,5 +133,13 @@ Page({
         wx.showToast({ title: (err && err.message) || '无法打开印记', icon: 'none' });
       }
     });
+  },
+
+  onOpenSceneryAlbum() {
+    Promise.resolve(memoryApi.openSceneryAlbum()).catch((err) => {
+      if (typeof wx !== 'undefined' && wx.showToast) {
+        wx.showToast({ title: (err && err.message) || '无法打开校园风物集章册', icon: 'none' });
+      }
+    });
   }
 });

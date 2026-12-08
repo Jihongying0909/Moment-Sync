@@ -99,6 +99,14 @@ Page({
   onOpenPublish() {
     return this.ensureAuthedNavigate('/modules/post/pages/publish/index', (router) => router.openPublish());
   },
+  onOpenSceneryAlbum() {
+    return this.ensureAuthedNavigate('/modules/scenery/pages/album/index', (router) => router.openSceneryAlbum());
+  },
+  onOpenMyPostcards() {
+    return this.ensureAuthedNavigate('/modules/scenery/pages/album/index?tab=postcards', (router) =>
+      router.openSceneryAlbum({ tab: 'postcards' })
+    );
+  },
   onOpenTimeline() {
     return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index', (router) => router.openTimeline());
   },
