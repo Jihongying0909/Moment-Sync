@@ -48,8 +48,10 @@ Component({
     },
     choose: function () {
       if (this.data.disabled) return;
-      if (this.data.items.length >= this.data.maxCount) {
-        this.triggerEvent('error', { message: '最多添加 ' + this.data.maxCount + ' 个媒体文件' });
+      var maxCount = this.data.maxCount;
+      var remain = maxCount - this.data.items.length;
+      if (remain <= 0) {
+        this.triggerEvent('error', { message: '最多只能选' + maxCount + '张' });
         return;
       }
       var self = this;
@@ -59,32 +61,47 @@ Component({
         return;
       }
       choose({
-        count: 1,
+        count: remain,
         mediaType: ['image', 'video'],
         sourceType: ['album', 'camera'],
         sizeType: ['compressed'],
         success: function (res) {
-          var file = res.tempFiles && res.tempFiles[0] ? res.tempFiles[0] : null;
-          var path = file ? (file.tempFilePath || file.path) : (res.tempFilePaths && res.tempFilePaths[0]);
-          var size = file ? Number(file.size) : 0;
-          if (!path) {
+          var files = res.tempFiles && res.tempFiles.length
+            ? res.tempFiles.slice()
+            : (res.tempFilePaths || []).map(function (path) { return { tempFilePath: path }; });
+          if (!files.length) {
             self.triggerEvent('error', { message: '未获取到文件，请重试' });
             return;
           }
-          var isVideo = file && file.mediaType === 'video';
-          var limit = isVideo ? self.data.videoSizeMb : self.data.maxSizeMb;
-          if (size && size > limit * 1024 * 1024) {
-            self.triggerEvent('error', {
-              message: (isVideo ? '视频' : '图片') + '不能超过 ' + limit + 'MB，请重新选择'
-            });
+          if (files.length > remain) {
+            self.triggerEvent('error', { message: '最多只能选' + maxCount + '张' });
             return;
           }
-          var items = self.data.items.concat([{
-            path: path,
-            type: isVideo ? 'VIDEO' : 'IMAGE',
-            size: size,
-            sortOrder: self.data.items.length
-          }]);
+          var additions = [];
+          for (var i = 0; i < files.length; i++) {
+            var file = files[i];
+            var path = file.tempFilePath || file.path;
+            var size = Number(file.size) || 0;
+            if (!path) {
+              self.triggerEvent('error', { message: '未获取到文件，请重试' });
+              return;
+            }
+            var isVideo = file.mediaType === 'video';
+            var limit = isVideo ? self.data.videoSizeMb : self.data.maxSizeMb;
+            if (size && size > limit * 1024 * 1024) {
+              self.triggerEvent('error', {
+                message: (isVideo ? '视频' : '图片') + '不能超过 ' + limit + 'MB，请重新选择'
+              });
+              return;
+            }
+            additions.push({
+              path: path,
+              type: isVideo ? 'VIDEO' : 'IMAGE',
+              size: size,
+              sortOrder: self.data.items.length + i
+            });
+          }
+          var items = self.data.items.concat(additions);
           self.setData({ items: items });
           self.emitChange(items);
         },

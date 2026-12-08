@@ -106,8 +106,14 @@ function mountMediaPicker() {
     { left: 110, top: 0, right: 210, bottom: 100 },
     { left: 220, top: 0, right: 320, bottom: 100 }
   ];
+  const chooseCalls = [];
   const wx = {
     vibrateShort() {},
+    chooseMedia(options) {
+      chooseCalls.push(options.count);
+      const files = wx._selection || [{ tempFilePath: 'single.jpg', size: 1024 }];
+      options.success({ tempFiles: files });
+    },
     createSelectorQuery() {
       return {
         in() { return this; },
@@ -125,6 +131,9 @@ function mountMediaPicker() {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'components/media-picker/index.js'), 'utf8'), context);
   const instance = Object.assign({}, definition.methods);
   instance.data = JSON.parse(JSON.stringify(definition.data));
+  Object.keys(definition.properties || {}).forEach(key => {
+    if (instance.data[key] === undefined) instance.data[key] = definition.properties[key].value;
+  });
   instance.setData = patch => Object.assign(instance.data, patch);
   instance.triggerEvent = (name, detail) => events.push({ name, detail });
   instance.data.multi = true;
@@ -133,7 +142,7 @@ function mountMediaPicker() {
     { path: 'b.jpg', type: 'IMAGE' },
     { path: 'c.jpg', type: 'IMAGE' }
   ], '');
-  return { instance, events };
+  return { instance, events, wx, chooseCalls };
 }
 
 test('media picker removes a photo with removedPath and reindexes the rest', () => {
@@ -169,4 +178,26 @@ test('media picker exposes only long press ordering, not arrow buttons', () => {
   assert.equal(instance.moveDown, undefined);
   assert.equal(typeof instance.onLongPress, 'function');
   assert.equal(typeof instance.clear, 'function');
+});
+
+test('media picker selects several images in one choose call', () => {
+  const { instance, events, wx, chooseCalls } = mountMediaPicker();
+  wx._selection = [
+    { tempFilePath: 'd.jpg', size: 1024 },
+    { tempFilePath: 'e.jpg', size: 2048 }
+  ];
+  instance.choose();
+  assert.equal(chooseCalls[0], 6);
+  assert.deepEqual(instance.data.items.map(item => item.path), ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1, 2, 3, 4]);
+});
+
+test('media picker rejects a selection above the nine item limit', () => {
+  const { instance, events, wx } = mountMediaPicker();
+  wx._selection = Array.from({ length: 7 }, (_, i) => ({ tempFilePath: `x${i}.jpg`, size: 1024 }));
+  instance.choose();
+  assert.equal(events.length, 1);
+  assert.match(events[0].detail.message, /最多只能选9张/);
+  assert.equal(instance.data.items.length, 3);
 });
