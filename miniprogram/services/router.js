@@ -25,6 +25,11 @@ const ROUTES = Object.freeze({
   // 拾光助手 Agent（段晨鸣）
   AGENT_CHAT: '/modules/agent/pages/chat/index',
 
+  // 第三周：校园风物集章册 × 实拍明信片工坊（分包 modules/scenery）
+  SCENERY_ALBUM: '/modules/scenery/pages/album/index',
+  SCENERY_SPOT_DETAIL: '/modules/scenery/pages/spot-detail/index',
+  SCENERY_POSTCARD: '/modules/scenery/pages/postcard/index',
+
   // 预留扩展页路由约定（供江可妮、郑凯柔、吉虹颖接入，对应页面建成后再注册进 app.json）
   USER_PROFILE: '/pages/user-profile/index',
   CIRCLE_DETAIL: '/modules/social/pages/circle-detail/index',
@@ -180,6 +185,24 @@ function createRouter(deps = {}) {
     return callWxNav('navigateTo', `${ROUTES.AGENT_CHAT}${serializeQuery(query)}`);
   }
 
+  function openSceneryAlbum(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.SCENERY_ALBUM}${serializeQuery(query)}`);
+  }
+
+  function openScenerySpot(spotId) {
+    const id = isValidEntityId(spotId);
+    if (!id) {
+      const error = new Error('风物点位 ID 无效');
+      error.code = 'INVALID_ID';
+      return Promise.reject(error);
+    }
+    return callWxNav('navigateTo', `${ROUTES.SCENERY_SPOT_DETAIL}?spotId=${encodeURIComponent(id)}`);
+  }
+
+  function openSceneryPostcard(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.SCENERY_POSTCARD}${serializeQuery(query)}`);
+  }
+
   function openUserProfile(id) {
     const userId = isValidEntityId(id);
     if (!userId) {
@@ -214,7 +237,9 @@ function createRouter(deps = {}) {
     const value = isValidEntityId(id); if (!value) return Promise.reject(new Error('搭子 ID 无效'));
     return callWxNav('navigateTo', `${ROUTES.BUDDY_DETAIL}?id=${encodeURIComponent(value)}`);
   }
-  function openBuddyEditor() { return callWxNav('navigateTo', ROUTES.BUDDY_EDITOR); }
+  function openBuddyEditor(query = {}) {
+    return callWxNav('navigateTo', `${ROUTES.BUDDY_EDITOR}${serializeQuery(query)}`);
+  }
   function openDualTimeline(userId) {
     const value = isValidEntityId(userId); if (!value) return Promise.reject(new Error('用户 ID 无效'));
     return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}`);
@@ -267,6 +292,9 @@ function createRouter(deps = {}) {
     openCapsules,
     openAnnualReport,
     openAgentChat,
+    openSceneryAlbum,
+    openScenerySpot,
+    openSceneryPostcard,
     openUserProfile,
     openChatRoom,
     openCircleDetail,

@@ -1,6 +1,7 @@
-// 拾光同频微信小程序宿主入口（V2 完整版）。
-// 统一初始化环境、鉴权、网络网关、配置缓存、WebSocket 实时通信、未读角标与页面路由，
-// 并向印记、搜索评论、个人记忆馆与拾光助手子模块注入同一套公共适配器。
+// 拾光同频微信小程序宿主入口（V3 分包架构）。
+// 统一初始化环境、鉴权、网络网关、配置缓存、WebSocket 实时通信、未读角标、校园风物服务与页面路由；
+// 主包仅同步装配主包模块，分包模块（scenery / memory / agent）按需通过 getServices() 获取宿主公共能力，
+// 避免主包反向 require 分包文件导致的微信小程序冷启动报错。
 
 const { resolveEnv } = require('./config/env');
 const { createRouter } = require('./services/router');
@@ -9,10 +10,11 @@ const { createHttpClient } = require('./services/request');
 const { createConfigService } = require('./services/config');
 const { createWsClient } = require('./services/ws');
 const { createUnreadService } = require('./services/unread');
+const { createSceneryService } = require('./services/scenery');
 const postClient = require('./modules/post/services/client');
 const interactionClient = require('./modules/search-comment/services/client');
-const memoryClient = require('./modules/memory/services/client');
-const agentClient = require('./modules/agent/services/client');
+
+let activeServices = null;
 
 function bootstrapHost(overrides = {}) {
   const env = resolveEnv(overrides);
@@ -38,6 +40,10 @@ function bootstrapHost(overrides = {}) {
     http,
     auth,
     wx: overrides.wx
+  });
+  const scenery = overrides.scenery || createSceneryService({
+    http,
+    env
   });
   const ws = overrides.ws || createWsClient({
     wsBaseUrl: env.wsBaseUrl,
@@ -72,6 +78,7 @@ function bootstrapHost(overrides = {}) {
   http.configure({ baseUrl: env.apiBaseUrl, auth });
   config.bind({ http });
   unread.bind({ http, auth });
+  scenery.bind({ http, env });
 
   const sharedAdapters = {
     baseUrl: env.apiBaseUrl,
@@ -87,31 +94,16 @@ function bootstrapHost(overrides = {}) {
     loadMoods: () => config.listMoods(),
     loadLocations: () => config.listLocations(),
     openHome: () => router.openHome({ relaunch: true }),
-    openPublish: () => router.openPublish(),
+    openPublish: (query) => router.openPublish(query),
     openSearch: () => router.openSearch(),
-    openAgentChat: () => router.openAgentChat()
+    openAgentChat: (prompt) => router.openAgentChat(prompt),
+    openSceneryAlbum: (query) => router.openSceneryAlbum(query),
+    openScenerySpot: (id) => router.openScenerySpot(id)
   }));
 
   interactionClient.configure(sharedAdapters);
 
-  memoryClient.configure({
-    request: (opts) => http.request(opts),
-    uploadImage: (filePath) => http.uploadImage(filePath, 'file', 'POST'),
-    getUser: () => auth.getUser(),
-    openPost: (id) => router.openDetail(id),
-    openStoryDetail: (id) => router.openStoryDetail(id),
-    openStoryEditor: (id) => router.openStoryEditor(id),
-    openUserProfile: (id) => router.openUserProfile(id)
-  });
-
-  agentClient.configure({
-    request: (opts) => http.request(opts),
-    openPost: (id) => router.openDetail(id),
-    openStoryDetail: (id) => router.openStoryDetail(id),
-    openUserProfile: (id) => router.openUserProfile(id)
-  });
-
-  return {
+  const services = {
     env,
     router,
     auth,
@@ -119,12 +111,13 @@ function bootstrapHost(overrides = {}) {
     config,
     ws,
     unread,
-    memory: memoryClient,
-    agent: agentClient
+    scenery
   };
-}
 
-let activeServices = null;
+  // 立即更新活跃宿主实例，供分包模块（memory / agent / scenery）按需懒绑定与单元测试复用
+  activeServices = services;
+  return services;
+}
 
 function getServices() {
   if (typeof getApp === 'function') {
