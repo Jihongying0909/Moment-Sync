@@ -9,6 +9,9 @@
     <view class="eyebrow">拾光同频 / 印记详情</view>
     <view class="detail-title">{{post.title}}</view>
     <view class="detail-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
+    <view wx:if="{{post.scenerySpotId}}" class="scenery-sticker" bindtap="onOpenScenerySpot" aria-label="打开校园风物墙：{{post.scenerySpotName}}">
+      🗺 校园风物 · {{post.scenerySpotName || '查看风物墙'}} <text class="sticker-arrow">→</text>
+    </view>
 
     <view wx:if="{{post.videoUrl}}" class="video-wrap paper">
       <video src="{{post.videoUrl}}" />
@@ -46,11 +49,14 @@
       </view>
     </view>
 
-    <view class="owner-actions" wx:if="{{isMine}}">
-      <button class="button" bindtap="onEdit">编辑</button>
-      <button class="button danger" bindtap="onDelete">删除</button>
+    <view class="detail-actions">
+      <button class="button" bindtap="onShareToChat">转发到聊天</button>
+      <view wx:if="{{isMine}}" class="owner-actions">
+        <button class="button" bindtap="onEdit">编辑</button>
+        <button class="button danger" bindtap="onDelete">删除</button>
+      </view>
+      <view wx:else class="report-link"><button class="link-button" bindtap="onReport">举报此印记</button></view>
     </view>
-    <view wx:else class="report-link"><button class="link-button" bindtap="onReport">举报此印记</button></view>
 
     <view class="comments-heading">同频留言</view>
     <comment-panel id="comments" post-id="{{post.id}}" current-user-id="{{currentUserId}}" bind:countchange="onCommentCountChange" bind:report="onReportComment" />
@@ -62,6 +68,28 @@
         <view class="report-actions">
           <button class="button" bindtap="onReportCancel">取消</button>
           <button class="button danger" bindtap="onReportSubmit">提交举报</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 第三周：转发印记到聊天会话 -->
+    <view wx:if="{{showShare}}" class="report-mask" bindtap="onCloseShare">
+      <view class="paper share-dialog" catchtap="onShareDialogTap">
+        <view class="report-title">转发印记到聊天</view>
+        <view wx:if="{{shareLoading}}" class="muted">正在读取会话列表…</view>
+        <view wx:if="{{shareError}}" class="muted error">{{shareError}}</view>
+        <view wx:if="{{!shareLoading && !shareConversations.length && !shareError}}" class="muted">还没有聊天会话，先去消息页发起一个吧。</view>
+        <scroll-view wx:if="{{shareConversations.length}}" scroll-y class="share-list">
+          <button
+            wx:for="{{shareConversations}}"
+            wx:key="id"
+            class="share-conversation"
+            data-id="{{item.id}}"
+            bindtap="onPickConversation"
+          >{{item.title}}</button>
+        </scroll-view>
+        <view class="report-actions">
+          <button class="button" bindtap="onCloseShare">取消</button>
         </view>
       </view>
     </view>

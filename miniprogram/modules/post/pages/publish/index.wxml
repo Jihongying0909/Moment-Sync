@@ -55,6 +55,30 @@
     <mood-picker label="心情" options="{{moodOptions}}" disabled="{{submitting}}" empty-text="心情配置暂未接入" bind:change="onMoodChange" />
     <location-picker label="校园地点" options="{{locationOptions}}" disabled="{{submitting}}" empty-text="地点配置暂未接入" bind:change="onLocationChange" />
 
+    <view class="divider"></view>
+    <view class="field-label">关联深大校园风物（可选）</view>
+    <view class="scenery-picker paper">
+      <view class="scenery-campus-row">
+        <button
+          wx:for="{{sceneryCampuses}}"
+          wx:key="value"
+          class="scenery-campus {{sceneryCampus === item.value ? 'active' : ''}}"
+          data-campus="{{item.value}}"
+          disabled="{{submitting}}"
+          bindtap="onSceneryCampusChange"
+        >{{item.label}}</button>
+      </view>
+      <picker range="{{spotOptions}}" range-key="label" value="{{scenerySpotId}}" bindchange="onScenerySpotChange" disabled="{{submitting}}">
+        <view class="picker-value">{{scenerySpotName || (spotOptionsLoaded ? '不关联风物点位' : '正在读取风物点位…')}}</view>
+      </picker>
+      <view wx:if="{{spotError}}" class="muted scenery-error">{{spotError}}</view>
+      <view wx:if="{{scenerySpotId}}" class="scenery-selected">
+        <text>已关联：{{scenerySpotName}}</text>
+        <button class="link-button" bindtap="onClearScenerySpot">取消关联</button>
+      </view>
+      <view class="muted scenery-hint">关联后发布将自动点亮该风物的专属日戳。</view>
+    </view>
+
     <view wx:if="{{configError}}" class="muted config-note">{{configError}}</view>
   </view>
 
@@ -78,4 +102,18 @@
     bind:close="onClosePolish"
     bind:apply="onApplyPolish"
   />
+
+  <!-- 第三周：首次点亮风物日戳庆祝窗 -->
+  <view wx:if="{{stampVisible}}" class="stamp-mask" bindtap="onCloseStampModal">
+    <view class="paper stamp-dialog" catchtap="onCloseStampModal">
+      <view class="stamp-seal">{{unlockedStamp.stampLabel || '荔园'}}</view>
+      <view class="stamp-headline">🎉 恭喜点亮【{{unlockedStamp.spotName}}】风物印章！</view>
+      <view class="muted stamp-sub">这枚日戳已收录进你的校园风物集章册。</view>
+      <view class="stamp-actions">
+        <button class="button primary" bindtap="onGoPostcard">去制明信片</button>
+        <button class="button" bindtap="onGoSceneryAlbum">查看集章册</button>
+      </view>
+      <view class="link-button stamp-close" bindtap="onCloseStampModal">收下印章</view>
+    </view>
+  </view>
 </view>

@@ -197,12 +197,51 @@ function toPayload(draft, uploadedUrls) {
   if (draft.eventDate) payload.eventDate = draft.eventDate;
   if (draft.circleId) payload.circleId = draft.circleId;
   if (draft.unlockAt) payload.unlockAt = draft.unlockAt;
+  var spotId = scenerySpotId(firstValue(draft.scenerySpotId, draft.spotId));
+  if (spotId) payload.scenerySpotId = spotId;
   return payload;
+}
+
+// 第三周：发帖关联风物点位后，详情/列表需要回链风物墙。ID 保持 BIGINT 字符串。
+function scenerySpotId(value) {
+  return idString(firstValue(value, (rawSpot(value) || {}).spotId));
+}
+
+function rawSpot(value) {
+  return value && typeof value === 'object' ? value : null;
+}
+
+// 第三周：兼容手册 newlyUnlockedStamp 与分工文档 newlyUnlockedSpot 两种命名。
+function normalizeUnlockedStamp(raw) {
+  var source = rawSpot(raw);
+  if (!source) return null;
+  var spotId = idString(firstValue(source.spotId, source.spot_id, source.id));
+  if (!spotId) return null;
+  return {
+    spotId: spotId,
+    spotName: text(firstValue(source.spotName, source.spot_name, source.name)) || '深大风物',
+    stampLabel: text(firstValue(source.stampLabel, source.stamp_label)) || '荔园',
+    stampedAt: text(firstValue(source.stampedAt, source.stamped_at))
+  };
+}
+
+function unlockedStampFromResult(result) {
+  var source = rawSpot(result);
+  if (!source) return null;
+  return normalizeUnlockedStamp(firstValue(
+    source.newlyUnlockedStamp,
+    source.newly_unlocked_stamp,
+    source.newlyUnlockedSpot,
+    source.newly_unlocked_spot
+  ));
 }
 
 function normalizePost(raw) {
   var post = base.normalizePost(raw) || {};
   if (!post.id) return null;
+  var source = rawSpot(raw) || {};
+  post.scenerySpotId = scenerySpotId(firstValue(source.scenerySpotId, source.scenery_spot_id, source.spotId));
+  post.scenerySpotName = text(firstValue(source.scenerySpotName, source.scenery_spot_name));
   post.media = normalizeMediaForPost(raw);
   post.imageUrls = post.media.filter(function (item) { return item.type === 'IMAGE'; })
     .map(function (item) { return item.url; });
@@ -364,6 +403,9 @@ module.exports = {
   normalizeMediaForPost: normalizeMediaForPost,
   validateDraft: validateDraft,
   toPayload: toPayload,
+  scenerySpotId: scenerySpotId,
+  normalizeUnlockedStamp: normalizeUnlockedStamp,
+  unlockedStampFromResult: unlockedStampFromResult,
   normalizePost: normalizePost,
   normalizeResonances: normalizeResonances,
   buildFeedQuery: buildFeedQuery,

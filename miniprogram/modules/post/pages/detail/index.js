@@ -14,7 +14,9 @@ Page({
     post: null, loading: true, error: '', commentCount: null,
     reactions: REACTIONS,
     myRating: 0, activeReactions: [], favorited: false,
-    isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST'
+    isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST',
+    // 第三周：风物回链与转发到聊天
+    showShare: false, shareConversations: [], shareLoading: false, shareError: ''
   },
 
   onLoad: function (options) {
@@ -184,6 +186,51 @@ Page({
           wx.showToast({ title: error.message, icon: 'none' });
         });
       }
+    });
+  },
+
+  // 第三周：印记关联风物时，点手账贴纸跳转共享风物墙。
+  onOpenScenerySpot: function () {
+    var post = this.data.post || {};
+    var spotId = String(post.scenerySpotId || '');
+    if (!/^[1-9]\d*$/.test(spotId)) return Promise.resolve(false);
+    return Promise.resolve().then(function () { return api.openScenerySpot(spotId); })
+      .catch(function (error) {
+        wx.showToast({ title: error.message || '打开风物墙失败', icon: 'none' });
+        return false;
+      });
+  },
+
+  // 第三周：转发印记到聊天（后端 POST_CARD + refPostId）。
+  onShareToChat: function () {
+    var self = this;
+    this.setData({ showShare: true, shareError: '', shareConversations: [], shareLoading: true });
+    var generation = this._generation;
+    return api.listShareConversations().then(function (list) {
+      if (generation !== self._generation) return;
+      self.setData({ shareConversations: list || [], shareLoading: false });
+    }).catch(function (error) {
+      self.setData({ shareLoading: false, shareError: error.message || '会话列表加载失败' });
+    });
+  },
+
+  onCloseShare: function () {
+    this.setData({ showShare: false });
+  },
+
+  onShareDialogTap: function () {},
+
+  onPickConversation: function (event) {
+    var self = this;
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var conversationId = String((target.dataset || {}).id || '');
+    if (!/^[1-9]\d*$/.test(conversationId)) return;
+    return api.sharePostToConversation(conversationId, this.postId).then(function () {
+      self.setData({ showShare: false });
+      wx.showToast({ title: '已转发到聊天', icon: 'success' });
+    }).catch(function (error) {
+      self.setData({ shareError: error.message || '转发失败，请重试' });
+      wx.showToast({ title: error.message || '转发失败', icon: 'none' });
     });
   },
 

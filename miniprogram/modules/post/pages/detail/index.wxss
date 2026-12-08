@@ -34,3 +34,36 @@
 .fact-label { color: #6c6c61; }
 .comments-heading { margin: 32rpx 4rpx 16rpx; font-size: 30rpx; font-weight: 600; }
 .state-action { margin-top: 20rpx; }
+
+/* 第三周：校园风物回链贴纸与转发会话弹窗 */
+.scenery-sticker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
+  margin: 0 0 20rpx;
+  padding: 12rpx 22rpx;
+  background: #f2e4ad;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 700;
+  transform: rotate(-1deg);
+}
+.sticker-arrow { font-size: 30rpx; }
+.detail-actions { display: flex; flex-direction: column; gap: 12rpx; margin: 8rpx 0 16rpx; }
+.detail-actions > .button { width: 100%; }
+.detail-actions .owner-actions { display: flex; gap: 16rpx; margin: 0; }
+.share-dialog { width: 84%; padding: 28rpx; }
+.share-list { max-height: 480rpx; margin: 8rpx 0 16rpx; }
+.share-conversation {
+  display: block;
+  width: 100%;
+  margin: 0 0 12rpx;
+  padding: 18rpx 20rpx;
+  text-align: left;
+  background: #fffdf6;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 12rpx;
+  font-size: 28rpx;
+}
+.share-conversation:active { background: #dce7cf; }

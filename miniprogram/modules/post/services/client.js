@@ -235,8 +235,70 @@ function createPost(payload) {
     var post = week2.normalizePost(result);
     if (post) post.locked = result.locked === true;
     if (!post || !post.id) throw model.failure('发布成功但返回数据异常，请刷新列表确认', 'INVALID_POST');
+    // 第三周：首次点亮风物时后端回传 newlyUnlockedStamp（兼容 newlyUnlockedSpot），透传给发布页弹庆祝窗。
+    post.newlyUnlockedStamp = week2.unlockedStampFromResult(result);
     return post;
   });
+}
+
+// 第三周：转发印记到聊天。后端 POST_CARD 只存 refPostId，content 必须为空串。
+function listShareConversations() {
+  return request('/chats/conversations', 'GET', { page: 1, pageSize: 30 }).then(function (result) {
+    var list = Array.isArray(result)
+      ? result
+      : (result && Array.isArray(result.items) ? result.items : []);
+    return list.map(function (item) {
+      var id = model.text(item && (item.id || item.conversationId));
+      var peer = item && item.peer ? item.peer : {};
+      var title = item && item.type === 'DIRECT' && peer.nickname
+        ? model.text(peer.nickname)
+        : model.text(item && (item.name || item.title || peer.nickname)) || '聊天会话';
+      return {
+        id: /^[1-9]\d*$/.test(id) ? id : '',
+        title: title,
+        type: model.text(item && item.type).toUpperCase() || 'DIRECT'
+      };
+    }).filter(function (item) { return item.id; });
+  }).catch(function () { return []; });
+}
+
+function sharePostToConversation(conversationId, postId) {
+  var cid = model.parseId(conversationId);
+  var pid = model.parseId(postId);
+  if (!cid || !pid) throw model.failure('会话或印记 ID 无效', 'INVALID_ID');
+  return request('/chats/conversations/' + cid + '/messages', 'POST', {
+    messageType: 'POST_CARD',
+    content: '',
+    refPostId: pid
+  });
+}
+
+// 第三周：风物点位列表。优先复用宿主 scenery 服务（已适配 BIGINT/资产 URL），
+// 否则按手册契约直连 /scenery/spots；失败时回落空列表，不阻断发布主流程。
+function listScenerySpots(query) {
+  var current = settings();
+  if (typeof current.listScenerySpots === 'function') {
+    return Promise.resolve().then(function () { return current.listScenerySpots(query || {}); });
+  }
+  if (typeof current.sceneryListSpots === 'function') {
+    return Promise.resolve().then(function () { return current.sceneryListSpots(query || {}); });
+  }
+  var params = {};
+  var source = query || {};
+  if (source.campus) params.campus = String(source.campus).toUpperCase();
+  return request('/scenery/spots', 'GET', params).then(function (result) {
+    var list = Array.isArray(result) ? result
+      : (result && Array.isArray(result.items) ? result.items : []);
+    return list.map(function (item) {
+      var id = model.text(item && (item.id || item.spotId));
+      return {
+        id: /^[1-9]\d*$/.test(id) ? id : '',
+        name: model.text(item && item.name) || '深大风物',
+        campus: model.text(item && item.campus).toUpperCase() || 'YUEHAI',
+        stampLabel: model.text(item && (item.stampLabel || item.stamp_label)) || '荔园'
+      };
+    }).filter(function (item) { return item.id; });
+  }).catch(function () { return []; });
 }
 
 function loadOptions(adapterName) {
@@ -379,5 +441,15 @@ module.exports = {
   submitReport: submitReport,
   uploadMedia: uploadMedia,
   loadCircles: loadCircles,
-  polish: polish
+  polish: polish,
+  listScenerySpots: listScenerySpots,
+  openScenerySpot: function (id) {
+    var current = settings();
+    if (typeof current.openScenerySpot === 'function') {
+      return Promise.resolve().then(function () { return current.openScenerySpot(id); });
+    }
+    return navigate('/modules/scenery/pages/spot-detail/index?spotId=' + model.parseId(id));
+  },
+  listShareConversations: listShareConversations,
+  sharePostToConversation: sharePostToConversation
 };

@@ -3,13 +3,32 @@ var model = require('../../services/post-model');
 var week2 = require('../../services/week2-model');
 
 var DRAFT_KEY = 'moment_sync_post_draft';
+var SCENERY_CAMPUSES = [
+  { value: 'YUEHAI', label: '粤海校区' },
+  { value: 'LIHU', label: '丽湖校区' }
+];
 
 function blankDraft() {
   return {
     title: '', content: '', media: [],
     eventDate: '', visibility: 'PUBLIC', circleId: '',
-    unlockAt: '', tagIds: [], mood: '', campusLocation: ''
+    unlockAt: '', tagIds: [], mood: '', campusLocation: '',
+    scenerySpotId: '', scenerySpotName: ''
   };
+}
+
+// 把风物服务返回的归一化点位压成选择器可用的轻量选项，ID 一律字符串。
+function toSpotOptions(list) {
+  var source = Array.isArray(list) ? list : [];
+  return source.map(function (item) {
+    var id = String((item && (item.id || item.spotId)) || '');
+    return {
+      value: /^[1-9]\d*$/.test(id) ? id : '',
+      label: String((item && item.name) || '深大风物'),
+      campus: String((item && item.campus) || 'YUEHAI').toUpperCase() === 'LIHU' ? 'LIHU' : 'YUEHAI',
+      stampLabel: String((item && item.stampLabel) || '荔园')
+    };
+  }).filter(function (item) { return item.value; });
 }
 
 Page({
@@ -29,6 +48,12 @@ Page({
     tags: [], moods: [], locations: [],
     tagOptions: [], moodOptions: [], locationOptions: [],
     tagIds: [], mood: '', campusLocation: '',
+    // 第三周：风物打卡联动
+    sceneryCampuses: SCENERY_CAMPUSES,
+    sceneryCampus: 'YUEHAI',
+    scenerySpotId: '', scenerySpotName: '',
+    spotOptions: [], spotOptionsLoaded: false, spotError: '',
+    stampVisible: false, unlockedStamp: null,
     configError: '', error: '', status: 'idle',
     uploading: false, submitting: false,
     polishVisible: false
@@ -43,8 +68,115 @@ Page({
       this.loadPost(String(id));
     } else {
       this.restoreDraft();
+      this.applySceneryOptions(options);
     }
     this.loadConfig();
+    this.loadSpotOptions();
+  },
+
+  // 第三周：从风物墙 / 明信片工坊跳转过来时预填点位与拍摄地点。
+  applySceneryOptions: function (options) {
+    var source = options || {};
+    var spotId = String(source.scenerySpotId || source.spotId || '');
+    if (!/^[1-9]\d*$/.test(spotId)) return;
+    var spotName = String(source.scenerySpotName || source.spotName || '');
+    var location = String(source.campusLocation || '');
+    var patch = { scenerySpotId: spotId, scenerySpotName: spotName };
+    if (location) patch.campusLocation = location;
+    else if (spotName) patch.campusLocation = spotName;
+    this.setData(patch);
+  },
+
+  loadSpotOptions: function () {
+    var self = this;
+    var generation = this._generation;
+    var campus = this.data.sceneryCampus;
+    this.setData({ spotError: '' });
+    return api.listScenerySpots({ campus: campus }).then(function (list) {
+      if (generation !== self._generation) return;
+      self.setData({ spotOptions: toSpotOptions(list), spotOptionsLoaded: true });
+    }).catch(function (error) {
+      if (generation !== self._generation) return;
+      self.setData({ spotError: error.message || '风物点位加载失败', spotOptionsLoaded: true });
+    });
+  },
+
+  onSceneryCampusChange: function (event) {
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var dataset = target.dataset || {};
+    var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
+    var campus = value === 'LIHU' ? 'LIHU' : 'YUEHAI';
+    // 切校区清空已选点位，避免跨校区残留错误关联。
+    this.setData({ sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '' });
+    return this.loadSpotOptions();
+  },
+
+  onScenerySpotChange: function (event) {
+    var value = String((event && event.detail && event.detail.value) || '');
+    var list = this.data.spotOptions || [];
+    var selected = null;
+    for (var i = 0; i < list.length; i += 1) {
+      if (String(list[i].value) === value) { selected = list[i]; break; }
+    }
+    if (!selected) {
+      this.setData({ scenerySpotId: '', scenerySpotName: '' });
+      return;
+    }
+    this.setData({
+      scenerySpotId: selected.value,
+      scenerySpotName: selected.label,
+      // 预填拍摄地点但不覆盖用户手动填写的更具体地址。
+      campusLocation: this.data.campusLocation || selected.label
+    });
+  },
+
+  onClearScenerySpot: function () {
+    this.setData({ scenerySpotId: '', scenerySpotName: '' });
+  },
+
+  onCloseStampModal: function () {
+    this.setData({ stampVisible: false, unlockedStamp: null });
+  },
+
+  onGoPostcard: function () {
+    var self = this;
+    this.setData({ stampVisible: false });
+    var stamp = this.data.unlockedStamp || {};
+    var query = { spotId: stamp.spotId };
+    if (stamp.spotName) query.spotName = stamp.spotName;
+    return Promise.resolve().then(function () {
+      var services = self.getHostServices();
+      if (services && services.router && typeof services.router.openSceneryPostcard === 'function') {
+        return services.router.openSceneryPostcard(query);
+      }
+      if (typeof api.openSceneryPostcard === 'function') return api.openSceneryPostcard(query);
+      var url = '/modules/scenery/pages/postcard/index?spotId=' + encodeURIComponent(String(stamp.spotId || ''));
+      if (stamp.spotName) url += '&spotName=' + encodeURIComponent(String(stamp.spotName));
+      return wx.navigateTo ? wx.navigateTo({ url: url }) : true;
+    }).catch(function () {});
+  },
+
+  onGoSceneryAlbum: function () {
+    var self = this;
+    this.setData({ stampVisible: false });
+    return Promise.resolve().then(function () {
+      var services = self.getHostServices();
+      if (services && services.router && typeof services.router.openSceneryAlbum === 'function') {
+        return services.router.openSceneryAlbum();
+      }
+      if (typeof api.openSceneryAlbum === 'function') return api.openSceneryAlbum();
+      return wx.navigateTo ? wx.navigateTo({ url: '/modules/scenery/pages/album/index' }) : true;
+    }).catch(function () {});
+  },
+
+  getHostServices: function () {
+    try {
+      if (typeof getApp === 'function') {
+        var app = getApp({ allowDefault: true });
+        if (app && app.globalData && app.globalData.services) return app.globalData.services;
+      }
+    } catch (error) { /* 非小程序环境忽略 */ }
+    return null;
   },
 
   onUnload: function () {
@@ -93,7 +225,8 @@ Page({
         media: this.data.media, eventDate: this.data.eventDate,
         visibility: this.data.visibility, circleId: this.data.circleId,
         unlockAt: this.data.unlockAt, tagIds: this.data.tagIds,
-        mood: this.data.mood, campusLocation: this.data.campusLocation
+        mood: this.data.mood, campusLocation: this.data.campusLocation,
+        scenerySpotId: this.data.scenerySpotId, scenerySpotName: this.data.scenerySpotName
       });
     } catch (error) { /* 存储不可用时忽略 */ }
   },
@@ -109,7 +242,8 @@ Page({
         visibility: draft.visibility || 'PUBLIC', circleId: draft.circleId || '',
         unlockAt: draft.unlockAt || '', isCapsule: !!draft.unlockAt,
         tagIds: draft.tagIds || [], mood: draft.mood || '',
-        campusLocation: draft.campusLocation || ''
+        campusLocation: draft.campusLocation || '',
+        scenerySpotId: draft.scenerySpotId || '', scenerySpotName: draft.scenerySpotName || ''
       });
     } catch (error) { /* 忽略损坏的草稿 */ }
   },
@@ -260,6 +394,7 @@ Page({
       draft = week2.validateDraft(Object.assign({}, this.data, {
         unlockAt: this.data.isCapsule ? this.data.unlockAt : '',
         now: Date.now(),
+        scenerySpotId: this.data.scenerySpotId,
         existingUnlockAt: this.data.mode === "edit" ? this._originalUnlockAt : ""
       }));
     } catch (error) {
@@ -330,7 +465,13 @@ Page({
       .then(function (post) {
         self.setData({ submitting: false, status: 'success' });
         self.clearDraft();
+        // 第三周：首次点亮风物时先展示盖章庆祝窗，关闭后再返回首页/胶囊。
+        var stamp = (post && post.newlyUnlockedStamp) || null;
         wx.showToast({ title: self.data.mode === 'edit' ? '已保存' : '发布成功', icon: 'success' });
+        if (stamp && stamp.spotId) {
+          self.setData({ stampVisible: true, unlockedStamp: stamp });
+          return post;
+        }
         Promise.resolve().then(function () { return post.locked && api.openCapsules ? api.openCapsules() : api.openHome(); }).catch(function () {});
         return post;
       })
