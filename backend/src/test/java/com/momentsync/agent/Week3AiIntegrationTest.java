@@ -1,5 +1,6 @@
 package com.momentsync.agent;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -129,6 +130,17 @@ class Week3AiIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.source").value("FALLBACK"))
                 .andExpect(jsonPath("$.data.suggestions.length()").value(3));
+    }
+
+    @Test
+    void dailyBriefStillReturnsStatsWhenTheModelFails() throws Exception {
+        reply = "不是 JSON";
+        mvc.perform(get("/api/admin/agent/daily-brief")
+                        .header("Authorization", bearer(tokens.issue(1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.summary").isNotEmpty())
+                .andExpect(jsonPath("$.data.stats.pendingReports").value(1));
     }
 
     private static String bearer(String token) {
