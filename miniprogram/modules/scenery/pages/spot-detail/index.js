@@ -64,9 +64,12 @@ Page({
 
   loadFeed(page = 1) {
     const { scenery } = getServices();
+    const requestId = (this.feedRequestId || 0) + 1;
+    this.feedRequestId = requestId;
     this.setData({ feedLoading: true, feedError: '' });
     return scenery.getSpotFeed(this.data.spotId, { scope: this.data.scope, page, size: 12 })
       .then((res) => {
+        if (this.feedRequestId !== requestId) return;
         const items = page === 1 ? res.items : this.data.feedItems.concat(res.items);
         this.setData({
           feedItems: items,
@@ -76,18 +79,23 @@ Page({
         });
       })
       .catch((err) => {
+        if (this.feedRequestId !== requestId) return;
         this.setData({ feedError: (err && err.message) || '加载共享风物墙失败' });
       })
       .finally(() => {
-        this.setData({ feedLoading: false });
+        if (this.feedRequestId === requestId) this.setData({ feedLoading: false });
       });
+  },
+
+  onRetryFeed() {
+    return this.loadFeed(1);
   },
 
   onSwitchScope(event) {
     const scope = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.scope;
     if (!scope || scope === this.data.scope) return;
     this.setData({ scope, feedItems: [], feedPage: 1, feedHasMore: false });
-    this.loadFeed(1);
+    return this.loadFeed(1);
   },
 
   onLoadMore() {

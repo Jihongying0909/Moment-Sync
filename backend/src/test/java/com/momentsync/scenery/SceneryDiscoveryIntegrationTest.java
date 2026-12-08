@@ -194,20 +194,24 @@ class SceneryDiscoveryIntegrationTest {
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void concurrentRequestsLeaveOneWish() throws Exception {
+        int viewer = 8199;
+        int previousCount = db.queryForObject("SELECT COUNT(*) FROM scenery_wish WHERE spot_id=19", Integer.class);
+        user(viewer);
         String wish = SPOTS + "/19/wish";
         var start = new CountDownLatch(1);
         var pool = Executors.newFixedThreadPool(4);
         try {
             Callable<Integer> add = () -> {
                 start.await(5, TimeUnit.SECONDS);
-                return data(2, post(wish)).get("wishUserCount").asInt();
+                return data(viewer, post(wish)).get("wishUserCount").asInt();
             };
             var futures = List.of(pool.submit(add), pool.submit(add), pool.submit(add), pool.submit(add));
             start.countDown();
-            for (var result : futures) assertThat(result.get(10, TimeUnit.SECONDS)).isOne();
+            for (var result : futures) assertThat(result.get(10, TimeUnit.SECONDS)).isEqualTo(previousCount + 1);
         } finally {
             pool.shutdownNow();
-            db.update("DELETE FROM scenery_wish WHERE spot_id=19 AND user_id=2");
+            db.update("DELETE FROM scenery_wish WHERE spot_id=19 AND user_id=?", viewer);
+            db.update("DELETE FROM `user` WHERE id=?", viewer);
         }
     }
 
