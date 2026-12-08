@@ -155,6 +155,26 @@ class Week3AiIntegrationTest {
                 .andExpect(jsonPath("$.data.summary").isNotEmpty());
     }
 
+    @Test
+    void reportSuggestionUsesRuleBasedRiskWhenTheModelFails() throws Exception {
+        reply = "不是 JSON";
+        mvc.perform(post("/api/admin/reports/1/ai-suggest")
+                        .header("Authorization", bearer(tokens.issue(1))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.riskLevel").value("MEDIUM"))
+                .andExpect(jsonPath("$.data.recommendedAction").value("OFFLINE"))
+                .andExpect(jsonPath("$.data.suggestion").isNotEmpty());
+    }
+
+    @Test
+    void regularUserCannotUseAdminAi() throws Exception {
+        mvc.perform(get("/api/admin/agent/daily-brief")
+                        .header("Authorization", bearer(tokens.issue(2))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(40301));
+    }
+
     private static String bearer(String token) {
         return "Bearer " + token;
     }
