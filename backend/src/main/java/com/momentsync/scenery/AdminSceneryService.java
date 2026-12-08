@@ -12,6 +12,7 @@ import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import com.momentsync.web.RequestValues;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -89,7 +90,15 @@ class AdminSceneryService {
                 """).param("id", id).query(Boolean.class).single();
         if (referenced) throw new ApiException(409, 40901, "点位已有印章、明信片或印记，无法删除");
         jdbc.sql("DELETE FROM scenery_wish WHERE spot_id=:id").param("id", id).update();
-        jdbc.sql("DELETE FROM scenery_spot WHERE id=:id").param("id", id).update();
+        try {
+            jdbc.sql("DELETE FROM scenery_spot WHERE id=:id").param("id", id).update();
+        } catch (DataIntegrityViolationException ex) {
+            if (ex.getMostSpecificCause() instanceof SQLException sql
+                    && (sql.getErrorCode() == 1451 || "23503".equals(sql.getSQLState()))) {
+                throw new ApiException(409, 40901, "点位仍有关联数据，无法删除");
+            }
+            throw ex;
+        }
         audit.record(admin, "SCENERY_SPOT_DELETE", "SCENERY_SPOT", id, "删除风物点位 " + spot.name());
     }
 

@@ -175,6 +175,26 @@ class SceneryGovernanceIntegrationTest {
     }
 
     @Test
+    void aDatabaseReferenceConflictRollsBackDeletionAndItsWishCleanup() throws Exception {
+        var spot = call(post(SPOTS).content(FORM), 1, 200);
+        long id = spot.get("id").asLong();
+        // A test-only referencing table isolates the FK path from the service's three known prechecks.
+        jdbc.execute("CREATE TABLE scenery_test_reference(spot_id BIGINT PRIMARY KEY, "
+                + "FOREIGN KEY(spot_id) REFERENCES scenery_spot(id))");
+        try {
+            jdbc.update("INSERT INTO scenery_test_reference VALUES(?)", id);
+            jdbc.update("INSERT INTO scenery_wish(user_id,spot_id) VALUES(2,?)", id);
+            call(delete(SPOTS + "/" + id), 1, 409);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_wish WHERE spot_id=?", Integer.class, id)).isOne();
+            assertThat(jdbc.queryForList("SELECT action FROM admin_audit_log WHERE target_type='SCENERY_SPOT' "
+                    + "AND target_id=? ORDER BY id", String.class, id)).containsExactly("SCENERY_SPOT_CREATE");
+        } finally {
+            jdbc.execute("DROP TABLE scenery_test_reference");
+            call(delete(SPOTS + "/" + id), 1, 200);
+        }
+    }
+
+    @Test
     void failedWishIsRetriedWithoutBlockingLaterRecipients() {
         var unavailable = mock(NotificationService.class);
         doThrow(new IllegalStateException("发送失败"))
