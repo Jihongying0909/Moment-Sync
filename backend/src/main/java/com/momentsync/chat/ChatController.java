@@ -7,6 +7,7 @@ import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import com.momentsync.web.StrictJsonBody;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -87,8 +88,8 @@ class ChatController {
     }
 
     @PostMapping("/{id}/messages")
-    ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody JsonNode body) {
-        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), ChatInput.message(body)));
+    ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody StrictJsonBody body) {
+        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), ChatInput.message(body.value())));
     }
 
     @PutMapping("/{id}/messages")

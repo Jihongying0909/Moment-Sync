@@ -13,7 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
-    private static final Set<String> TARGETS = Set.of("USER", "FRIEND_REQUEST", "POST", "COMMENT", "REPORT", "CAPSULE");
+    private static final Set<String> TARGETS = Set.of(
+            "USER", "FRIEND_REQUEST", "POST", "COMMENT", "REPORT", "CAPSULE", "SCENERY_SPOT");
     private final NotificationRepository notifications;
     private final ApplicationEventPublisher events;
 
