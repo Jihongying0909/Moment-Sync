@@ -839,3 +839,7 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 ### 第二周检索、互动与校园社交接口
 
 首页与搜索筛选、评分与回响、同频推荐、时光共振、双人时光线、校园搭子及私聊拉群的请求与响应示例见[陈昂雄模块联调手册](modules/week2-social-cax.md)。招募留言保存在 buddy_message 表。
+
+### 第三周校园风物发现
+
+点位列表与详情、共享风物墙、标记和取消「想去」的筛选参数、可见性及请求响应示例见[风物发现接口联调说明](modules/week3-scenery-cax.md)。

@@ -47,6 +47,14 @@ public class SimilarityService {
         return matches(viewer, List.of(viewer, other)).stream().findFirst();
     }
 
+    /** Score a known candidate set in one batch, using the same weights as recommendations. */
+    public List<Match> compareCandidates(long viewer, Collection<Long> candidates) {
+        if (candidates.isEmpty()) return List.of();
+        var participants = new LinkedHashSet<>(candidates);
+        participants.add(viewer);
+        return matches(viewer, List.copyOf(participants));
+    }
+
     private List<Match> matches(long viewer, List<Long> participants) {
         Map<String, Object> params = new HashMap<>();
         params.put("now", PostVisibility.now());
