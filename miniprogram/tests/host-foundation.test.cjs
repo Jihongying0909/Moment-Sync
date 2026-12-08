@@ -345,13 +345,23 @@ test('bootstrapHost wires post and search-comment modules onto shared auth, conf
   assert.deepEqual(navigated, ['/modules/post/pages/detail/index?id=9007199254740999']);
 });
 
-test('miniprogram manifest integrity: all app.json pages and component references exist on disk', () => {
+test('miniprogram manifest integrity: all app.json pages, subPackages and component references exist on disk', () => {
   const root = path.resolve(__dirname, '..');
   const appJson = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'));
   assert.ok(Array.isArray(appJson.pages) && appJson.pages.length >= 6);
 
-  assert.equal(new Set(appJson.pages).size, appJson.pages.length, 'Duplicate page route');
-  for (const pageRoute of appJson.pages) {
+  const allRoutes = [...appJson.pages];
+  for (const pkg of appJson.subPackages || appJson.subpackages || []) {
+    assert.ok(pkg && typeof pkg.root === 'string' && pkg.root.trim(), 'subPackage missing root');
+    assert.ok(Array.isArray(pkg.pages) && pkg.pages.length > 0, `subPackage ${pkg.root} missing pages`);
+    const cleanRoot = pkg.root.replace(/^\/+|\/+$/g, '');
+    for (const subPage of pkg.pages) {
+      allRoutes.push(`${cleanRoot}/${subPage.replace(/^\/+/, '')}`);
+    }
+  }
+
+  assert.equal(new Set(allRoutes).size, allRoutes.length, 'Duplicate page route across main package and subPackages');
+  for (const pageRoute of allRoutes) {
     for (const ext of ['.js', '.json', '.wxml']) {
       const fullPath = path.join(root, pageRoute + ext);
       assert.ok(fs.existsSync(fullPath), `Missing page file: ${pageRoute}${ext}`);
@@ -375,12 +385,18 @@ test('miniprogram manifest integrity: all app.json pages and component reference
 
 test('all static relative imports resolve from their actual page or component directory', () => {
   const root = path.resolve(__dirname, '..');
+  function stripComments(source) {
+    return source
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|[^:\\])\/\/.*$/gm, '$1');
+  }
   function scan(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       const file = path.join(directory, entry.name);
       if (entry.isDirectory()) scan(file);
       else if (file.endsWith('.js')) {
-        for (const match of fs.readFileSync(file, 'utf8').matchAll(/require\(['"](\.[^'"]+)['"]\)/g)) {
+        const code = stripComments(fs.readFileSync(file, 'utf8'));
+        for (const match of code.matchAll(/require\(['"](\.[^'"]+)['"]\)/g)) {
           const target = path.resolve(path.dirname(file), match[1]);
           assert.ok(['', '.js', '.json', '/index.js'].some(suffix => fs.existsSync(target + suffix)), `${file}: ${match[1]}`);
         }
