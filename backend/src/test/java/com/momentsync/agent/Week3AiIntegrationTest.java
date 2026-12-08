@@ -101,6 +101,36 @@ class Week3AiIntegrationTest {
                 .andExpect(jsonPath("$.data.spots.length()").value(3));
     }
 
+    @Test
+    void blessingPadsLocalQuotesAndFallsBackWhenTheModelFails() throws Exception {
+        reply = "{\"suggestions\":[\"第一句\",\"第二句\"]}";
+        mvc.perform(post("/api/agent/scenery/blessing")
+                        .header("Authorization", bearer(tokens.issue(2)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"spotId\":\"3\",\"draftText\":\"今天拍了红杉\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.suggestions.length()").value(3));
+
+        reply = "{\"suggestions\":[\"第一句\",\"第二句\",\"第三句\"]}";
+        mvc.perform(post("/api/agent/scenery/blessing")
+                        .header("Authorization", bearer(tokens.issue(2)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"spotId\":\"3\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("LLM"))
+                .andExpect(jsonPath("$.data.suggestions.length()").value(3));
+
+        reply = "不是 JSON";
+        mvc.perform(post("/api/agent/scenery/blessing")
+                        .header("Authorization", bearer(tokens.issue(2)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"spotId\":\"3\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.suggestions.length()").value(3));
+    }
+
     private static String bearer(String token) {
         return "Bearer " + token;
     }
