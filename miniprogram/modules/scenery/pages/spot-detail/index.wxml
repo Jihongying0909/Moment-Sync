@@ -1,0 +1,135 @@
+<view class="notebook">
+  <view wx:if="{{loading && !spot}}" class="paper state">正在翻开校园风物墙…</view>
+
+  <view wx:elif="{{error && !spot}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadSpotAndFeed">重新加载</button>
+  </view>
+
+  <block wx:elif="{{spot}}">
+    <!-- 地标头卡 -->
+    <view class="paper spot-hero">
+      <view class="hero-cover-wrap">
+        <image wx:if="{{spot.coverUrl}}" class="hero-cover" src="{{spot.coverUrl}}" mode="aspectFill" />
+        <view wx:else class="hero-cover hero-cover-fallback">{{spot.stampLabel}}</view>
+        <view class="hero-stamp-badge {{spot.stamped ? 'lit' : 'unlit'}}">
+          <text>{{spot.stamped ? '已点亮' : '待点亮'}}</text>
+          <text class="hero-stamp-word">{{spot.stampLabel}}</text>
+        </view>
+      </view>
+
+      <view class="hero-body">
+        <view class="hero-title-row">
+          <text class="hero-name">{{spot.name}}</text>
+          <text wx:if="{{spot.inSeason}}" class="season-tag">当季赏期</text>
+        </view>
+        <view class="muted hero-meta">
+          {{spot.campusName}}{{spot.locationHint ? ' · ' + spot.locationHint : ''}} · {{spot.bloomText}}
+        </view>
+        <view wx:if="{{spot.description}}" class="hero-desc">{{spot.description}}</view>
+        <view wx:if="{{spot.photoTip}}" class="tip-box">
+          <text class="tip-label">📷 机位与时令提示</text>
+          <view class="tip-text">{{spot.photoTip}}</view>
+        </view>
+
+        <view class="hero-counters muted">
+          <text>{{spot.stampUserCount}} 人已点亮</text>
+          <text> · {{spot.wishUserCount}} 人想去</text>
+          <text> · {{spot.postcardCount}} 张明信片</text>
+        </view>
+
+        <view class="hero-actions">
+          <button class="button primary action-item" bindtap="onCheckInPublish">📷 打卡发印记</button>
+          <button class="button warm-btn action-item" bindtap="onMakePostcard">✉ 制明信片</button>
+        </view>
+        <view class="wish-row">
+          <button
+            class="button {{spot.wished ? 'stamp-btn' : ''}} wish-btn"
+            disabled="{{wishBusy}}"
+            bindtap="onToggleWish"
+          >
+            {{spot.wished ? '♥ 已标记想去（' + spot.wishUserCount + '）' : '♡ 标记想去（' + spot.wishUserCount + '）'}}
+          </button>
+          <button class="button buddy-btn" bindtap="onStartPhotoBuddy">🤝 发起约拍搭子</button>
+        </view>
+      </view>
+    </view>
+
+    <!-- 同频想去同学匹配卡 -->
+    <view wx:if="{{matchedUsers.length > 0}}" class="paper match-card">
+      <view class="match-head">
+        <text class="match-title">也有同频同学想去「{{spot.name}}」</text>
+        <text class="muted">{{matchedUsers.length}} 位</text>
+      </view>
+      <view class="match-chips">
+        <view
+          wx:for="{{matchedUsers}}"
+          wx:key="userId"
+          class="match-chip"
+          data-userid="{{item.userId}}"
+          bindtap="onOpenMatchedUser"
+        >
+          <text class="match-avatar">{{item.initial}}</text>
+          <text class="match-name">{{item.nickname}}</text>
+          <text wx:if="{{item.similarityPercent > 0}}" class="match-sim">{{item.similarityPercent}}%</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 共享风物墙三栏 -->
+    <view class="scenery-tabs wall-tabs">
+      <view
+        wx:for="{{tabs}}"
+        wx:key="key"
+        class="scenery-tab {{scope === item.key ? 'active' : ''}}"
+        data-scope="{{item.key}}"
+        bindtap="onSwitchScope"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <view wx:if="{{feedLoading && feedItems.length === 0}}" class="paper state">正在翻阅风物墙作品…</view>
+
+    <view wx:elif="{{feedError && feedItems.length === 0}}" class="paper state error">
+      <view>{{feedError}}</view>
+      <button class="button state-btn" bindtap="loadFeed">重试</button>
+    </view>
+
+    <view wx:elif="{{feedItems.length === 0}}" class="paper state">
+      <view class="state-title">这一栏还没有留下作品</view>
+      <view class="muted">
+        {{scope === 'postcards' ? '来做这个地标的第一张手账明信片吧！' : '去拍一张实拍图打卡，点亮专属复古日戳吧！'}}
+      </view>
+      <button class="button primary state-btn" bindtap="{{scope === 'postcards' ? 'onMakePostcard' : 'onCheckInPublish'}}">
+        {{scope === 'postcards' ? '去制一张明信片' : '去打卡发印记'}}
+      </button>
+    </view>
+
+    <block wx:else>
+      <view class="feed-grid">
+        <view
+          wx:for="{{feedItems}}"
+          wx:key="id"
+          class="paper feed-card"
+          data-index="{{index}}"
+          bindtap="onTapFeedItem"
+        >
+          <image wx:if="{{item.coverUrl}}" class="feed-cover {{item.itemType === 'POSTCARD' ? 'feed-cover-tall' : ''}}" src="{{item.coverUrl}}" mode="aspectFill" />
+          <view class="feed-body">
+            <view class="feed-caption">{{item.itemType === 'POSTCARD' ? (item.blessingText || '手账明信片作品') : (item.caption || '校园实拍打卡')}}</view>
+            <view class="feed-foot muted">
+              <text>{{item.authorName}}</text>
+              <text wx:if="{{item.itemType === 'POST'}}">♥ {{item.likeCount}} · 💬 {{item.commentCount}}</text>
+              <text wx:else class="stamp-seal">明信片</text>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <button wx:if="{{feedHasMore}}" class="button more-btn" loading="{{feedLoading}}" disabled="{{feedLoading}}" bindtap="onLoadMore">
+        {{feedLoading ? '加载中…' : '加载更多作品'}}
+      </button>
+    </block>
+  </block>
+</view>

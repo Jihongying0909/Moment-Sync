@@ -3,6 +3,7 @@
 // 只有用户显式点击确认后，才调用 confirmCreateStory / confirmFollowUser 写入对应业务接口。
 
 const model = require('./agent-model');
+const hostApp = require('../../../app');
 
 let config = null;
 
@@ -21,10 +22,22 @@ function configure(options = {}) {
 }
 
 function settings() {
-  if (!config) {
-    throw createError('拾光助手尚未完成宿主初始化', 'NOT_CONFIGURED');
+  if (config) return config;
+  // 分包懒绑定：直接从主包宿主获取公共服务与风物能力
+  const host = hostApp && typeof hostApp.getServices === 'function' ? hostApp.getServices() : null;
+  if (host && host.http && host.router) {
+    return {
+      request: (opts) => host.http.request(opts),
+      openPost: (id) => host.router.openDetail(id),
+      openStoryDetail: (id) => host.router.openStoryDetail(id),
+      openUserProfile: (id) => host.router.openUserProfile(id),
+      openSceneryAlbum: (query) => host.router.openSceneryAlbum(query),
+      openScenerySpot: (id) => host.router.openScenerySpot(id),
+      openSceneryPostcard: (query) => host.router.openSceneryPostcard(query),
+      scenery: host.scenery || null
+    };
   }
-  return config;
+  throw createError('拾光助手尚未完成宿主初始化', 'NOT_CONFIGURED');
 }
 
 function apiRequest(path, method, data, timeout = 30000) {
@@ -116,13 +129,41 @@ function openUserProfile(id) {
   return Promise.resolve(false);
 }
 
+function openScenerySpot(spotId) {
+  const current = settings();
+  if (typeof current.openScenerySpot === 'function') return current.openScenerySpot(spotId);
+  return Promise.resolve(false);
+}
+
+function openSceneryPostcard(query) {
+  const current = settings();
+  if (typeof current.openSceneryPostcard === 'function') return current.openSceneryPostcard(query);
+  return Promise.resolve(false);
+}
+
+function recommendSeasonSpots({ campus = 'YUEHAI', month = new Date().getMonth() + 1, question = '' } = {}) {
+  const current = settings();
+  if (current.scenery && typeof current.scenery.recommendSeasonSpots === 'function') {
+    return current.scenery.recommendSeasonSpots({ campus, month, question });
+  }
+  const sceneryModel = require('../../../services/scenery');
+  return apiRequest('/agent/scenery/season-recommend', 'POST', {
+    campus: String(campus).toUpperCase() === 'LIHU' ? 'LIHU' : 'YUEHAI',
+    month: Number(month) || (new Date().getMonth() + 1),
+    question: model.cleanText(question) || '这个月深大哪里最出片？'
+  }).then((res) => sceneryModel.normalizeSeasonRecommend(res));
+}
+
 module.exports = {
   configure,
   polish,
   chat,
+  recommendSeasonSpots,
   confirmCreateStory,
   confirmFollowUser,
   openPost,
   openStoryDetail,
-  openUserProfile
+  openUserProfile,
+  openScenerySpot,
+  openSceneryPostcard
 };

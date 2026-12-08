@@ -1,0 +1,162 @@
+<view class="notebook">
+  <view class="eyebrow">拾光同频 / 实拍明信片工坊</view>
+  <view class="heading">制一张<text class="marker">明信片</text></view>
+  <view class="subtitle">选一张深大实拍图，套上钢笔淡彩与复古邮政日戳，存档或直接寄给好友。</view>
+
+  <view wx:if="{{loading}}" class="paper state">正在准备明信片工坊…</view>
+
+  <block wx:else>
+    <!-- 1. 选地标与实拍照片 -->
+    <view class="paper workshop-card">
+      <view class="form-label first-label">风物地标</view>
+      <picker wx:if="{{spots.length > 0}}" mode="selector" range="{{spots}}" range-key="name" value="{{spotIndex}}" bindchange="onSpotChange">
+        <view class="spot-picker-box">
+          <text class="spot-picker-name">{{spot ? spot.name : '请选择深大风物点位'}}</text>
+          <text wx:if="{{spot}}" class="stamp-seal">{{spot.stampLabel}}</text>
+        </view>
+      </picker>
+      <view wx:elif="{{spot}}" class="spot-picker-box">
+        <text class="spot-picker-name">{{spot.name}}</text>
+        <text class="stamp-seal">{{spot.stampLabel}}</text>
+      </view>
+
+      <view class="form-label">明信片照片</view>
+      <view class="photo-row">
+        <image wx:if="{{imagePath}}" class="photo-preview" src="{{imagePath}}" mode="aspectFill" />
+        <view wx:else class="photo-preview photo-empty muted">未选择照片</view>
+        <view class="photo-btns">
+          <button class="button primary mini-btn" bindtap="onChoosePhoto">选择相册 / 拍照</button>
+          <button wx:if="{{spot && spot.coverUrl}}" class="button mini-btn" bindtap="onUseSpotCover">使用风物封面图</button>
+        </view>
+      </view>
+
+      <view class="form-label">画面风格</view>
+      <view class="scenery-tabs mode-tabs">
+        <view class="scenery-tab {{mode === 'sketch' ? 'active' : ''}}" data-mode="sketch" bindtap="onSelectMode">🎨 钢笔淡彩</view>
+        <view class="scenery-tab {{mode === 'original' ? 'active' : ''}}" data-mode="original" bindtap="onSelectMode">📷 原图手账</view>
+      </view>
+
+      <view class="blessing-label-row">
+        <text class="form-label no-margin">明信片寄语（{{blessingLength}}/120）</text>
+        <button class="button mini-btn warm-btn" loading="{{blessingLoading}}" disabled="{{blessingLoading}}" bindtap="onAskAiBlessing">
+          ✨ 拾光助手 · 写寄语
+        </button>
+      </view>
+      <view class="form-textarea-box">
+        <textarea
+          class="form-textarea"
+          value="{{blessingText}}"
+          maxlength="120"
+          auto-height
+          placeholder="写一句想夹进手账里的校园寄语，或点右上角让拾光助手帮你写…"
+          placeholder-style="color:#95988b;font-size:26rpx;line-height:42rpx;"
+          bindinput="onBlessingInput"
+        />
+      </view>
+
+      <view wx:if="{{suggestions.length > 0}}" class="suggest-box">
+        <view class="muted suggest-head">点击一键选用寄语{{blessingSource === 'FALLBACK' ? '（本地手账寄语库）' : '（拾光助手推荐）'}}</view>
+        <view
+          wx:for="{{suggestions}}"
+          wx:key="*this"
+          class="suggest-chip"
+          data-text="{{item}}"
+          bindtap="onApplySuggestion"
+        >
+          “{{item}}”
+        </view>
+      </view>
+
+      <view class="form-label">明信片廊可见性</view>
+      <view class="pill-row">
+        <view class="pill pill-sage {{visibility === 'PUBLIC' ? 'active' : ''}}" data-visibility="PUBLIC" bindtap="onSelectVisibility">公开进地标明信片廊</view>
+        <view class="pill pill-sage {{visibility === 'PRIVATE' ? 'active' : ''}}" data-visibility="PRIVATE" bindtap="onSelectVisibility">仅自己可见</view>
+      </view>
+    </view>
+
+    <!-- 2. Canvas 2D 3:4 合成预览台 -->
+    <view class="paper canvas-stage">
+      <view class="stage-head">
+        <text class="stage-title">3:4 手账明信片预览</text>
+        <text class="muted">{{renderedTempPath ? '已合成高清 JPG' : '点击下方按钮生成'}}</text>
+      </view>
+      <view class="canvas-wrap">
+        <canvas type="2d" id="postcardCanvas" class="postcard-canvas" style="width: 300px; height: 400px;"></canvas>
+      </view>
+      <button
+        class="button primary render-btn"
+        loading="{{rendering}}"
+        disabled="{{rendering || saving}}"
+        bindtap="onRenderPostcard"
+      >
+        {{rendering ? '正在绘制钢笔淡彩与日戳…' : (renderedTempPath ? '🔄 重新合成明信片' : '🎨 合成 3:4 实拍明信片')}}
+      </button>
+    </view>
+
+    <view wx:if="{{error}}" class="paper state error">{{error}}</view>
+
+    <!-- 3. 存档 / 存相册 / 直接寄给好友 -->
+    <view class="deliver-actions">
+      <button
+        class="button primary deliver-btn"
+        loading="{{saving}}"
+        disabled="{{saving || rendering}}"
+        bindtap="onSavePostcard"
+      >
+        {{savedPostcard ? '✓ 已存档并点亮日戳' : '💾 存档并点亮日戳'}}
+      </button>
+      <view class="deliver-sub-row">
+        <button class="button action-half" disabled="{{!renderedTempPath}}" bindtap="onSaveToAlbum">📱 保存相册</button>
+        <button class="button warm-btn action-half" disabled="{{saving || rendering}}" bindtap="onOpenSharePanel">✉ 直接寄给好友</button>
+      </view>
+    </view>
+  </block>
+
+  <!-- 首次点亮复古邮政日戳弹窗 -->
+  <view wx:if="{{newlyUnlockedStamp}}" class="modal-mask" bindtap="onCloseStampModal">
+    <view class="paper stamp-modal" catchtap="onCloseStampModal">
+      <view class="big-red-stamp">{{newlyUnlockedStamp.stampLabel || (spot && spot.stampLabel) || '荔园'}}</view>
+      <view class="stamp-modal-title">🎉 成功点亮复古邮政日戳！</view>
+      <view class="muted stamp-modal-sub">
+        已收录「{{newlyUnlockedStamp.spotName || (spot && spot.name)}}」进你的校园风物集章册。
+      </view>
+      <button class="button primary stamp-modal-btn" bindtap="onCloseStampModal">收入集章册</button>
+    </view>
+  </view>
+
+  <!-- 选择好友/群聊寄出明信片抽屉 -->
+  <view wx:if="{{sharePanelOpen}}" class="modal-mask" bindtap="onCloseSharePanel">
+    <view class="paper share-sheet" catchtap="noop">
+      <view class="share-head">
+        <text class="share-title">选择要寄送的好友或群聊</text>
+        <text class="share-close" bindtap="onCloseSharePanel">×</text>
+      </view>
+      <view wx:if="{{conversationsLoading}}" class="muted share-state">正在加载聊天会话…</view>
+      <view wx:elif="{{conversations.length === 0}}" class="muted share-state">
+        暂无可寄送的聊天会话，请先与好友建立会话后再寄出。
+      </view>
+      <scroll-view wx:else scroll-y="true" class="share-list">
+        <view wx:for="{{conversations}}" wx:key="id" class="share-row">
+          <view class="share-info">
+            <view class="share-name">{{item.title}}</view>
+            <view class="muted share-type">{{item.type === 'GROUP' ? '群聊' : '好友单聊'}}</view>
+          </view>
+          <button
+            wx:if="{{sentConversationId === item.id}}"
+            class="button mini-btn"
+            data-id="{{item.id}}"
+            bindtap="onEnterChatRoom"
+          >去聊天室看 →</button>
+          <button
+            wx:else
+            class="button primary mini-btn"
+            loading="{{sendingToId === item.id}}"
+            disabled="{{sendingToId !== ''}}"
+            data-id="{{item.id}}"
+            bindtap="onSendToConversation"
+          >寄出</button>
+        </view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

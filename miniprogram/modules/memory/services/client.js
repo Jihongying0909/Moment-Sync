@@ -2,6 +2,7 @@
 // 统一复用宿主注入的 http、auth、router 适配器，不内置任何演示账号或假数据。
 
 const model = require('./memory-model');
+const hostApp = require('../../../app');
 
 let config = null;
 
@@ -20,10 +21,22 @@ function configure(options = {}) {
 }
 
 function settings() {
-  if (!config) {
-    throw createError('个人记忆馆模块尚未完成宿主初始化', 'NOT_CONFIGURED');
+  if (config) return config;
+  // 分包懒绑定：直接从主包宿主获取当前公共服务，避免主包反向 require 分包文件
+  const host = hostApp && typeof hostApp.getServices === 'function' ? hostApp.getServices() : null;
+  if (host && host.http && host.router && host.auth) {
+    return {
+      request: (opts) => host.http.request(opts),
+      uploadImage: (filePath) => host.http.uploadImage(filePath, 'file', 'POST'),
+      getUser: () => host.auth.getUser(),
+      openPost: (id) => host.router.openDetail(id),
+      openStoryDetail: (id) => host.router.openStoryDetail(id),
+      openStoryEditor: (id) => host.router.openStoryEditor(id),
+      openUserProfile: (id) => host.router.openUserProfile(id),
+      openSceneryAlbum: (query) => host.router.openSceneryAlbum(query)
+    };
   }
-  return config;
+  throw createError('个人记忆馆模块尚未完成宿主初始化', 'NOT_CONFIGURED');
 }
 
 function apiRequest(path, method = 'GET', data) {
@@ -196,6 +209,12 @@ function openUserProfile(id) {
   return Promise.resolve(false);
 }
 
+function openSceneryAlbum(query) {
+  const current = settings();
+  if (typeof current.openSceneryAlbum === 'function') return current.openSceneryAlbum(query);
+  return Promise.resolve(false);
+}
+
 module.exports = {
   configure,
   getTimeline,
@@ -217,5 +236,6 @@ module.exports = {
   openPost,
   openStoryDetail,
   openStoryEditor,
-  openUserProfile
+  openUserProfile,
+  openSceneryAlbum
 };

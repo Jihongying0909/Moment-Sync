@@ -615,9 +615,17 @@ test('V2 app.json configures 4-tab bar without style:v2 and registers all Memory
     ['时光', '同频', '消息', '我的']
   );
 
-  const pageSet = new Set(appJson.pages);
+  const mainPageSet = new Set(appJson.pages);
+  const allPageSet = new Set(appJson.pages);
+  for (const pkg of appJson.subPackages || appJson.subpackages || []) {
+    const cleanRoot = String(pkg.root || '').replace(/^\/+|\/+$/g, '');
+    for (const subPage of pkg.pages || []) {
+      allPageSet.add(`${cleanRoot}/${String(subPage).replace(/^\/+/, '')}`);
+    }
+  }
+
   for (const tab of appJson.tabBar.list) {
-    assert.ok(pageSet.has(tab.pagePath), `Tab page missing from app.json.pages: ${tab.pagePath}`);
+    assert.ok(mainPageSet.has(tab.pagePath), `Tab page must stay in main app.json.pages: ${tab.pagePath}`);
     for (const iconKey of ['iconPath', 'selectedIconPath']) {
       assert.ok(tab[iconKey], `Tab "${tab.text}" missing ${iconKey}`);
       const iconFile = path.join(root, tab[iconKey]);
@@ -638,7 +646,7 @@ test('V2 app.json configures 4-tab bar without style:v2 and registers all Memory
     'modules/agent/pages/chat/index'
   ];
   for (const route of expectedWeek2Pages) {
-    assert.ok(pageSet.has(route), `Missing Week 2 page in app.json: ${route}`);
+    assert.ok(allPageSet.has(route), `Missing Week 2 page in app.json pages/subPackages: ${route}`);
     for (const ext of ['.js', '.json', '.wxml', '.wxss']) {
       assert.ok(fs.existsSync(path.join(root, route + ext)), `Missing file: ${route}${ext}`);
     }

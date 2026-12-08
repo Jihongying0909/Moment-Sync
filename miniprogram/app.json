@@ -5,30 +5,53 @@
     "modules/chat/pages/inbox/index",
     "pages/profile/index",
     "pages/login/index",
+    "pages/register/index",
+    "pages/password/index",
+    "pages/edit-profile/index",
+    "pages/friends/index",
+    "pages/notifications/index",
+    "pages/user-profile/index",
     "modules/post/pages/publish/index",
     "modules/post/pages/detail/index",
     "modules/post/pages/resonance/index",
     "modules/search-comment/pages/search/index",
-    "modules/memory/pages/timeline/index",
-    "modules/memory/pages/stories/index",
-    "modules/memory/pages/story-detail/index",
-    "modules/memory/pages/story-editor/index",
-    "modules/memory/pages/capsules/index",
-    "modules/memory/pages/annual-report/index",
-    "modules/agent/pages/chat/index",
     "modules/social/pages/circle-detail/index",
     "modules/social/pages/circle-editor/index",
     "modules/social/pages/topic-detail/index",
     "modules/social/pages/buddy-detail/index",
     "modules/social/pages/buddy-editor/index",
     "modules/social/pages/dual-timeline/index",
-    "pages/password/index",
-    "pages/register/index",
-    "pages/edit-profile/index",
-    "pages/friends/index",
-    "pages/notifications/index",
-    "modules/chat/pages/room/index",
-    "pages/user-profile/index"
+    "modules/chat/pages/room/index"
+  ],
+  "subPackages": [
+    {
+      "root": "modules/scenery",
+      "name": "scenery",
+      "pages": [
+        "pages/album/index",
+        "pages/spot-detail/index",
+        "pages/postcard/index"
+      ]
+    },
+    {
+      "root": "modules/memory",
+      "name": "memory",
+      "pages": [
+        "pages/timeline/index",
+        "pages/stories/index",
+        "pages/story-detail/index",
+        "pages/story-editor/index",
+        "pages/capsules/index",
+        "pages/annual-report/index"
+      ]
+    },
+    {
+      "root": "modules/agent",
+      "name": "agent",
+      "pages": [
+        "pages/chat/index"
+      ]
+    }
   ],
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",
