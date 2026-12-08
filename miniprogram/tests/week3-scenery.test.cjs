@@ -70,6 +70,21 @@ test('scenery pure helpers resolve backend asset URLs, preserve BIGINT IDs and c
   assert.equal(spot.mapY, 4);
   assert.equal(spot.coverUrl, 'http://localhost:8080/uploads/scenery/szu-yh-03.webp');
   assert.equal(spot.fallbackQuotes.length, 2);
+
+  // 同校区重叠图钉避让：汇星楼三角梅 (45, 36) 与 汇元楼光影 (45, 34) 应被自然错开，原坐标保持不变
+  const spaced = sceneryModule.layoutMapPins([
+    { id: '4', campus: 'YUEHAI', mapX: 45, mapY: 36 },
+    { id: '7', campus: 'YUEHAI', mapX: 45, mapY: 34 },
+    { id: '1', campus: 'YUEHAI', mapX: 84, mapY: 58 }
+  ]);
+  assert.equal(spaced[0].mapX, 45);
+  assert.equal(spaced[0].mapY, 36);
+  assert.ok(
+    Math.abs(spaced[0].renderY - spaced[1].renderY) >= 6.5 || Math.abs(spaced[0].renderX - spaced[1].renderX) >= 13,
+    `Overlapping pins not separated: ${JSON.stringify(spaced)}`
+  );
+  assert.equal(spaced[2].renderX, 84);
+  assert.equal(spaced[2].renderY, 58);
 });
 
 test('scenery normalizers handle spot feed, wish matched users, blessing suggestions and season recommend', () => {

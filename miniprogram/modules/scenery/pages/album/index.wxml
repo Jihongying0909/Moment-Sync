@@ -94,7 +94,7 @@
           wx:for="{{spots}}"
           wx:key="id"
           class="map-pin {{item.stamped ? 'pin-stamped' : 'pin-locked'}} {{selectedSpot && selectedSpot.id === item.id ? 'pin-selected' : ''}}"
-          style="left: {{item.mapX}}%; top: {{item.mapY}}%;"
+          style="left: {{item.renderX || item.mapX}}%; top: {{item.renderY || item.mapY}}%;"
           data-id="{{item.id}}"
           bindtap="onSelectPin"
         >

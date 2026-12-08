@@ -51,10 +51,24 @@
 }
 
 .settings-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14rpx;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12rpx;
   margin-top: 20rpx;
+}
+.settings-group button {
+  width: 100%;
+  margin: 0;
+  padding: 12rpx 4rpx;
+  line-height: 1.4;
+  font-size: 23rpx;
+  color: #26301f;
+  background: #fffdf6;
+  border: 2rpx solid #cdd2c5;
+  border-radius: 12rpx;
+}
+.settings-group button::after {
+  border: none;
 }
 
 .scenery-banner {

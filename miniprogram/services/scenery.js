@@ -156,12 +156,53 @@ function normalizeSpot(raw, apiBaseUrl = '', currentMonth = new Date().getMonth(
   };
 }
 
+function layoutMapPins(items = []) {
+  if (!Array.isArray(items) || items.length === 0) return [];
+  const positioned = items.map((item) => Object.assign({}, item, {
+    renderX: item.mapX,
+    renderY: item.mapY
+  }));
+
+  // 同校区近距图钉轻量避让（保持原始 mapX/mapY 不变，仅计算展示坐标 renderX/renderY）
+  const MIN_DX = 13.5;
+  const MIN_DY = 6.8;
+  for (let pass = 0; pass < 8; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < positioned.length; i += 1) {
+      for (let j = i + 1; j < positioned.length; j += 1) {
+        const a = positioned[i];
+        const b = positioned[j];
+        if (a.campus !== b.campus) continue;
+        const dx = b.renderX - a.renderX;
+        const dy = b.renderY - a.renderY;
+        if (Math.abs(dx) < MIN_DX && Math.abs(dy) < MIN_DY) {
+          const signY = dy === 0 ? 1 : Math.sign(dy);
+          const signX = dx === 0 ? (signY >= 0 ? -1 : 1) : Math.sign(dx);
+          const pushY = (MIN_DY - Math.abs(dy)) * 0.55;
+          const pushX = Math.abs(dx) < 4 ? 1.8 : (MIN_DX - Math.abs(dx)) * 0.12;
+          a.renderY = clampPercent(a.renderY - signY * pushY, a.mapY);
+          b.renderY = clampPercent(b.renderY + signY * pushY, b.mapY);
+          a.renderX = clampPercent(a.renderX - signX * pushX, a.mapX);
+          b.renderX = clampPercent(b.renderX + signX * pushX, b.mapX);
+          moved = true;
+        }
+      }
+    }
+    if (!moved) break;
+  }
+
+  return positioned.map((item) => Object.assign(item, {
+    renderX: Math.round(item.renderX * 10) / 10,
+    renderY: Math.round(item.renderY * 10) / 10
+  }));
+}
+
 function normalizeSpotList(raw, apiBaseUrl = '', currentMonth = new Date().getMonth() + 1) {
   const src = raw && typeof raw === 'object' ? raw : {};
   const list = Array.isArray(raw)
     ? raw
     : (Array.isArray(src.items) ? src.items : (Array.isArray(src.list) ? src.list : []));
-  const items = list.map((item) => normalizeSpot(item, apiBaseUrl, currentMonth)).filter(Boolean);
+  const items = layoutMapPins(list.map((item) => normalizeSpot(item, apiBaseUrl, currentMonth)).filter(Boolean));
   const totalCount = toNonNegativeInt(src.totalCount ?? src.total_count ?? src.total) || items.length;
   const unlockedCount = src.unlockedCount !== undefined
     ? toNonNegativeInt(src.unlockedCount)
@@ -552,6 +593,7 @@ module.exports = Object.assign(
     parseBloomMonths,
     formatBloomText,
     normalizeSpot,
+    layoutMapPins,
     normalizeSpotList,
     normalizeFeedItem,
     normalizeSpotFeed,
