@@ -14,7 +14,8 @@ Component({
     videoSizeMb: { type: Number, value: LIMITS.videoMb }
   },
   data: {
-    items: []
+    items: [],
+    draggingIndex: -1
   },
   observers: {
     'media, path': function (media, path) {
@@ -93,7 +94,66 @@ Component({
         }
       });
     },
+    // 长按拾起图片，拖动到另一张图片上完成换序；松手时才对外通知一次。
+    onTouchStart: function (event) {
+      this._suppressTap = false;
+      var touch = event && event.touches && event.touches[0] ? event.touches[0] : {};
+      this._touchOrigin = { x: touch.clientX || 0, y: touch.clientY || 0 };
+    },
+    onLongPress: function (event) {
+      if (this.data.disabled || this.data.items.length < 2) return;
+      var index = Number(event && event.currentTarget && event.currentTarget.dataset.index) || 0;
+      this._dragging = true;
+      this._orderChanged = false;
+      this._suppressTap = true;
+      this._rects = null;
+      var self = this;
+      this.setData({ draggingIndex: index });
+      if (wx.vibrateShort) wx.vibrateShort({ type: 'light' });
+      if (wx.createSelectorQuery) {
+        var query = wx.createSelectorQuery().in(this);
+        query.selectAll('.media-item').boundingClientRect(function (rects) {
+          self._rects = rects || [];
+        });
+        query.exec();
+      }
+    },
+    onTouchMove: function (event) {
+      if (!this._dragging || !this._rects || !this._rects.length) return;
+      var touch = event && event.touches && event.touches[0] ? event.touches[0] : null;
+      if (!touch) return;
+      var x = touch.clientX !== undefined ? touch.clientX : touch.pageX;
+      var y = touch.clientY !== undefined ? touch.clientY : touch.pageY;
+      var target = -1;
+      for (var i = 0; i < this._rects.length && i < this.data.items.length; i++) {
+        var rect = this._rects[i];
+        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+          target = i;
+          break;
+        }
+      }
+      var from = this.data.draggingIndex;
+      if (target < 0 || target === from) return;
+      var items = this.data.items.slice();
+      var moved = items.splice(from, 1)[0];
+      if (!moved) return;
+      items.splice(target, 0, moved);
+      items = items.map(function (item, index) {
+        return Object.assign({}, item, { sortOrder: index });
+      });
+      this._orderChanged = true;
+      this.setData({ items: items, draggingIndex: target });
+    },
+    onTouchEnd: function () {
+      if (!this._dragging) return;
+      this._dragging = false;
+      this._rects = null;
+      this.setData({ draggingIndex: -1 });
+      if (this._orderChanged) this.emitChange(this.data.items);
+      this._orderChanged = false;
+    },
     preview: function (event) {
+      if (this._suppressTap) return;
       var index = Number(event.currentTarget.dataset.index) || 0;
       var item = this.data.items[index];
       if (!item) return;

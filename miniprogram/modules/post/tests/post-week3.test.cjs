@@ -97,3 +97,68 @@ test('detail page forwards a post with POST_CARD and refPostId', async () => {
   assert.deepEqual(sent, { cid: '22', pid: '77' });
   assert.equal(page.data.showShare, false);
 });
+
+function mountMediaPicker() {
+  let definition;
+  const events = [];
+  const rects = [
+    { left: 0, top: 0, right: 100, bottom: 100 },
+    { left: 110, top: 0, right: 210, bottom: 100 },
+    { left: 220, top: 0, right: 320, bottom: 100 }
+  ];
+  const wx = {
+    vibrateShort() {},
+    createSelectorQuery() {
+      return {
+        in() { return this; },
+        selectAll() { return this; },
+        boundingClientRect(callback) { callback(rects); return this; },
+        exec() {}
+      };
+    }
+  };
+  const context = {
+    require: id => (String(id).indexOf('week2-model') !== -1 ? model : {}),
+    Component: value => { definition = value; },
+    wx, console, Promise
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'components/media-picker/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  instance.triggerEvent = (name, detail) => events.push({ name, detail });
+  instance.data.multi = true;
+  definition.observers['media, path'].call(instance, [
+    { path: 'a.jpg', type: 'IMAGE' },
+    { path: 'b.jpg', type: 'IMAGE' },
+    { path: 'c.jpg', type: 'IMAGE' }
+  ], '');
+  return { instance, events };
+}
+
+test('media picker removes a photo with removedPath and reindexes the rest', () => {
+  const { instance, events } = mountMediaPicker();
+  instance.clear({ currentTarget: { dataset: { index: 1 } } });
+  assert.equal(instance.data.items.length, 2);
+  assert.deepEqual(instance.data.items.map(item => item.path), ['a.jpg', 'c.jpg']);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].detail.removedPath, 'b.jpg');
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1]);
+});
+
+test('media picker reorders photos by long press drag and emits only once on release', () => {
+  const { instance, events } = mountMediaPicker();
+  instance.onTouchStart({ touches: [{ clientX: 50, clientY: 50 }] });
+  instance.onLongPress({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(instance.data.draggingIndex, 0);
+  instance.onTouchMove({ touches: [{ clientX: 150, clientY: 50 }] });
+  assert.deepEqual(instance.data.items.map(item => item.path), ['b.jpg', 'a.jpg', 'c.jpg']);
+  assert.equal(events.length, 0);
+  instance.onTouchEnd();
+  assert.equal(instance.data.draggingIndex, -1);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].detail.media.map(item => item.path), ['b.jpg', 'a.jpg', 'c.jpg']);
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1, 2]);
+  instance.preview({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(events.length, 1);
+});

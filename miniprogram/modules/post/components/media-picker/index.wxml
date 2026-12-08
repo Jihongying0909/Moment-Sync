@@ -1,22 +1,30 @@
 <view class="media-picker">
   <view class="field-label">图片与视频<text class="muted">（最多 {{maxCount}} 个，图片 ≤ {{maxSizeMb}}MB，视频 ≤ {{videoSizeMb}}MB）</text></view>
+  <view class="media-tip">长按图片拖动可换顺序 · 点右上角 × 移除</view>
 
   <view class="media-grid">
-    <view wx:for="{{items}}" wx:key="path" wx:for-item="item" class="media-item paper">
+    <view
+      wx:for="{{items}}"
+      wx:key="path"
+      wx:for-item="item"
+      class="media-item paper {{draggingIndex === index ? 'dragging' : ''}}"
+      data-index="{{index}}"
+      bindtouchstart="onTouchStart"
+      bindtouchmove="onTouchMove"
+      bindtouchend="onTouchEnd"
+      bindtouchcancel="onTouchEnd"
+      bindlongpress="onLongPress"
+    >
       <video wx:if="{{item.type === 'VIDEO'}}" class="media-thumb" src="{{item.path}}" />
       <image wx:else class="media-thumb" src="{{item.path}}" mode="aspectFill" data-index="{{index}}" bindtap="preview" aria-label="预览第 {{index+1}} 个媒体" />
       <view class="media-order">{{index + 1}}</view>
-      <view class="media-actions">
-        <button class="button" size="mini" data-index="{{index}}" disabled="{{disabled || index === 0}}" bindtap="moveUp" aria-label="上移">↑</button>
-        <button class="button" size="mini" data-index="{{index}}" disabled="{{disabled || index === items.length - 1}}" bindtap="moveDown" aria-label="下移">↓</button>
-        <button class="button danger" size="mini" data-index="{{index}}" disabled="{{disabled}}" bindtap="clear" aria-label="移除">移除</button>
-      </view>
+      <view wx:if="{{!disabled}}" class="media-remove" data-index="{{index}}" catchtap="clear" aria-label="移除第 {{index+1}} 个媒体">×</view>
     </view>
 
     <button wx:if="{{items.length < maxCount}}" class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="添加图片或视频">
       <view class="upload-icon">＋</view>
       <view class="upload-title">添加照片或视频</view>
-      <view class="muted">可排序，最多 {{maxCount}} 个</view>
+      <view class="muted">长按可排序，最多 {{maxCount}} 个</view>
     </button>
   </view>
 </view>
