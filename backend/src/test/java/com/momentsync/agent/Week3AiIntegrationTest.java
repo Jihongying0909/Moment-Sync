@@ -143,6 +143,18 @@ class Week3AiIntegrationTest {
                 .andExpect(jsonPath("$.data.stats.pendingReports").value(1));
     }
 
+    @Test
+    void adminQueryFallsBackToRulesWhenTheModelFails() throws Exception {
+        reply = "不是 JSON";
+        mvc.perform(post("/api/admin/agent/query")
+                        .header("Authorization", bearer(tokens.issue(1)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"question\":\"今天举报最多的是哪类内容？\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.summary").isNotEmpty());
+    }
+
     private static String bearer(String token) {
         return "Bearer " + token;
     }

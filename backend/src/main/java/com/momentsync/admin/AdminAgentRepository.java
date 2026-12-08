@@ -37,9 +37,20 @@ class AdminAgentRepository {
         return new Stats(todayPosts, pendingReports, activeSpots);
     }
 
+    List<ReportTypeCount> pendingReportTypes() {
+        return jdbc.sql("""
+                SELECT target_type,COUNT(*) AS amount FROM content_report
+                WHERE status='PENDING' GROUP BY target_type ORDER BY amount DESC,target_type ASC
+                """).query((rs, row) -> new ReportTypeCount(rs.getString("target_type"),
+                        rs.getLong("amount"))).list();
+    }
+
     record Stats(long todayPosts, long pendingReports, List<ActiveSpot> activeSpots) {
     }
 
     record ActiveSpot(String id, String name, long postCount) {
+    }
+
+    record ReportTypeCount(String targetType, long count) {
     }
 }
