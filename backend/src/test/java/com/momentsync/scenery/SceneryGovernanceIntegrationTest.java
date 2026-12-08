@@ -1,6 +1,7 @@
 package com.momentsync.scenery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -38,6 +39,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -172,6 +174,23 @@ class SceneryGovernanceIntegrationTest {
         jdbc.update(reference);
         call(delete(SPOTS + "/1"), 1, 409);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_spot WHERE id=1", Integer.class)).isOne();
+    }
+
+    @Test
+    @Transactional
+    void databasePreventsOrphanedPostcardsAndRemovesWishesWithTheirSpot() throws Exception {
+        long spot = call(post(SPOTS).content(FORM), 1, 200).get("id").asLong();
+        jdbc.update("INSERT INTO scenery_wish(user_id,spot_id) VALUES(2,?)", spot);
+        String saveCard = "INSERT INTO scenery_postcard(user_id,spot_id,image_url) VALUES(2,?,'photo.jpg')";
+        jdbc.update(saveCard, spot);
+
+        String deleteSpot = "DELETE FROM scenery_spot WHERE id=?";
+        assertThatThrownBy(() -> jdbc.update(deleteSpot, spot)).isInstanceOf(DataIntegrityViolationException.class);
+        jdbc.update("DELETE FROM scenery_postcard WHERE spot_id=?", spot);
+        assertThat(jdbc.update(deleteSpot, spot)).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_wish WHERE spot_id=?", Integer.class, spot))
+                .isZero();
+        assertThatThrownBy(() -> jdbc.update(saveCard, spot)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

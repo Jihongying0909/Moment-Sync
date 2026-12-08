@@ -5,6 +5,7 @@
 -- 执行说明：可直接对现有第二周数据库执行（幂等建表 + ON DUPLICATE KEY UPDATE）
 -- ============================================================================
 
+-- 建表和初始化后执行 database/migrate_week3_scenery_references.sql。已初始化的第三周库只需执行该外键迁移。
 SET NAMES utf8mb4;
 USE moment_sync;
 SET FOREIGN_KEY_CHECKS = 0;
