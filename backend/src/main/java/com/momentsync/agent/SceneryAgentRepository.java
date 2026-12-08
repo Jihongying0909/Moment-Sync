@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.momentsync.scenery.SceneryJson;
+import com.momentsync.web.DatabaseReads;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -18,19 +19,19 @@ class SceneryAgentRepository {
     }
 
     List<Spot> all() {
-        return jdbc.sql("""
+        return DatabaseReads.read(() -> jdbc.sql("""
                 SELECT id,code,name,campus,location_hint,category,bloom_months_json,stamp_label,
                        map_x,map_y,cover_url,description,photo_tip,fallback_quotes_json
                 FROM scenery_spot ORDER BY sort_order,id
-                """).query(SceneryAgentRepository::row).list();
+                """).query(SceneryAgentRepository::row).list());
     }
 
     Optional<Spot> find(long id) {
-        return jdbc.sql("""
+        return DatabaseReads.read(() -> jdbc.sql("""
                 SELECT id,code,name,campus,location_hint,category,bloom_months_json,stamp_label,
                        map_x,map_y,cover_url,description,photo_tip,fallback_quotes_json
                 FROM scenery_spot WHERE id=:id
-                """).param("id", id).query(SceneryAgentRepository::row).optional();
+                """).param("id", id).query(SceneryAgentRepository::row).optional());
     }
 
     private static Spot row(ResultSet rs, int row) throws SQLException {

@@ -2,6 +2,7 @@ package com.momentsync.admin;
 
 import java.util.Optional;
 
+import com.momentsync.web.DatabaseReads;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +15,7 @@ class AdminReportAiRepository {
     }
 
     Optional<ReportContext> find(long reportId) {
-        return jdbc.sql("""
+        return DatabaseReads.read(() -> jdbc.sql("""
                 SELECT r.id,r.target_type,r.status,r.reason_detail,
                        p.title AS target_title,
                        CASE WHEN r.target_type='POST' THEN p.content ELSE c.content END AS target_content
@@ -25,7 +26,7 @@ class AdminReportAiRepository {
                 """).param("id", reportId).query((rs, row) -> new ReportContext(
                         Long.toString(rs.getLong("id")), rs.getString("target_type"), rs.getString("status"),
                         rs.getString("reason_detail"), rs.getString("target_title"),
-                        rs.getString("target_content"))).optional();
+                        rs.getString("target_content"))).optional());
     }
 
     record ReportContext(String id, String targetType, String status, String reason, String targetTitle,

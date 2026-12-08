@@ -80,7 +80,7 @@ class Week3AiIntegrationTest {
 
     @Test
     void seasonRecommendAcceptsModelIdsAndFallsBackToLocalSpots() throws Exception {
-        reply = "{\"spotIds\":[\"3\",\"10\"],\"reply\":\"杜鹃山和致艺楼适合十二月拍摄。\"}";
+        reply = "{\"spotIds\":[\"3\",\"4\"],\"reply\":\"杜鹃山和汇星楼适合十二月拍摄。\"}";
         mvc.perform(post("/api/agent/scenery/season-recommend")
                         .header("Authorization", bearer(tokens.issue(2)))
                         .contentType(MediaType.APPLICATION_JSON)
@@ -91,6 +91,15 @@ class Week3AiIntegrationTest {
                 .andExpect(jsonPath("$.data.spots[0].id").value("3"))
                 .andExpect(jsonPath("$.data.spots[0].campus").value("YUEHAI"))
                 .andExpect(jsonPath("$.data.spotIds[0]").value("3"));
+
+        reply = "{\"spotIds\":[\"9999\"],\"reply\":\"不存在点位\"}";
+        mvc.perform(post("/api/agent/scenery/season-recommend")
+                        .header("Authorization", bearer(tokens.issue(2)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"campus\":\"YUEHAI\",\"month\":12}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.data.spots.length()").value(3));
 
         reply = "不是 JSON";
         mvc.perform(post("/api/agent/scenery/season-recommend")

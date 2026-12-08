@@ -58,8 +58,10 @@ class ScenerySeasonService {
         for (Spot spot : sameCampus) {
             if (spot.bloomMonths().contains(month) && chosen.add(spot.id())) candidates.add(spot);
         }
-        for (Spot spot : sameCampus) {
-            if (spot.bloomMonths().size() == 12 && chosen.add(spot.id())) candidates.add(spot);
+        if (candidates.size() < 3) {
+            for (Spot spot : sameCampus) {
+                if (spot.bloomMonths().size() == 12 && chosen.add(spot.id())) candidates.add(spot);
+            }
         }
         return List.copyOf(candidates);
     }

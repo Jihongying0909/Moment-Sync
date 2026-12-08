@@ -14,10 +14,8 @@ class AdminReportAiService {
     private static final String UNAVAILABLE = "举报建议暂不可用";
     private static final Set<String> RISKS = Set.of("LOW", "MEDIUM", "HIGH");
     private static final Set<String> ACTIONS = Set.of("OFFLINE", "DELETE_COMMENT", "REJECT", "NONE");
-    private static final String[] HIGH_WORDS = {
-            "违法", "色情", "暴力", "隐私", "泄露", "诈骗", "恐吓", "毒品", "枪支", "仇恨", "自杀", "未成年"};
-    private static final String[] MEDIUM_WORDS = {
-            "广告", "辱骂", "引战", "攻击", "刷屏", "代课", "代考", "发票", "办证", "垃圾"};
+    private static final String[] HIGH_WORDS = {"违法", "色情", "暴力", "隐私", "泄露"};
+    private static final String[] MEDIUM_WORDS = {"广告", "辱骂", "引战"};
     private static final String PROMPT = """
             你是校园管理后台的举报审核助手。只输出一个 JSON 对象，不使用 Markdown。
             根据举报原因和被举报内容判断风险，建议只读，不能自动处置。
@@ -39,7 +37,8 @@ class AdminReportAiService {
                 .orElseThrow(() -> new ApiException(404, 40401, "举报不存在"));
         try {
             JsonNode output = model.completeFast(PROMPT, Map.of(
-                    "targetType", report.targetType(), "status", report.status(), "reason", report.reason(),
+                    "targetType", report.targetType(), "status", report.status(),
+                    "reason", nullToEmpty(report.reason()),
                     "targetTitle", nullToEmpty(report.targetTitle()),
                     "targetContent", nullToEmpty(report.targetContent())), UNAVAILABLE);
             Suggestion suggestion = read(output, report);
