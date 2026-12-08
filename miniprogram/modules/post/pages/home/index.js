@@ -14,7 +14,7 @@ Page({
   data: {
     tabs: TABS,
     tab: 'latest',
-    resonances: [],
+    resonances: [], resonanceLoaded: false,
     items: [], total: 0, page: 0, hasMore: false,
     loading: false, error: '', loaded: false
   },
@@ -34,9 +34,10 @@ Page({
     var self = this;
     var generation = this._resonanceGeneration = (this._resonanceGeneration || 0) + 1;
     return api.loadResonances().then(function (items) {
-      if (generation === self._resonanceGeneration) self.setData({ resonances: items.slice(0, 3) });
+      if (generation === self._resonanceGeneration) self.setData({ resonances: items.slice(0, 3), resonanceLoaded: true });
     }).catch(function () {
-      // 共振条为增强功能，失败时不阻塞首页流。
+      // 共振条保留展示，加载失败或暂无数据时显示空态提示，不阻塞首页流。
+      if (generation === self._resonanceGeneration) self.setData({ resonances: [], resonanceLoaded: true });
     });
   },
 

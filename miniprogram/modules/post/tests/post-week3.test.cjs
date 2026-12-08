@@ -201,3 +201,32 @@ test('media picker rejects a selection above the nine item limit', () => {
   assert.match(events[0].detail.message, /最多只能选9张/);
   assert.equal(instance.data.items.length, 3);
 });
+
+test('home resonance keeps the strip and shows empty hint when loading fails', async () => {
+  const page = mount('pages/home/index.js', {
+    api: {
+      loadResonances: () => Promise.reject(new Error('offline')),
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false })
+    }
+  });
+  await page.loadResonances();
+  assert.equal(page.data.resonanceLoaded, true);
+  assert.equal(page.data.resonances.length, 0);
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/home/index.wxml'), 'utf8');
+  assert.match(wxml, /class="resonance-strip"/);
+  assert.match(wxml, /wx:if="{{resonanceLoaded && !resonances.length}}"/);
+  assert.match(wxml, /今天还没有同频的印记哦/);
+  assert.doesNotMatch(wxml, /wx:if="{{resonances.length}}" class="resonance-strip"/);
+});
+
+test('home resonance marks loaded with real data and keeps items', async () => {
+  const page = mount('pages/home/index.js', {
+    api: {
+      loadResonances: () => Promise.resolve([{ id: '1', title: '图书馆', kind: 'LOCATION', label: '图书馆', eventDay: '', count: 3 }]),
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false })
+    }
+  });
+  await page.loadResonances();
+  assert.equal(page.data.resonanceLoaded, true);
+  assert.equal(page.data.resonances.length, 1);
+});
