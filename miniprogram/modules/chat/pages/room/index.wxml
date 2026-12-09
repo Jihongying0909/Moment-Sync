@@ -30,6 +30,32 @@
             data-url="{{item.imageUrl}}"
             bindtap="onPreviewImage"
           ></image>
+          <view wx:elif="{{item.isPostcard}}" class="postcard-bubble">
+            <view class="postcard-head">
+              <text class="postcard-stamp">{{item.postcardStampLabel}}</text>
+              <text class="postcard-campus">{{item.postcardCampusLabel}}</text>
+            </view>
+            <image
+              wx:if="{{item.postcardImageUrl}}"
+              class="postcard-image"
+              src="{{item.postcardImageUrl}}"
+              mode="widthFix"
+              data-url="{{item.postcardImageUrl}}"
+              bindtap="onPreviewImage"
+              bindlongpress="onSavePostcard"
+            ></image>
+            <view wx:if="{{item.postcardBlessing}}" class="postcard-blessing">{{item.postcardBlessing}}</view>
+            <view class="postcard-foot">
+              <text wx:if="{{item.postcardSentDate}}" class="postcard-date">{{item.postcardSentDate}}</text>
+              <text
+                wx:if="{{item.postcardSpotId}}"
+                class="postcard-link"
+                data-spot-id="{{item.postcardSpotId}}"
+                bindtap="onOpenScenerySpot"
+              >查看【{{item.postcardSpotName}}】风物墙 →</text>
+            </view>
+            <button size="mini" class="postcard-save" data-url="{{item.postcardImageUrl}}" bindtap="onSavePostcard">保存明信片</button>
+          </view>
           <view
             wx:elif="{{item.isPostCard}}"
             class="post-card {{item.cardAvailable ? '' : 'unavailable'}}"

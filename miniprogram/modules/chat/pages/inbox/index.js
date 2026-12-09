@@ -55,6 +55,23 @@ function formatConversationTitle(item) {
   return String(item.name || item.title || (item.peer && item.peer.nickname) || item.peerNickname || '校园会话');
 }
 
+// 明信片 content 是 JSON 字符串，只取展示摘要需要的点位名称。
+function parsePostcardSpotName(content) {
+  if (content && typeof content === 'object' && !Array.isArray(content)) {
+    return String(content.spotName || '深大风物');
+  }
+  const text = String(content === undefined || content === null ? '' : content).trim();
+  if (!text) return '深大风物';
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? String(parsed.spotName || '深大风物')
+      : '深大风物';
+  } catch (_) {
+    return '深大风物';
+  }
+}
+
 function formatLastMessage(item) {
   if (!item || typeof item !== 'object') return '暂无新消息';
   if (typeof item.lastMessagePreview === 'string' && item.lastMessagePreview.trim()) {
@@ -66,6 +83,9 @@ function formatLastMessage(item) {
   if (typeof msg === 'object') {
     const msgType = String(msg.messageType || msg.message_type || 'TEXT').toUpperCase();
     if (msgType === 'IMAGE') return '[图片]';
+    if (msgType === 'POSTCARD') {
+      return `[明信片] 「${parsePostcardSpotName(msg.content)}」校园实拍明信片`;
+    }
     if (msgType === 'POST_CARD') {
       return msg.cardAvailable && msg.postCard && msg.postCard.title
         ? `[印记] ${msg.postCard.title}`
