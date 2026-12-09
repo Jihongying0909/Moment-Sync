@@ -1120,5 +1120,9 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 | 发布印记关联风物、首次集章 | POST | `/api/posts`（新增 `scenerySpotId`，保持 `data.id`） | 需登录 |
 | 明信片保存与首次集章 | POST | `/api/scenery/postcards` | 需登录 |
 | 本人明信片分页 | GET | `/api/scenery/postcards/mine?page=1&size=20` | 需登录，仅本人 |
+| 后台明信片审核列表 | GET | `/api/admin/scenery/postcards?status=PENDING` | 管理员 |
+| 后台明信片审核动作 | PATCH | `/api/admin/scenery/postcards/{id}/status` | 管理员 |
+
+新保存的明信片状态为 `PENDING`，本人仍可在“我的明信片”中看到；公开风物墙只展示 `visibility=PUBLIC` 且 `status=APPROVED` 的明信片。管理员可将状态改为 `APPROVED` 或 `OFFLINE`，操作写入后台审计日志。`GET /api/admin/scenery/postcards` 支持 `status=PENDING/APPROVED/OFFLINE`、`page`、`pageSize`，返回 `{ items, total, page, pageSize }`。
 
 本轮保留 `PUBLIC/PRIVATE` 记录可见性契约；图片 URL 的私密访问保护暂缓，不能据此声明私密图片已受保护。

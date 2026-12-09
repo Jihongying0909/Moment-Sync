@@ -75,6 +75,10 @@
 
 `page=1&size=20`，默认值如示例。page 范围 1–100000，size 范围 1–50。只返回登录用户自己的 PUBLIC 和 PRIVATE 明信片，忽略客户端伪造的 userId；以 createdAt DESC、id DESC 稳定排序。响应 `items` 中每项与保存响应的 `postcard` 字段一致。
 
+明信片保存后状态为 `PENDING`，本人始终可在 mine 中看到；公开风物墙只展示 `visibility=PUBLIC` 且 `status=APPROVED` 的明信片。管理员通过 `GET /api/admin/scenery/postcards` 查询待审核列表，并用 `PATCH /api/admin/scenery/postcards/{id}/status` 将状态改为 `APPROVED` 或 `OFFLINE`，动作写入 `admin_audit_log`。
+
+升级已有数据库时执行 `database/migrate_week3_postcard_review.sql`；脚本会补 `status` 列和索引，并把历史明信片标记为 `APPROVED`，避免既有公开明信片从风物墙消失。
+
 ```json
 {"code":0,"message":"success","data":{"items":[],"total":0,"page":1,"size":20}}
 ```

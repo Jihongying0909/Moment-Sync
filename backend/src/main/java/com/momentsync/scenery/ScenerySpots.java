@@ -28,7 +28,8 @@ class ScenerySpots {
             LEFT JOIN (SELECT spot_id, COUNT(*) n FROM scenery_stamp GROUP BY spot_id) st ON st.spot_id=s.id
             LEFT JOIN (SELECT spot_id, COUNT(*) n FROM scenery_wish GROUP BY spot_id) w ON w.spot_id=s.id
             LEFT JOIN (SELECT spot_id, COUNT(*) n FROM scenery_postcard
-                       WHERE visibility='PUBLIC' OR user_id=:viewer GROUP BY spot_id) c ON c.spot_id=s.id
+                       WHERE user_id=:viewer OR (visibility='PUBLIC' AND status='APPROVED')
+                       GROUP BY spot_id) c ON c.spot_id=s.id
             """;
 
     record Spot(String id, String code, String name, String campus, String locationHint, String category,

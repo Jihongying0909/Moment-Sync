@@ -78,10 +78,12 @@ CREATE TABLE IF NOT EXISTS scenery_postcard (
     blessing_text VARCHAR(160) NOT NULL DEFAULT '' COMMENT '明信片寄语',
     template_code VARCHAR(32)  NOT NULL DEFAULT 'VERTICAL_STAMP_34' COMMENT '模板编码',
     visibility    VARCHAR(16)  NOT NULL DEFAULT 'PUBLIC' COMMENT '可见范围：PUBLIC / PRIVATE',
+    status        VARCHAR(16)  NOT NULL DEFAULT 'PENDING' COMMENT '审核状态：PENDING / APPROVED / OFFLINE',
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_scenery_postcard_spot_vis (spot_id, visibility, created_at),
-    KEY idx_scenery_postcard_user (user_id, created_at)
+    KEY idx_scenery_postcard_user (user_id, created_at),
+    KEY idx_scenery_postcard_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='校园实拍明信片作品表';
 
 -- ----------------------------------------------------------------------------

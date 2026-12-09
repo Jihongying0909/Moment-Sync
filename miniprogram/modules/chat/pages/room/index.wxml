@@ -1,6 +1,14 @@
 <view class="chat-container">
+  <view wx:if="{{isGroup || peerName}}" class="chat-header">
+    <view class="chat-title">
+      <text class="chat-name">{{isGroup ? groupName : peerName}}</text>
+      <text class="chat-kind">{{isGroup ? '群聊' : '好友单聊'}}</text>
+    </view>
+    <button wx:if="{{isGroup}}" class="chat-manage" size="mini" bindtap="onOpenGroupSettings">群设置</button>
+  </view>
+
   <view wx:if="{{status !== 'connected'}}" class="status-bar">
-    {{status === 'connecting' ? '正在连接服务器...' : '连接已断开'}}
+    {{status === 'connecting' ? '正在连接服务器...' : (status === 'authenticationRequired' ? '请重新登录' : '连接已断开，已切换为轮询同步')}}
   </view>
 
   <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
@@ -8,18 +16,68 @@
       wx:for="{{messages}}"
       wx:key="id"
       id="msg-{{item.id}}"
-      class="message-row {{item.senderId === myId ? 'self' : ''}}"
+      class="message-row {{item.isSelf ? 'self' : ''}}"
     >
       <image class="avatar" src="/assets/default-avatar.png" mode="aspectFill"></image>
-      <view class="bubble">
-        <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.content}}</view>
-        <text wx:if="{{item.messageType === 'POST_CARD'}}">{{item.cardAvailable ? item.postCard.title : item.content}}</text>
-        <image wx:if="{{item.messageType === 'IMAGE'}}" class="img" src="{{item.content}}" mode="widthFix"></image>
+      <view class="bubble-wrap">
+        <view class="bubble">
+          <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.text}}</view>
+          <image
+            wx:elif="{{item.messageType === 'IMAGE'}}"
+            class="img"
+            src="{{item.imageUrl}}"
+            mode="widthFix"
+            data-url="{{item.imageUrl}}"
+            bindtap="onPreviewImage"
+          ></image>
+          <view wx:elif="{{item.isPostcard}}" class="postcard-bubble">
+            <view class="postcard-head">
+              <text class="postcard-stamp">{{item.postcardStampLabel}}</text>
+              <text class="postcard-campus">{{item.postcardCampusLabel}}</text>
+            </view>
+            <image
+              wx:if="{{item.postcardImageUrl}}"
+              class="postcard-image"
+              src="{{item.postcardImageUrl}}"
+              mode="widthFix"
+              data-url="{{item.postcardImageUrl}}"
+              bindtap="onPreviewImage"
+              bindlongpress="onSavePostcard"
+            ></image>
+            <view wx:if="{{item.postcardBlessing}}" class="postcard-blessing">{{item.postcardBlessing}}</view>
+            <view class="postcard-foot">
+              <text wx:if="{{item.postcardSentDate}}" class="postcard-date">{{item.postcardSentDate}}</text>
+              <text
+                wx:if="{{item.postcardSpotId}}"
+                class="postcard-link"
+                data-spot-id="{{item.postcardSpotId}}"
+                bindtap="onOpenScenerySpot"
+              >查看【{{item.postcardSpotName}}】风物墙 →</text>
+            </view>
+            <button size="mini" class="postcard-save" data-url="{{item.postcardImageUrl}}" bindtap="onSavePostcard">保存明信片</button>
+          </view>
+          <view
+            wx:elif="{{item.isPostCard}}"
+            class="post-card {{item.cardAvailable ? '' : 'unavailable'}}"
+            data-post-id="{{item.cardPostId}}"
+            bindtap="onOpenPostCard"
+          >
+            <image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></image>
+            <view class="post-card-body">
+              <text class="post-card-label">拾光印记</text>
+              <text class="post-card-title">{{item.cardTitle}}</text>
+            </view>
+          </view>
+          <view wx:else class="text muted">暂不支持的消息类型</view>
+        </view>
+        <text wx:if="{{item.timeText}}" class="bubble-time">{{item.timeText}}</text>
       </view>
     </view>
   </scroll-view>
 
   <view class="input-bar">
+    <button class="tool-btn" disabled="{{sending}}" bindtap="onSendImage">图片</button>
+    <button class="tool-btn" disabled="{{sending}}" bindtap="onSharePostCard">印记</button>
     <input class="input" value="{{inputText}}" disabled="{{sending}}" bindinput="onInput" placeholder="输入消息..." confirm-type="send" bindconfirm="onSend" />
     <button class="send-btn" loading="{{sending}}" disabled="{{sending || !inputText}}" bindtap="onSend">发送</button>
   </view>

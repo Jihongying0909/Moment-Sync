@@ -1,0 +1,23 @@
+.notebook { padding: 24rpx; background: #f7f3e8; min-height: 100vh; box-sizing: border-box; }
+.eyebrow { font-size: 22rpx; color: #8a8d80; letter-spacing: 2rpx; }
+.heading { font-size: 42rpx; font-weight: 700; color: #302d28; margin-top: 6rpx; }
+.marker { background: #f2e4ad; padding: 0 8rpx; margin-left: 6rpx; }
+.subtitle { margin: 12rpx 0 24rpx; font-size: 24rpx; color: #6c6c61; }
+.paper { background: #fffdf6; border: 2rpx solid #4d5146; border-radius: 16rpx; box-shadow: 4rpx 5rpx 0 #d8decf; }
+.field { padding: 20rpx; display: flex; align-items: center; gap: 18rpx; }
+.field-label { font-size: 26rpx; font-weight: 600; color: #302d28; flex-shrink: 0; }
+.field-input { flex: 1; font-size: 28rpx; color: #302d28; }
+.list-head { display: flex; align-items: baseline; justify-content: space-between; margin: 26rpx 4rpx 14rpx; }
+.list-title { font-size: 30rpx; font-weight: 600; color: #302d28; }
+.muted { font-size: 24rpx; color: #95988b; }
+.msg-list { display: flex; flex-direction: column; gap: 16rpx; }
+.friend-card { display: flex; align-items: center; padding: 18rpx 22rpx; }
+.friend-card.selected { background: #dce7cf; }
+.friend-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #f3eee1; margin-right: 20rpx; }
+.friend-name { flex: 1; font-size: 28rpx; color: #302d28; }
+.friend-mark { width: 52rpx; height: 52rpx; line-height: 48rpx; text-align: center; border: 2rpx solid #4d5146; border-radius: 50%; font-size: 30rpx; color: #302d28; }
+.state { padding: 30rpx; margin-top: 10rpx; }
+.state-title { font-size: 30rpx; font-weight: 600; margin-bottom: 8rpx; }
+.state-btn { margin-top: 20rpx; }
+.footer-bar { position: sticky; bottom: 0; padding: 20rpx 0; background: #f7f3e8; }
+.submit-btn { width: 100%; }

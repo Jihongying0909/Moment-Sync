@@ -21,7 +21,9 @@
     "modules/social/pages/buddy-detail/index",
     "modules/social/pages/buddy-editor/index",
     "modules/social/pages/dual-timeline/index",
-    "modules/chat/pages/room/index"
+    "modules/chat/pages/room/index",
+    "modules/chat/pages/settings/index",
+    "modules/chat/pages/group-create/index"
   ],
   "subPackages": [
     {

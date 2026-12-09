@@ -10,4 +10,5 @@ public record SceneryPostcardResponse(
         String blessingText,
         String templateCode,
         String visibility,
+        String status,
         String createdAt) {}

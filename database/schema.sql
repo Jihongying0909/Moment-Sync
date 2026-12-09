@@ -453,9 +453,11 @@ CREATE TABLE IF NOT EXISTS scenery_postcard (
   blessing_text VARCHAR(160) NOT NULL DEFAULT '',
   template_code VARCHAR(32) NOT NULL DEFAULT 'VERTICAL_STAMP_34',
   visibility VARCHAR(16) NOT NULL DEFAULT 'PUBLIC',
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_scenery_postcard_spot FOREIGN KEY (spot_id) REFERENCES scenery_spot(id) ON DELETE RESTRICT,
   INDEX idx_scenery_postcard_spot_vis (spot_id, visibility, created_at),
-  INDEX idx_scenery_postcard_user (user_id, created_at)
+  INDEX idx_scenery_postcard_user (user_id, created_at),
+  INDEX idx_scenery_postcard_status (status, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

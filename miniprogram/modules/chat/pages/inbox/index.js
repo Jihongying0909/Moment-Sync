@@ -1,5 +1,7 @@
-// 消息中心 Tab 宿主入口（预留给郑凯柔继续扩展好友单聊/群聊窗口与四类通知详情）。
-// 已对齐后端 PR #14 会话与通知数据结构，并接入公共 ws 实时状态、权威未读同步与一键已读。
+// 消息中心 Tab 宿主入口（郑凯柔 · 第二周「消息」模块）。
+// 1. 聊天会话列表：点击进入聊天室，右上角可发起群聊或进入好友申请；
+// 2. 站内通知：四类分类切换（互动 / 社交 / 系统 / 胶囊）与点击跳转；
+// 3. 复用公共 ws 实时状态、权威未读同步与一键已读，保持与既有公共层一致。
 
 const { getServices } = require('../../../../app');
 
@@ -30,6 +32,14 @@ const NOTIFICATION_TITLES = {
   CAPSULE_UNLOCKED: '时光胶囊已解封'
 };
 
+const NOTIFICATION_CATEGORIES = [
+  { label: '全部', value: '' },
+  { label: '互动', value: 'INTERACTION' },
+  { label: '社交', value: 'RELATION' },
+  { label: '系统', value: 'SYSTEM' },
+  { label: '胶囊', value: 'CAPSULE' }
+];
+
 function normalizeList(payload) {
   if (Array.isArray(payload)) return payload;
   if (payload && Array.isArray(payload.items)) return payload.items;
@@ -45,6 +55,23 @@ function formatConversationTitle(item) {
   return String(item.name || item.title || (item.peer && item.peer.nickname) || item.peerNickname || '校园会话');
 }
 
+// 明信片 content 是 JSON 字符串，只取展示摘要需要的点位名称。
+function parsePostcardSpotName(content) {
+  if (content && typeof content === 'object' && !Array.isArray(content)) {
+    return String(content.spotName || '深大风物');
+  }
+  const text = String(content === undefined || content === null ? '' : content).trim();
+  if (!text) return '深大风物';
+  try {
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? String(parsed.spotName || '深大风物')
+      : '深大风物';
+  } catch (_) {
+    return '深大风物';
+  }
+}
+
 function formatLastMessage(item) {
   if (!item || typeof item !== 'object') return '暂无新消息';
   if (typeof item.lastMessagePreview === 'string' && item.lastMessagePreview.trim()) {
@@ -56,6 +83,9 @@ function formatLastMessage(item) {
   if (typeof msg === 'object') {
     const msgType = String(msg.messageType || msg.message_type || 'TEXT').toUpperCase();
     if (msgType === 'IMAGE') return '[图片]';
+    if (msgType === 'POSTCARD') {
+      return `[明信片] 「${parsePostcardSpotName(msg.content)}」校园实拍明信片`;
+    }
     if (msgType === 'POST_CARD') {
       return msg.cardAvailable && msg.postCard && msg.postCard.title
         ? `[印记] ${msg.postCard.title}`
@@ -76,6 +106,8 @@ function formatNotificationTitle(item) {
 Page({
   data: {
     activeTab: 'conversations',
+    notificationCategory: '',
+    notificationCategories: NOTIFICATION_CATEGORIES,
     authenticated: false,
     wsState: 'idle',
     wsLabel: '待连接',
@@ -177,13 +209,25 @@ Page({
     }
   },
 
+  onSwitchNotificationCategory(event) {
+    const value = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.value;
+    const next = value === undefined || value === null ? '' : String(value);
+    if (next === this.data.notificationCategory) return;
+    this.setData({ notificationCategory: next, error: '' });
+    if (this.data.authenticated) {
+      this.loadActiveList();
+    }
+  },
+
   loadActiveList() {
     const { auth, http } = getServices();
     if (!auth.isAuthenticated()) return Promise.resolve();
 
     this.setData({ loading: true, error: '' });
     const reqPath = this.data.activeTab === 'notifications'
-      ? '/notifications'
+      ? (this.data.notificationCategory
+        ? `/notifications?page=1&pageSize=20&category=${this.data.notificationCategory}`
+        : '/notifications?page=1&pageSize=20')
       : '/chats/conversations';
 
     return http.request({ path: reqPath, method: 'GET', authRequired: true })
@@ -196,7 +240,9 @@ Page({
               title: formatNotificationTitle(item),
               content: String(item.content || ''),
               createdAt: String(item.createdAt || item.created_at || ''),
-              isRead: Boolean(item.isRead ?? item.is_read)
+              isRead: Boolean(item.isRead ?? item.is_read),
+              targetType: String(item.targetType || item.target_type || ''),
+              targetId: String(item.targetId || item.target_id || '')
             }))
           });
         } else {
@@ -205,6 +251,9 @@ Page({
               id: String(item.id || item.conversationId || ''),
               title: formatConversationTitle(item),
               type: String(item.type || 'DIRECT'),
+              name: String(item.name || ''),
+              ownerId: String(item.ownerId || ''),
+              peerName: item.peer && item.peer.nickname ? String(item.peer.nickname) : '',
               lastMessage: formatLastMessage(item),
               unreadCount: Number(item.unreadCount ?? item.unread_count ?? 0)
             }))
@@ -251,13 +300,42 @@ Page({
     return router.openLogin();
   },
 
-  // 新增：点击会话卡片跳转到聊天室
-  goToChatRoom(e) {
-    const { id } = e.currentTarget.dataset;
-    if (!id) return;
-    wx.navigateTo({
-      url: `/modules/chat/pages/room/index?id=${id}`
-    });
-  }
+  onTapNotification(event) {
+    const item = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.item;
+    if (!item || !item.targetType || !item.targetId) return;
+    const { router } = getServices();
+    if (item.targetType === 'POST') {
+      return router.openDetail(item.targetId);
+    }
+    if (item.targetType === 'USER') {
+      return router.openUserProfile(item.targetId);
+    }
+    if (item.targetType === 'CAPSULE') {
+      return router.openCapsules();
+    }
+    if (item.targetType === 'FRIEND_REQUEST') {
+      return wx.navigateTo({ url: '/pages/friends/index' });
+    }
+    return undefined;
+  },
 
+  goToChatRoom(e) {
+    const ds = (e.currentTarget && e.currentTarget.dataset) || {};
+    const id = ds.id;
+    if (!id) return;
+    const params = [`id=${id}`];
+    if (ds.type) params.push(`type=${encodeURIComponent(ds.type)}`);
+    if (ds.name) params.push(`name=${encodeURIComponent(ds.name)}`);
+    if (ds.ownerId) params.push(`ownerId=${encodeURIComponent(ds.ownerId)}`);
+    if (ds.peerName) params.push(`peerName=${encodeURIComponent(ds.peerName)}`);
+    wx.navigateTo({ url: `/modules/chat/pages/room/index?${params.join('&')}` });
+  },
+
+  goGroupCreate() {
+    return getServices().router.openGroupCreate();
+  },
+
+  goFriendRequests() {
+    wx.navigateTo({ url: '/pages/friends/index?tab=requests' });
+  }
 });

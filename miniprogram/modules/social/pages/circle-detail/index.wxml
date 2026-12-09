@@ -1,1 +1,37 @@
-<view class="notebook"><view wx:if="{{loading}}" class="paper state">正在翻开圈子手账…</view><view wx:elif="{{error}}" class="paper state error">{{error}}</view><block wx:elif="{{detail}}"><view class="paper social-hero"><view class="eyebrow">同频圈子 / {{detail.category || '校园兴趣'}}</view><view class="social-title">{{detail.name}}</view><view class="muted">{{detail.description || '圈主还没有写下简介'}}</view><view class="social-meta"><text class="social-chip">{{detail.memberCount || 0}} 位成员</text><text class="social-chip">圈主 {{detail.ownerNickname || '—'}}</text></view><view class="social-actions"><button class="button primary" bindtap="toggleMember">{{detail.joined?'退出圈子':'加入圈子'}}</button><button wx:if="{{detail.canManage}}" class="button" bindtap="openManage">圈务管理</button></view></view><view class="section-title">圈内时光</view><view class="social-list"><view wx:for="{{detail.posts}}" wx:key="id" class="paper social-item" data-id="{{item.id}}" bindtap="openPost"><view class="social-item-title">{{item.title}}</view><view class="muted">{{item.content}}</view><view class="social-item-foot"><text>{{item.author.nickname}}</text><text>{{item.createdAt}}</text></view></view><view wx:if="{{!detail.posts.length}}" class="paper state">圈内还没有印记，来写下第一条吧。</view></view></block></view>
+<view class="notebook">
+  <view wx:if="{{loading}}" class="paper state">正在翻开圈子手账…</view>
+  <view wx:elif="{{error}}" class="paper state error">{{error}}</view>
+  <block wx:elif="{{detail}}">
+    <view class="paper social-hero">
+      <view class="eyebrow">同频圈子 / {{detail.category || '校园兴趣'}}</view>
+      <view class="social-title">{{detail.name}}</view>
+      <view class="muted">{{detail.description || '圈主还没有写下简介'}}</view>
+      <view class="social-meta"><text class="social-chip">{{detail.memberCount || 0}} 位成员</text><text class="social-chip">圈主 {{detail.ownerNickname || '—'}}</text></view>
+      <view class="social-actions"><button class="button primary" bindtap="toggleMember">{{detail.joined?'退出圈子':'加入圈子'}}</button><button wx:if="{{detail.canManage}}" class="button" bindtap="openManage">圈务管理</button></view>
+    </view>
+
+    <view class="section-title">圈内时光</view>
+    <view class="social-list">
+      <view wx:for="{{detail.posts}}" wx:key="id" class="paper social-item {{item.pinned?'social-item--pinned':''}}" data-id="{{item.id}}" bindtap="openPost">
+        <view class="post-heading"><view class="social-item-title">{{item.title}}</view><text wx:if="{{item.pinned}}" class="pin-mark">置顶</text></view>
+        <view class="muted">{{item.content}}</view>
+        <view class="social-item-foot"><text>{{item.author.nickname}}</text><text>{{item.createdAt}}</text></view>
+        <view class="post-tools">
+          <button wx:if="{{detail.canManage}}" class="tool-button" data-id="{{item.id}}" data-pinned="{{item.pinned}}" catchtap="togglePin">{{item.pinned?'取消置顶':'置顶'}}</button>
+          <button wx:if="{{detail.canManage}}" class="tool-button danger" data-id="{{item.id}}" catchtap="removePost">移出圈子</button>
+          <button class="tool-button" data-id="{{item.id}}" catchtap="reportPost">举报</button>
+        </view>
+      </view>
+      <view wx:if="{{!detail.posts.length}}" class="paper state">圈内还没有印记，来写下第一条吧。</view>
+    </view>
+
+    <block wx:if="{{detail.canManage}}">
+      <view class="section-title report-title"><text>圈内举报</text><view class="report-tabs"><text class="{{reportStatus==='PENDING'?'active':''}}" data-status="PENDING" bindtap="changeReportStatus">待处理</text><text class="{{reportStatus==='RESOLVED'?'active':''}}" data-status="RESOLVED" bindtap="changeReportStatus">已处理</text></view></view>
+      <view wx:if="{{reportsLoading}}" class="paper state">正在整理举报记录…</view>
+      <view wx:else class="social-list">
+        <view wx:for="{{reports}}" wx:key="id" class="paper report-item"><view class="post-heading"><text class="report-reason">{{item.reasonCategory || item.reason || '内容举报'}}</text><text class="muted">{{item.createdAt}}</text></view><view class="muted">{{item.reasonDetail || item.targetContent || '请进入原印记核查内容'}}</view><view wx:if="{{reportStatus==='PENDING'}}" class="post-tools"><button class="tool-button danger" data-id="{{item.id}}" data-action="REMOVE_POST" bindtap="handleReport">移出印记</button><button class="tool-button" data-id="{{item.id}}" data-action="REJECT" bindtap="handleReport">驳回</button></view></view>
+        <view wx:if="{{!reports.length}}" class="paper state">当前没有{{reportStatus==='PENDING'?'待处理':'已处理'}}举报。</view>
+      </view>
+    </block>
+  </block>
+</view>
