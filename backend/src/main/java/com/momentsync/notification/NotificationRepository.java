@@ -42,14 +42,14 @@ class NotificationRepository {
                 .param("user", user).query(Long.class).single();
     }
 
-    long upperBound(long user) {
-        return jdbc.sql("SELECT COALESCE(MAX(id),0) FROM notification WHERE user_id=:user")
-                .param("user", user).query(Long.class).single();
+    List<Long> visibleUnreadIds(long user) {
+        return jdbc.sql("SELECT id FROM notification WHERE user_id=:user AND is_read=0 ORDER BY id")
+                .param("user", user).query(Long.class).list();
     }
 
-    int readThrough(long user, long upper) {
-        return jdbc.sql("UPDATE notification SET is_read=1 WHERE user_id=:user AND id<=:upper AND is_read=0")
-                .param("user", user).param("upper", upper).update();
+    int markVisibleRead(long user, List<Long> ids) {
+        return jdbc.sql("UPDATE notification SET is_read=1 WHERE user_id=:user AND id IN (:ids) AND is_read=0")
+                .param("user", user).param("ids", ids).update();
     }
 
     PageResult<NotificationResponse> list(long user, NotificationCategory category, PageRequest page) {

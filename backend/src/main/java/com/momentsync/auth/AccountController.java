@@ -3,6 +3,7 @@ package com.momentsync.auth;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
+import com.momentsync.web.StrictJsonBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -19,7 +20,8 @@ class AccountController {
     }
 
     @PostMapping("/api/auth/register")
-    ApiResponse<LoginResponse> register(@RequestBody JsonNode body) {
+    ApiResponse<LoginResponse> register(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         String username = text(body, "username");
         String password = text(body, "password");
         String nickname = text(body, "nickname");
@@ -27,7 +29,8 @@ class AccountController {
     }
 
     @PutMapping("/api/users/me/password")
-    ApiResponse<Void> changePassword(@RequestBody JsonNode body) {
+    ApiResponse<Void> changePassword(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         accounts.changePassword(currentUser.requireUserId(), text(body, "oldPassword"), text(body, "newPassword"));
         return ApiResponse.success(null);
     }

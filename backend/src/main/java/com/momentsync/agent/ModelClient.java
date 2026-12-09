@@ -20,6 +20,7 @@ import org.springframework.web.client.RestClientException;
 @Component
 class ModelClient {
     private final RestClient client;
+    private final RestClient fastClient;
     private final URI endpoint;
     private final String key;
     private final String model;
@@ -31,7 +32,13 @@ class ModelClient {
         var requestFactory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build());
         requestFactory.setReadTimeout(Duration.ofSeconds(20));
-        client = builder.requestFactory(requestFactory).build();
+        client = builder.clone().requestFactory(requestFactory).build();
+
+        var fastFactory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(3)).followRedirects(HttpClient.Redirect.NEVER).build());
+        fastFactory.setReadTimeout(Duration.ofSeconds(5));
+        fastClient = builder.clone().requestFactory(fastFactory).build();
+
         endpoint = completionEndpoint(baseUrl);
         this.key = key.strip();
         this.model = model.strip();
@@ -43,11 +50,19 @@ class ModelClient {
     }
 
     JsonNode complete(String system, Object input, String unavailableMessage) {
+        return complete(client, system, input, unavailableMessage);
+    }
+
+    JsonNode completeFast(String system, Object input, String unavailableMessage) {
+        return complete(fastClient, system, input, unavailableMessage);
+    }
+
+    private JsonNode complete(RestClient target, String system, Object input, String unavailableMessage) {
         requireConfigured(unavailableMessage);
         try {
             var messages = List.of(new Message("system", system),
                     new Message("user", json.writeValueAsString(input)));
-            JsonNode envelope = client.post().uri(endpoint).headers(headers -> headers.setBearerAuth(key))
+            JsonNode envelope = target.post().uri(endpoint).headers(headers -> headers.setBearerAuth(key))
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("model", model, "messages", messages, "stream", false))
                     .retrieve().body(JsonNode.class);

@@ -1,10 +1,10 @@
 package com.momentsync.user;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.user.UserProfileService.CurrentProfile;
 import com.momentsync.user.UserProfileService.PublicProfile;
 import com.momentsync.web.ApiResponse;
+import com.momentsync.web.StrictJsonBody;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -27,7 +27,8 @@ class UserProfileController {
     }
 
     @PutMapping("/api/users/me/profile")
-    ApiResponse<CurrentProfile> replace(@RequestBody JsonNode body) {
+    ApiResponse<CurrentProfile> replace(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         return ApiResponse.success(profiles.replace(currentUser.requireUserId(), ProfileRequest.from(body)));
     }
 

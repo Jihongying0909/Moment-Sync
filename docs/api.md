@@ -79,6 +79,140 @@ JSON 请求体须为单个完整文档；拼接多个 JSON 文档或附加非空
 | 内容下架 | PATCH | `/api/admin/posts/{id}/status` | 管理员 | 可联调 |
 | 后台基础统计 | GET | `/api/admin/statistics` | 管理员 | 可联调 |
 
+## 拾光助手
+
+拾光助手的当季寻景和明信片寄语服务于小程序。前端已按这些字段调用，后端按契约为准。当前状态为可联调。
+
+两个接口都返回 `source`，值为 `LLM` 或 `FALLBACK`。模型未配置、超时或返回异常时，接口仍返回 HTTP 200 和本地结果；参数、身份和资源错误使用统一错误码。
+
+POST 请求使用 `Content-Type: application/json`，请求体为单个 JSON 文档。
+
+| 功能 | 方法 | 路径 | 权限 |
+| --- | --- | --- | --- |
+| 当季寻景推荐 | POST | `/api/agent/scenery/season-recommend` | 需登录 |
+| 明信片寄语 | POST | `/api/agent/scenery/blessing` | 需登录 |
+
+### 当季寻景推荐
+
+`POST /api/agent/scenery/season-recommend`，需登录。
+
+请求字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `campus` | 字符串 | 是 | `YUEHAI` 或 `LIHU` |
+| `month` | 整数 | 是 | `1` 到 `12` |
+| `question` | 字符串 | 否 | 用户的原问题，最多 500 字 |
+
+```json
+{
+  "campus": "YUEHAI",
+  "month": 12,
+  "question": "这个月深大哪里最出片？"
+}
+```
+
+成功响应：
+
+```json
+{
+  "reply": "12 月的杜鹃山落羽杉正红，傍晚侧逆光最出片。",
+  "spotIds": ["3", "10"],
+  "spots": [
+    {
+      "id": "3",
+      "code": "SZU-YH-03",
+      "name": "杜鹃山落羽杉",
+      "campus": "YUEHAI",
+      "locationHint": "杜鹃山坡与湖畔",
+      "category": "FLORA",
+      "bloomMonths": [12, 1, 2],
+      "stampLabel": "杉红",
+      "mapX": 55.0,
+      "mapY": 64.0,
+      "coverUrl": "/uploads/scenery/szu-yh-03.webp",
+      "description": "十二月冬季限定焦糖红杉，倒映在湖畔构成深大独有的冬日油画。",
+      "photoTip": "12 月傍晚 16:30 侧逆光拍摄，红杉色彩最饱和通透。"
+    }
+  ],
+  "source": "LLM"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `reply` | 给用户看的一段推荐语 |
+| `spotIds` | 推荐点位 ID，顺序与 `spots` 一致 |
+| `spots` | 推荐点位，1 到 3 个 |
+| `source` | `LLM` 或 `FALLBACK` |
+
+`spots` 里的点位字段与风物列表保持一致，至少包含 `id`、`name`、`campus`、`photoTip`。前端卡片使用 `id`、`name`、`campus` 和 `photoTip`，其余字段用于后续跳转和展示。
+
+推荐规则：
+
+- 先按校区和月份选当季点位，不足 3 个时用同校区全年点位补足，不跨校区。
+- 没有可用点位时，`spots` 和 `spotIds` 返回 `[]`，`reply` 说明本月该校区暂无当季风物。
+- 模型返回不存在的点位、重复 ID 或空推荐语时，整体改用本地结果。
+
+错误码：
+
+| HTTP 状态 / 业务码 | 场景 |
+| --- | --- |
+| `400 / 40001` | `campus` 不是 `YUEHAI` 或 `LIHU`，`month` 不在 1 到 12，或 `question` 超长 |
+| `401 / 40101` | 缺少有效登录身份 |
+| `503 / 50301` | 数据库等基础服务暂不可用。模型不可用不属于此类，仍返回 200 和 `FALLBACK` |
+
+### 明信片寄语
+
+`POST /api/agent/scenery/blessing`，需登录。
+
+请求字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `spotId` | 字符串 | 是 | 风物点位 ID |
+| `draftText` | 字符串 | 否 | 用户已写的草稿，最多 120 字 |
+
+```json
+{
+  "spotId": "3",
+  "draftText": "今天拍了红杉很好看"
+}
+```
+
+成功响应：
+
+```json
+{
+  "suggestions": [
+    "十二月的深圳没有雪，但杜鹃山的落羽杉替冬天红了。",
+    "把这一抹焦糖色的暖阳，夹进你的岁末手账。",
+    "落羽杉倒映在水里，像一封写给十二月的慢信。"
+  ],
+  "source": "FALLBACK"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `suggestions` | 3 条寄语，每条最多 120 字 |
+| `source` | `LLM` 或 `FALLBACK` |
+
+生成规则：
+
+- 模型返回 3 条有效寄语时，`source` 为 `LLM`。
+- 模型返回不足 3 条时，用该点位自带寄语补齐。只要混入本地内容，`source` 为 `FALLBACK`。
+- 模型未配置、超时或返回非法内容时，直接返回该点位的 3 条本地寄语。
+
+错误码：
+
+| HTTP 状态 / 业务码 | 场景 |
+| --- | --- |
+| `400 / 40001` | `spotId` 不是有效 ID，或 `draftText` 超过 120 字 |
+| `401 / 40101` | 缺少有效登录身份 |
+| `404 / 40401` | 风物点位不存在 |
+| `503 / 50301` | 数据库等基础服务暂不可用。模型不可用仍返回 200 和 `FALLBACK` |
+
 ## 账号与登录接口
 
 ### 普通用户登录与管理员登录
@@ -292,9 +426,11 @@ Authorization: Bearer <JWT>
 
 ## 管理后台接口
 
-五个接口都需要 `Authorization: Bearer <token>`，且调用者当前必须是启用的管理员（`ACTIVE`、`ADMIN`）。
+以下接口都需要 `Authorization: Bearer <token>`，且调用者当前必须是启用的管理员（`ACTIVE`、`ADMIN`）。
 
 成功统一返回 HTTP `200` 和 `ApiResponse<T>`。ID 在响应中使用字符串，路径中的 `id` 为正整数。所有接口共用下列错误。
+
+运营日报、运营问答和举报 AI 建议为 Week 3 新增接口，当前状态为可联调。
 
 | HTTP 状态 | 业务错误码 | 场景 |
 | --- | --- | --- |
@@ -504,6 +640,137 @@ GET /api/admin/statistics
 
 下架操作不影响这三个统计值。鉴权和服务端错误见本节共用错误码。
 
+### 运营日报
+
+`GET /api/admin/agent/daily-brief`
+
+无请求参数和请求体。每次请求都按当前数据重新生成，不使用缓存。
+
+成功响应：
+
+```json
+{
+  "summary": "今日新增印记 12 条，待处理举报 5 条；近 7 日最活跃的是杜鹃山落羽杉（8 条）。",
+  "stats": {
+    "todayPosts": 12,
+    "pendingReports": 5,
+    "activeSpots": [
+      { "id": "3", "name": "杜鹃山落羽杉", "postCount": 8 }
+    ]
+  },
+  "generatedAt": "2026-12-08 21:00:00",
+  "source": "LLM"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `summary` | 给管理员看的今日摘要，前端直接展示 |
+| `todayPosts` | 今日新增并已发布的印记数 |
+| `pendingReports` | 当前待处理举报数 |
+| `activeSpots` | 近 7 日发布印记最多的风物点位，最多 3 个 |
+| `generatedAt` | 本次统计的生成时间 |
+| `source` | `LLM` 或 `FALLBACK` |
+
+`activeSpots` 每项包含 `id`、`name` 和 `postCount`。没有活跃点位时返回 `[]`。统计数字按当前数据计算。
+
+模型不可用时，`summary` 返回固定摘要，`source` 为 `FALLBACK`。
+
+错误码：
+
+| HTTP 状态 / 业务码 | 场景 |
+| --- | --- |
+| `401 / 40101` | 缺少有效登录身份 |
+| `403 / 40301` | 当前账号不是管理员 |
+| `503 / 50301` | 数据库等基础服务暂不可用。模型不可用仍返回 200 和 `FALLBACK` |
+
+### 运营问答
+
+`POST /api/admin/agent/query`
+
+请求字段：
+
+| 字段 | 类型 | 必填 | 说明 |
+| --- | --- | --- | --- |
+| `question` | 字符串 | 是 | 管理员的问题，去除首尾空白后 1 到 500 字 |
+
+```json
+{
+  "question": "今天举报最多的是哪类内容？"
+}
+```
+
+成功响应：
+
+```json
+{
+  "summary": "今天举报最多的是评论类内容，共 8 条；其中 3 条命中高风险关键词，建议优先人工复核。",
+  "source": "FALLBACK"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `summary` | 给管理员看的回答，前端直接展示 |
+| `source` | `LLM` 或 `FALLBACK` |
+
+可回答的范围限于运营数据：今日印记、待处理举报、近 7 日活跃风物和举报概况。超出范围时，`summary` 说明只能回答运营数据。
+
+模型不可用时，按问题里的关键词返回对应统计摘要；没有命中关键词时返回通用日报摘要。`source` 为 `FALLBACK`。
+
+错误码：
+
+| HTTP 状态 / 业务码 | 场景 |
+| --- | --- |
+| `400 / 40001` | `question` 缺失、全空白或超过 500 字 |
+| `401 / 40101` | 缺少有效登录身份 |
+| `403 / 40301` | 当前账号不是管理员 |
+| `503 / 50301` | 数据库等基础服务暂不可用。模型不可用仍返回 200 和 `FALLBACK` |
+
+### 举报 AI 建议
+
+`POST /api/admin/reports/{reportId}/ai-suggest`
+
+无请求体。举报记录存在即可查询，不限当前状态，建议只读，不会改变举报状态、下架内容或通知用户。
+
+成功响应：
+
+```json
+{
+  "riskLevel": "HIGH",
+  "suggestion": "内容命中隐私泄露关键词，建议下架该印记并保留举报记录。",
+  "recommendedAction": "OFFLINE",
+  "source": "FALLBACK"
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `riskLevel` | `LOW`、`MEDIUM` 或 `HIGH` |
+| `suggestion` | 给管理员看的处理建议 |
+| `recommendedAction` | 建议动作，仅作展示，不会自动执行 |
+| `source` | `LLM` 或 `FALLBACK` |
+
+`recommendedAction` 的取值：
+
+| 值 | 含义 |
+| --- | --- |
+| `OFFLINE` | 建议下架印记 |
+| `DELETE_COMMENT` | 建议删除评论 |
+| `REJECT` | 建议驳回举报 |
+| `NONE` | 信息不足，建议人工复核 |
+
+模型不可用时，按举报对象和关键词给出固定建议。命中违法、色情、暴力或隐私泄露时给 `HIGH`；命中广告、辱骂或引战时给 `MEDIUM`；其他情况给 `LOW` 和 `NONE`。
+
+错误码：
+
+| HTTP 状态 / 业务码 | 场景 |
+| --- | --- |
+| `401 / 40101` | 缺少有效登录身份 |
+| `403 / 40301` | 当前账号不是管理员 |
+| `404 / 40401` | 举报不存在 |
+| `503 / 50301` | 数据库等基础服务暂不可用。模型不可用仍返回 200 和 `FALLBACK` |
+
 ## 第二周新增与扩展接口契约大纲
 
 > 各后端模块负责人在开发对应模块时，直接在本节对应子表下方按末尾《单个接口记录模板》补充请求/响应示例，保持路径前缀与枚举统一。所有 `BIGINT` ID 一律使用字符串传输。
@@ -542,7 +809,7 @@ GET /api/admin/statistics
 {"oldPassword":"old-password","newPassword":"new-password"}
 ```
 
-两个字段必须为字符串。原密码非空且最多 72 个 UTF-8 字节；新密码同注册的 8 字符/72 字节限制。成功响应 `{"code":0,"message":"success","data":null}`，客户端清除旧令牌并重新登录。校验原密码后，在同一事务中按原哈希条件更新密码并递增版本，所有旧令牌返回 `401/40101`。原密码错误同样返回 `401/40101`；并发凭据变化返回 `409/40901`，请重新登录重试。输入错误 `400/40001`，禁用账号 `403/40302`。
+两个字段必须为字符串。原密码非空且最多 72 个 UTF-8 字节；普通登录、管理员登录及改密均要求密码为有效 Unicode 文本，不会替换、裁剪或归一化密码。新密码同注册的 8 字符/72 字节限制。成功响应 `{"code":0,"message":"success","data":null}`，客户端清除旧令牌并重新登录。校验原密码后，在同一事务中按原哈希条件更新密码并递增版本，所有旧令牌返回 `401/40101`。原密码错误返回 `400/40002`，保留当前登录并提示重试；并发凭据变化返回 `409/40901`，请重新登录重试。输入错误 `400/40001`，禁用账号 `403/40302`。
 
 #### 完整替换资料与兴趣
 
@@ -687,7 +954,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | DELETE `/{id}/members/{userId}` | 无 | null；群主移出其他成员，支持移出禁用账号；移出自己应使用退群接口 |
 | GET `/{id}/messages` | `beforeId` 可选、`pageSize=20`（1–50） | `{items,hasMore,nextBeforeId}`，按消息 ID 倒序；有下一页时把 `nextBeforeId` 原样传入 `beforeId` |
 | POST `/{id}/messages` | `{"messageType":"TEXT","content":"你好"}` | 新消息；非空白且最多 2000 Unicode 字符 |
-| POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，须已真实上传；不请求外部 URL |
+| POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，发送时按图片下载接口的同一规则确认文件存在且可公开读取。受保护或不存在的图片返回 `404/40401`，不写入聊天记录；不请求外部 URL |
 | POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 分享当前账号可读的印记。无权分享时返回 `403/40301`，不写消息 |
 | PUT `/{id}/messages` | `{"lastReadMessageId":"123"}` | `{lastReadMessageId,unreadCount}`；必须为本会话、本轮成员期间的真实消息，单调递增 |
 
@@ -792,7 +1059,7 @@ AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重
 
 `REACTION` 显式保留 V2 演示数据的旧事件，不改写存量通知。其他业务的通知生产者由各自模块接入，本批只接入关注、好友申请、接受好友。
 
-`GET /api/notifications/unread-count` 返回 `data:{"count":3}`。`PUT /api/notifications/read-all` 无请求体，返回 `data:{"updatedCount":3,"unreadCount":0}`。一键已读先捕获当前用户最大通知 ID，再只更新该用户 `id<=上界` 的未读记录，捕获后新到的通知保留未读。其他用户的列表、数量、已读状态始终不受影响。接口共享 `401/40101` 与 `403/40302` 认证约定。
+`GET /api/notifications/unread-count` 返回 `data:{"count":3}`。`PUT /api/notifications/read-all` 无请求体，返回 `data:{"updatedCount":3,"unreadCount":0}`。一键已读只更新操作开始读取时已提交且可见的本人未读通知，按这一固定集合分批更新，捕获后新到的通知保留未读。其他用户的列表、数量、已读状态始终不受影响。接口共享 `401/40101` 与 `403/40302` 认证约定。
 
 #### 跨模块通知生产与提交事件
 
@@ -839,6 +1106,10 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 ### 第二周检索、互动与校园社交接口
 
 首页与搜索筛选、评分与回响、同频推荐、时光共振、双人时光线、校园搭子及私聊拉群的请求与响应示例见[陈昂雄模块联调手册](modules/week2-social-cax.md)。招募留言保存在 buddy_message 表。
+
+### 第三周校园风物发现
+
+点位列表与详情、共享风物墙、标记和取消「想去」的筛选参数、可见性及请求响应示例见[风物发现接口联调说明](modules/week3-scenery-cax.md)。
 
 ### 第三周集章、明信片与发帖联动
 
