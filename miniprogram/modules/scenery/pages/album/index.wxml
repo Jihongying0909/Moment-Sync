@@ -192,7 +192,10 @@
           bindtap="onPreviewPostcard"
         />
         <view class="postcard-meta">
-          <view class="postcard-spot">{{item.spotName}}</view>
+          <view class="postcard-head">
+            <view class="postcard-spot">{{item.spotName}}</view>
+            <text wx:if="{{item.statusLabel}}" class="postcard-status {{item.statusClass}}">{{item.statusLabel}}</text>
+          </view>
           <view wx:if="{{item.blessingText}}" class="muted postcard-blessing">{{item.blessingText}}</view>
           <view class="postcard-foot">
             <text class="stamp-seal">{{item.stampLabel}}</text>

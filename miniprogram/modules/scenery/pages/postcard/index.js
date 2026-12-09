@@ -148,7 +148,8 @@ Page({
   onSelectVisibility(event) {
     const visibility = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.visibility;
     if (!visibility || visibility === this.data.visibility) return;
-    this.setData({ visibility });
+    // 切换可见性后清空已保存缓存，避免继续复用旧可见性的明信片记录
+    this.setData({ visibility, savedPostcard: null });
   },
 
   onBlessingInput(event) {
@@ -301,9 +302,13 @@ Page({
   onSavePostcard() {
     if (this.data.saving || this.data.rendering) return;
     return this.ensureSavedPostcard()
-      .then(() => {
+      .then((saved) => {
         if (!this.data.newlyUnlockedStamp && typeof wx !== 'undefined' && wx.showToast) {
-          wx.showToast({ title: '明信片已存档并点亮日戳', icon: 'success' });
+          const pendingPublic = saved && saved.visibility === 'PUBLIC' && saved.status === 'PENDING';
+          wx.showToast({
+            title: pendingPublic ? '已存档，公开展示待审核' : '明信片已存档并点亮日戳',
+            icon: pendingPublic ? 'none' : 'success'
+          });
         }
       })
       .catch((err) => {
