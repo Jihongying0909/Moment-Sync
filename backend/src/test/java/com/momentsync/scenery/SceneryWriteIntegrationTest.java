@@ -189,6 +189,7 @@ class SceneryWriteIntegrationTest {
         assertThat(saved.at("/postcard/spotId").asText()).isEqualTo("1");
         assertThat(saved.at("/postcard/templateCode").asText()).isEqualTo("VERTICAL_STAMP_34");
         assertThat(saved.at("/postcard/visibility").asText()).isEqualTo("PUBLIC");
+        assertThat(saved.at("/postcard/status").asText()).isEqualTo("PENDING");
         assertThat(saved.at("/newlyUnlockedStamp/spotId").asText()).isEqualTo("1");
         assertThat(
                         publish(postBody().put("scenerySpotId", "1"))

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,6 +59,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class SceneryGovernanceIntegrationTest {
     private static final Clock DECEMBER = Clock.fixed(Instant.parse("2026-11-30T16:00:00Z"), ZoneId.of("Asia/Shanghai"));
     private static final String SPOTS = "/api/admin/scenery/spots";
+    private static final String CARDS = "/api/admin/scenery/postcards";
     private static final String FORM = """
             {"name":"测试花园","campus":"LIHU","category":"FLORA","mapX":35.75,"mapY":0,
              "bloomMonths":[3,4],"photoTip":"在桥上拍","coverUrl":"","status":"ACTIVE"}
@@ -191,6 +193,57 @@ class SceneryGovernanceIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_wish WHERE spot_id=?", Integer.class, spot))
                 .isZero();
         assertThatThrownBy(() -> jdbc.update(saveCard, spot)).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    @Transactional
+    void adminListsApprovesAndOfflinesPostcardsWithAudit() throws Exception {
+        jdbc.update("INSERT INTO scenery_postcard(user_id,spot_id,image_url,visibility,status) "
+                + "VALUES(2,3,'/pending.jpg','PUBLIC','PENDING'),(3,3,'/approved.jpg','PUBLIC','APPROVED')");
+        long pending = jdbc.queryForObject(
+                "SELECT id FROM scenery_postcard WHERE image_url='/pending.jpg'", Long.class);
+        long approved = jdbc.queryForObject(
+                "SELECT id FROM scenery_postcard WHERE image_url='/approved.jpg'", Long.class);
+
+        var page = call(get(CARDS).param("status", "PENDING"), 1, 200);
+        assertThat(page.get("total").asInt()).isOne();
+        assertThat(page.at("/items/0/id").asText()).isEqualTo(Long.toString(pending));
+        assertThat(page.at("/items/0/authorNickname").asText()).isNotBlank();
+        assertThat(page.at("/items/0/spotName").asText()).isNotBlank();
+        assertThat(page.at("/items/0/status").asText()).isEqualTo("PENDING");
+
+        var before = call(get("/api/scenery/spots/3/feed?scope=postcards"), 3, 200);
+        assertThat(before.get("items").findValuesAsText("id")).doesNotContain(Long.toString(pending));
+        assertThat(before.get("items").findValuesAsText("id")).contains(Long.toString(approved));
+
+        var reviewed = call(patch(CARDS + "/" + pending + "/status")
+                .content("{\"status\":\"APPROVED\"}"), 1, 200);
+        assertThat(reviewed.get("status").asText()).isEqualTo("APPROVED");
+        var visible = call(get("/api/scenery/spots/3/feed?scope=postcards"), 1, 200);
+        assertThat(visible.get("items").findValuesAsText("id")).contains(Long.toString(pending));
+
+        call(patch(CARDS + "/" + pending + "/status").content("{\"status\":\"OFFLINE\"}"), 1, 200);
+        var hidden = call(get("/api/scenery/spots/3/feed?scope=postcards"), 1, 200);
+        assertThat(hidden.get("items").findValuesAsText("id")).doesNotContain(Long.toString(pending));
+        var mine = call(get("/api/scenery/postcards/mine"), 2, 200);
+        assertThat(mine.get("items").findValuesAsText("id")).contains(Long.toString(pending));
+        assertThat(call(get(CARDS).param("status", "OFFLINE"), 1, 200)
+                .get("items").findValuesAsText("id")).contains(Long.toString(pending));
+        assertThat(jdbc.queryForList("""
+                SELECT action FROM admin_audit_log WHERE target_type='SCENERY_POSTCARD'
+                AND target_id=? AND admin_id=1 ORDER BY id
+                """, String.class, Long.toString(pending)))
+                .containsExactly("SCENERY_POSTCARD_APPROVE", "SCENERY_POSTCARD_OFFLINE");
+    }
+
+    @Test
+    @Transactional
+    void rejectsInvalidPostcardReviewRequests() throws Exception {
+        call(get(CARDS), 2, 403);
+        call(get(CARDS).param("status", "BOGUS"), 1, 400);
+        call(get(CARDS).param("status", "PENDING", "APPROVED"), 1, 400);
+        call(patch(CARDS + "/1/status").content("{\"status\":\"PENDING\"}"), 1, 400);
+        call(patch(CARDS + "/999999/status").content("{\"status\":\"APPROVED\"}"), 1, 404);
     }
 
     @Test

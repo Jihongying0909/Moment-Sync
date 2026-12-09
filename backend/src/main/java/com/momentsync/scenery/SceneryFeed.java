@@ -26,6 +26,7 @@ class SceneryFeed {
             """ + PostVisibility.FOR_VIEWER;
     private static final String CARDS = """
             SELECT 'POSTCARD' AS kind,c.id,c.created_at FROM scenery_postcard c WHERE c.spot_id=:spot
+              AND (c.user_id=:viewer OR (c.visibility='PUBLIC' AND c.status='APPROVED'))
             """;
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -57,7 +58,7 @@ class SceneryFeed {
     FeedPage page(long viewer, long spotId, String scope, PageRequest page) {
         String query = switch (scope) {
             case "public" -> POSTS;
-            case "postcards" -> CARDS + " AND (c.visibility='PUBLIC' OR c.user_id=:viewer)";
+            case "postcards" -> CARDS;
             case "mine" -> POSTS + " AND p.user_id=:viewer UNION ALL " + CARDS + " AND c.user_id=:viewer";
             default -> throw ApiException.invalid("scope 须为 mine、public 或 postcards");
         };
@@ -79,7 +80,8 @@ class SceneryFeed {
         if (!cardIds.isEmpty()) {
             jdbc.query("""
                     SELECT c.*,u.nickname,u.avatar_url FROM scenery_postcard c JOIN `user` u ON u.id=c.user_id
-                    WHERE c.id IN (:ids) AND c.spot_id=:spot AND (c.user_id=:viewer OR c.visibility='PUBLIC')
+                    WHERE c.id IN (:ids) AND c.spot_id=:spot
+                      AND (c.user_id=:viewer OR (c.visibility='PUBLIC' AND c.status='APPROVED'))
                     """, params.addValue("ids", cardIds), (RowCallbackHandler) rs -> {
                 var key = new Key("POSTCARD", rs.getLong("id"));
                 var blessing = rs.getString("blessing_text");
