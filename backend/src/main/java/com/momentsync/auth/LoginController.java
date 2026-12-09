@@ -1,7 +1,7 @@
 package com.momentsync.auth;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.web.ApiResponse;
+import com.momentsync.web.StrictJsonBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,26 +15,14 @@ class LoginController {
     }
 
     @PostMapping("/api/auth/login")
-    ApiResponse<LoginResponse> login(@RequestBody LoginRequest request) {
-        return ApiResponse.success(login.login(request.usernameText(), request.passwordText()));
+    ApiResponse<LoginResponse> login(@RequestBody StrictJsonBody request) {
+        var body = request.value();
+        return ApiResponse.success(login.login(body.path("username").textValue(), body.path("password").textValue()));
     }
 
     @PostMapping("/api/admin/auth/login")
-    ApiResponse<LoginResponse> adminLogin(@RequestBody LoginRequest request) {
-        return ApiResponse.success(login.adminLogin(request.usernameText(), request.passwordText()));
-    }
-
-    record LoginRequest(JsonNode username, JsonNode password) {
-        String usernameText() {
-            return text(username);
-        }
-
-        String passwordText() {
-            return text(password);
-        }
-
-        private static String text(JsonNode value) {
-            return value == null ? null : value.textValue();
-        }
+    ApiResponse<LoginResponse> adminLogin(@RequestBody StrictJsonBody request) {
+        var body = request.value();
+        return ApiResponse.success(login.adminLogin(body.path("username").textValue(), body.path("password").textValue()));
     }
 }

@@ -2,7 +2,7 @@ package com.momentsync.chat;
 
 import java.util.List;
 import java.util.Optional;
-import com.momentsync.media.ImageStorage;
+import com.momentsync.media.PublicImages;
 import com.momentsync.web.ApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,15 +18,18 @@ public class ChatMessages {
     private final ChatRepository repository;
     private final ChatAccess access;
     private final ChatRendering rendering;
-    private final ImageStorage images;
+    private final ChatSceneryPostcards postcards;
+    private final PublicImages images;
     private final String imageBase;
     private final ApplicationEventPublisher events;
 
-    public ChatMessages(ChatRepository repository, ChatAccess access, ChatRendering rendering, ImageStorage images,
+    public ChatMessages(ChatRepository repository, ChatAccess access, ChatRendering rendering,
+            ChatSceneryPostcards postcards, PublicImages images,
             @Value("${moment.media.public-base-url:http://localhost:8080}") String imageBase, ApplicationEventPublisher events) {
         this.repository = repository;
         this.access = access;
         this.rendering = rendering;
+        this.postcards = postcards;
         this.images = images;
         this.imageBase = imageBase.replaceAll("/+$", "");
         this.events = events;
@@ -34,7 +37,7 @@ public class ChatMessages {
 
     @Transactional
     public ChatMessage send(long sender, long conversationId, SendChatMessage command) {
-        if (command == null || command.messageType() == null) throw ApiException.invalid("messageType 必须为 TEXT、IMAGE 或 POST_CARD");
+        if (command == null || command.messageType() == null) throw ApiException.invalid("缺少消息类型");
         var conversation = access.mutation(sender, conversationId, List.of());
         access.requireWritableLocked(sender, conversation);
         String content = validateContent(sender, command);
@@ -112,12 +115,13 @@ public class ChatMessages {
                 yield content;
             }
             case "IMAGE" -> imageReference(content);
+            case "POSTCARD" -> postcards.snapshot(sender, content);
             case "POST_CARD" -> {
                 if (command.refPostId() == null) throw ApiException.invalid("POST_CARD 必须提供 refPostId");
                 rendering.requireShareable(sender, command.refPostId());
                 yield "";
             }
-            default -> throw ApiException.invalid("messageType 必须为 TEXT、IMAGE 或 POST_CARD");
+            default -> throw ApiException.invalid("messageType 必须为 TEXT、IMAGE、POST_CARD 或 POSTCARD");
         };
     }
 
@@ -128,7 +132,7 @@ public class ChatMessages {
         else if (content.startsWith(imageBase + IMAGE_PATH)) prefix = imageBase + IMAGE_PATH;
         else throw ApiException.invalid("仅可发送本站已上传的图片");
         String name = content.substring(prefix.length());
-        images.find(name);
+        images.requireReadable(name);
         return imageBase + IMAGE_PATH + name;
     }
 }

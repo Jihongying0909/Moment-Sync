@@ -6,7 +6,8 @@ public enum NotificationType {
     RATING(NotificationCategory.INTERACTION), RESONATE(NotificationCategory.INTERACTION), WARM(NotificationCategory.INTERACTION),
     FUNNY(NotificationCategory.INTERACTION), CHEER(NotificationCategory.INTERACTION), FAVORITE(NotificationCategory.INTERACTION),
     REACTION(NotificationCategory.INTERACTION),
-    REPORT_RESOLVED(NotificationCategory.SYSTEM), CAPSULE_UNLOCKED(NotificationCategory.SYSTEM);
+    REPORT_RESOLVED(NotificationCategory.SYSTEM), CAPSULE_UNLOCKED(NotificationCategory.SYSTEM),
+    SCENERY_BLOOM(NotificationCategory.SYSTEM);
 
     private final NotificationCategory category;
 

@@ -22,7 +22,7 @@ Moment Sync（拾光同频）第三周「校园风物集章册 & 实拍明信片
       - szu-lh-01.webp ~ szu-lh-08.webp（丽湖 8 处风物钢笔速写淡彩封面图，512x512）
 
 推荐接入顺序（降低联调风险）：
-1. 先备份数据库，再执行 database/week3_scenery_migration_and_seed.sql。
+1. 第二周库先执行 database/week3_scenery_migration_and_seed.sql，再在同一库执行 database/migrate_week3_scenery_references.sql。已经初始化过第三周点位的库只执行后者，保留现有点位数据。执行前先备份。
 2. 将 uploads/scenery/ 整目录复制到后端 UPLOAD_DIR/scenery/，确认浏览器能访问 /uploads/scenery/map-yuehai.jpg。
 3. 将 data/szu_campus_knowledge_pack.json 作为开发期本地知识源，不要打进小程序主包。
 4. 将 miniprogram/utils/sketchStamp.js 复制到正式仓库后，用真机分别验证相册图、拍照临时图和后端远程图。

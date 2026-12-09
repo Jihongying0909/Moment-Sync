@@ -809,7 +809,7 @@ GET /api/admin/statistics
 {"oldPassword":"old-password","newPassword":"new-password"}
 ```
 
-两个字段必须为字符串。原密码非空且最多 72 个 UTF-8 字节；新密码同注册的 8 字符/72 字节限制。成功响应 `{"code":0,"message":"success","data":null}`，客户端清除旧令牌并重新登录。校验原密码后，在同一事务中按原哈希条件更新密码并递增版本，所有旧令牌返回 `401/40101`。原密码错误同样返回 `401/40101`；并发凭据变化返回 `409/40901`，请重新登录重试。输入错误 `400/40001`，禁用账号 `403/40302`。
+两个字段必须为字符串。原密码非空且最多 72 个 UTF-8 字节；普通登录、管理员登录及改密均要求密码为有效 Unicode 文本，不会替换、裁剪或归一化密码。新密码同注册的 8 字符/72 字节限制。成功响应 `{"code":0,"message":"success","data":null}`，客户端清除旧令牌并重新登录。校验原密码后，在同一事务中按原哈希条件更新密码并递增版本，所有旧令牌返回 `401/40101`。原密码错误返回 `400/40002`，保留当前登录并提示重试；并发凭据变化返回 `409/40901`，请重新登录重试。输入错误 `400/40001`，禁用账号 `403/40302`。
 
 #### 完整替换资料与兴趣
 
@@ -954,7 +954,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | DELETE `/{id}/members/{userId}` | 无 | null；群主移出其他成员，支持移出禁用账号；移出自己应使用退群接口 |
 | GET `/{id}/messages` | `beforeId` 可选、`pageSize=20`（1–50） | `{items,hasMore,nextBeforeId}`，按消息 ID 倒序；有下一页时把 `nextBeforeId` 原样传入 `beforeId` |
 | POST `/{id}/messages` | `{"messageType":"TEXT","content":"你好"}` | 新消息；非空白且最多 2000 Unicode 字符 |
-| POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，须已真实上传；不请求外部 URL |
+| POST `/{id}/messages` | `{"messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<uuid>.png"}` | 新消息；最多 500 字符，只接受本站配置的公共图片地址或 `/api/files/images/<uuid>.png`，发送时按图片下载接口的同一规则确认文件存在且可公开读取。受保护或不存在的图片返回 `404/40401`，不写入聊天记录；不请求外部 URL |
 | POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 分享当前账号可读的印记。无权分享时返回 `403/40301`，不写消息 |
 | PUT `/{id}/messages` | `{"lastReadMessageId":"123"}` | `{lastReadMessageId,unreadCount}`；必须为本会话、本轮成员期间的真实消息，单调递增 |
 
@@ -1059,7 +1059,7 @@ AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重
 
 `REACTION` 显式保留 V2 演示数据的旧事件，不改写存量通知。其他业务的通知生产者由各自模块接入，本批只接入关注、好友申请、接受好友。
 
-`GET /api/notifications/unread-count` 返回 `data:{"count":3}`。`PUT /api/notifications/read-all` 无请求体，返回 `data:{"updatedCount":3,"unreadCount":0}`。一键已读先捕获当前用户最大通知 ID，再只更新该用户 `id<=上界` 的未读记录，捕获后新到的通知保留未读。其他用户的列表、数量、已读状态始终不受影响。接口共享 `401/40101` 与 `403/40302` 认证约定。
+`GET /api/notifications/unread-count` 返回 `data:{"count":3}`。`PUT /api/notifications/read-all` 无请求体，返回 `data:{"updatedCount":3,"unreadCount":0}`。一键已读只更新操作开始读取时已提交且可见的本人未读通知，按这一固定集合分批更新，捕获后新到的通知保留未读。其他用户的列表、数量、已读状态始终不受影响。接口共享 `401/40101` 与 `403/40302` 认证约定。
 
 #### 跨模块通知生产与提交事件
 
