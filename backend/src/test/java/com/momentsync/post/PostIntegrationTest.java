@@ -79,6 +79,9 @@ class PostIntegrationTest {
         assertThat(created.get("id").isTextual()).isTrue();
         assertThat(created.get("createdAt").asText()).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
         String id = created.get("id").asText();
+        // The creation-only event is not replayed by detail, home or search reads.
+        assertThat(created.get("newlyUnlockedStamp").isNull()).isTrue();
+        ((ObjectNode) created).remove("newlyUnlockedStamp");
         assertThat(data(detail(id))).isEqualTo(created);
         assertThat(data(mvc.perform(get("/api/posts").header("Authorization", bearer())))
                 .get("items").get(0)).isEqualTo(created);

@@ -1110,3 +1110,15 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 ### 第三周校园风物发现
 
 点位列表与详情、共享风物墙、标记和取消「想去」的筛选参数、可见性及请求响应示例见[风物发现接口联调说明](modules/week3-scenery-cax.md)。
+
+### 第三周集章、明信片与发帖联动
+
+详细请求、响应、错误码和联调边界见[廖子豪 Week 3 接口说明](modules/week3-stamp-postcard-lzh.md)。
+
+| 功能 | 方法 | 路径 | 权限 |
+| --- | --- | --- | --- |
+| 发布印记关联风物、首次集章 | POST | `/api/posts`（新增 `scenerySpotId`，保持 `data.id`） | 需登录 |
+| 明信片保存与首次集章 | POST | `/api/scenery/postcards` | 需登录 |
+| 本人明信片分页 | GET | `/api/scenery/postcards/mine?page=1&size=20` | 需登录，仅本人 |
+
+本轮保留 `PUBLIC/PRIVATE` 记录可见性契约；图片 URL 的私密访问保护暂缓，不能据此声明私密图片已受保护。

@@ -19,7 +19,8 @@ record CreatePostRequest(
         LocalDate eventDate,
         String visibility,
         Long circleId,
-        LocalDateTime unlockAt) {
+        LocalDateTime unlockAt,
+        Long scenerySpotId) {
     record Media(String type, String url, int sortOrder) {}
 
     static CreatePostRequest from(JsonNode body) {
@@ -58,7 +59,13 @@ record CreatePostRequest(
                 date == null ? null : Inputs.date(date),
                 Inputs.visibility(body),
                 Inputs.id(body, "circleId"),
-                unlock == null ? null : Inputs.time(unlock));
+                unlock == null ? null : Inputs.time(unlock),
+                scenerySpotId(body));
+    }
+
+    private static Long scenerySpotId(JsonNode body) {
+        if (!body.hasNonNull("scenerySpotId")) return null;
+        return Inputs.id(Inputs.text(body, "scenerySpotId", 19, true));
     }
 
     static String url(String s) {
