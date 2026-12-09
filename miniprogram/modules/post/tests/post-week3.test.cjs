@@ -58,7 +58,10 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   const api = {
     loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
     loadCircles: () => Promise.resolve([]),
-    listScenerySpots: () => Promise.resolve([{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]),
+    listScenerySpots: () => Promise.resolve({
+      totalCount: 1, unlockedCount: 0,
+      items: [{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]
+    }),
     uploadMedia: () => Promise.resolve({ url: 'https://cdn.test/a.jpg' }),
     createPost: payload => { postedPayload = payload; return Promise.resolve(created); },
     openHome: () => {}
@@ -70,6 +73,14 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.scenerySpotId, '3');
   assert.equal(page.data.campusLocation, '杜鹃山');
   assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].value, '3');
+  assert.equal(page.data.spotIndex, 0);
+
+  // picker 返回的是选中项索引（字符串），不是点位 ID。
+  page.setData({ scenerySpotId: '', scenerySpotName: '' });
+  page.onScenerySpotChange({ detail: { value: '0' } });
+  assert.equal(page.data.scenerySpotId, '3');
+  assert.equal(page.data.scenerySpotName, '杜鹃山落羽杉');
 
   page.setData({ title: '落日', content: '很美', media: [], status: 'idle' });
   page.onSubmit();
@@ -236,6 +247,19 @@ test('media picker rejects a selection above the nine item limit', () => {
   instance.choose();
   assert.equal(events.length, 1);
   assert.match(events[0].detail.message, /最多只能选9张/);
+  assert.equal(instance.data.items.length, 3);
+});
+
+test('video size limit matches backend 50MB (not 100MB)', () => {
+  assert.equal(model.LIMITS.videoMb, 50);
+  const { instance, events, wx } = mountMediaPicker();
+  assert.equal(instance.data.videoSizeMb, 50);
+  wx._selection = [
+    { tempFilePath: 'big.mp4', mediaType: 'video', size: 51 * 1024 * 1024 }
+  ];
+  instance.choose();
+  assert.equal(events.length, 1);
+  assert.match(events[0].detail.message, /视频不能超过 50MB/);
   assert.equal(instance.data.items.length, 3);
 });
 

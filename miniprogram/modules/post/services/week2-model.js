@@ -6,7 +6,7 @@ var base = require('./post-model');
 var LIMITS = {
   imageCount: 9,
   imageMb: 10,
-  videoMb: 100,
+  videoMb: 50,
   ratingMin: 1,
   ratingMax: 5,
   reportReason: 200

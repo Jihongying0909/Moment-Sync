@@ -18,8 +18,11 @@ function blankDraft() {
 }
 
 // 把风物服务返回的归一化点位压成选择器可用的轻量选项，ID 一律字符串。
+// scenery.listSpots() 归一化后是 {items, totalCount, ...} 对象，兼容旧数组入参。
 function toSpotOptions(list) {
-  var source = Array.isArray(list) ? list : [];
+  var source = Array.isArray(list) ? list
+    : (list && Array.isArray(list.items)) ? list.items
+    : [];
   return source.map(function (item) {
     var id = String((item && (item.id || item.spotId)) || '');
     return {
@@ -51,7 +54,7 @@ Page({
     // 第三周：风物打卡联动
     sceneryCampuses: SCENERY_CAMPUSES,
     sceneryCampus: 'YUEHAI',
-    scenerySpotId: '', scenerySpotName: '',
+    scenerySpotId: '', scenerySpotName: '', spotIndex: 0,
     spotOptions: [], spotOptionsLoaded: false, spotError: '',
     stampVisible: false, unlockedStamp: null,
     configError: '', error: '', status: 'idle',
@@ -94,7 +97,12 @@ Page({
     this.setData({ spotError: '' });
     return api.listScenerySpots({ campus: campus }).then(function (list) {
       if (generation !== self._generation) return;
-      self.setData({ spotOptions: toSpotOptions(list), spotOptionsLoaded: true });
+      var options = toSpotOptions(list);
+      var index = 0;
+      for (var i = 0; i < options.length; i += 1) {
+        if (options[i].value === self.data.scenerySpotId) { index = i; break; }
+      }
+      self.setData({ spotOptions: options, spotIndex: index, spotOptionsLoaded: true });
     }).catch(function (error) {
       if (generation !== self._generation) return;
       self.setData({ spotError: error.message || '风物点位加载失败', spotOptionsLoaded: true });
@@ -108,25 +116,23 @@ Page({
     var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
     var campus = value === 'LIHU' ? 'LIHU' : 'YUEHAI';
     // 切校区清空已选点位，避免跨校区残留错误关联。
-    this.setData({ sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '' });
+    this.setData({ sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
     return this.loadSpotOptions();
   },
 
   onScenerySpotChange: function (event) {
     if (this.data.mode === 'edit') return;
-    var value = String((event && event.detail && event.detail.value) || '');
+    var index = Number((event && event.detail && event.detail.value) || 0);
     var list = this.data.spotOptions || [];
-    var selected = null;
-    for (var i = 0; i < list.length; i += 1) {
-      if (String(list[i].value) === value) { selected = list[i]; break; }
-    }
-    if (!selected) {
-      this.setData({ scenerySpotId: '', scenerySpotName: '' });
+    var selected = list[index];
+    if (!selected || !selected.value) {
+      this.setData({ scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
       return;
     }
     this.setData({
       scenerySpotId: selected.value,
       scenerySpotName: selected.label,
+      spotIndex: index,
       // 预填拍摄地点但不覆盖用户手动填写的更具体地址。
       campusLocation: this.data.campusLocation || selected.label
     });
@@ -134,7 +140,7 @@ Page({
 
   onClearScenerySpot: function () {
     if (this.data.mode === 'edit') return;
-    this.setData({ scenerySpotId: '', scenerySpotName: '' });
+    this.setData({ scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
   },
 
   onCloseStampModal: function () {

@@ -68,7 +68,7 @@
           bindtap="onSceneryCampusChange"
         >{{item.label}}</button>
       </view>
-      <picker range="{{spotOptions}}" range-key="label" value="{{scenerySpotId}}" bindchange="onScenerySpotChange" disabled="{{submitting || mode === 'edit'}}">
+      <picker range="{{spotOptions}}" range-key="label" value="{{spotIndex}}" bindchange="onScenerySpotChange" disabled="{{submitting || mode === 'edit'}}">
         <view class="picker-value">{{scenerySpotName || (spotOptionsLoaded ? '不关联风物点位' : '正在读取风物点位…')}}</view>
       </picker>
       <view wx:if="{{spotError}}" class="muted scenery-error">{{spotError}}</view>

@@ -23,12 +23,20 @@
 | 已实现功能（第一 / 二周） | 本次改动 | 兼容性处理 | 需要谁确认 |
 | --- | --- | --- | --- |
 | 第一周发布页基础发帖、单图上传；第二周多媒体发布、草稿箱、可见性 / 胶囊 / 润色 | 发布页新增风物点位预填、选择器、草稿字段与 `scenerySpotId` 请求字段 | 老草稿无新字段时按空串恢复；风物接口失败只报错不阻断发布；编辑模式保持原 `PUT` 流程 | 廖子豪（后端字段与首次点亮响应） |
-| 第二周 `media-picker` 的 9 媒体上限、底部「移除 / 上移 / 下移」按钮 | 删除底部按钮，改为右上角 × 删除；排序只保留长按拖动；`chooseMedia` 改为一次多选 | 保留 `multi=false` 时 `{path,size}` 单图事件和 `multi=true` 的 `media` 数组；仍校验图片 10MB / 视频 100MB；已删 `moveUp/moveDown`，无兼容入口 | 江可妮自检 + UI 真机走查（交互变化） |
+| 第二周 `media-picker` 的 9 媒体上限、底部「移除 / 上移 / 下移」按钮 | 删除底部按钮，改为右上角 × 删除；排序只保留长按拖动；`chooseMedia` 改为一次多选 | 保留 `multi=false` 时 `{path,size}` 单图事件和 `multi=true` 的 `media` 数组；校验图片 10MB / 视频 50MB（已与后端 50MB、契约文档对齐）；已删 `moveUp/moveDown`，无兼容入口 | 江可妮自检 + UI 真机走查（交互变化） |
 | 第一周首页印记卡片、第二周五栏流与共振条 | 封面由单图 / 首图改为 `coverImages` 前三张等宽展示；共振失败不再隐藏整条 | 取数优先级 `imageUrls → media → imageUrl`；最多 3 张，1/2 张不补齐不拉伸；共振条常驻 + 空态 | 陈昂雄（共振真实数据）、视觉走查 |
 | 第一周详情页、第二周评分 / 回响 / 举报 / 编辑删除 | 新增风物手账贴纸与转发到聊天弹窗；举报弹窗逻辑未改 | 所有原互动字段与事件不变；`POST_CARD` 只存 `refPostId`，`content` 传空串（后端对此字段忽略并落空串） | 段晨鸣（风物路由）、郑凯柔 / 吴家裔（聊天卡片） |
 | 第二周 `services/client.js`、`week2-model.js` 的适配层 | 新增 `listScenerySpots`、`listShareConversations`、`sharePostToConversation`、`openScenerySpot`、`unlockedStampFromResult` | 原 `listFeed / getPostV2 / uploadMedia / advancedSearch` 等降级链全部保留；新能力无宿主服务时回落空列表 / 空操作 | 合入时核对公共 `services/router.js`、`services/scenery.js` |
 
 > 本次没有改动 `modules/search-comment/`。Week3 分工里的「首页同频推荐 / 圈子与多维检索终验」仍需与陈昂雄做真实数据联调，属于待办而非已交付代码。
+
+### 联调修复（2026-12-09 晚）
+
+- **风物点位选择器空列表**：`scenery.listSpots()` 归一化后返回 `{totalCount, unlockedCount, items}` 对象，`toSpotOptions()` 原来只认数组导致 picker `range` 为空、点击无可选项。已兼容对象 `items` 与旧数组入参。
+- **picker 值错位**：`<picker>` 的 `value` 应是选项索引而非点位 ID。新增 `spotIndex` 状态，WXML 绑定索引，`onScenerySpotChange` 按索引取点位，回填 / 清空 / 切校区时同步。
+- **视频大小上限对齐**：前端 `videoMb` 从 100 改为 50，与后端 `max-file-size: 50MB` 和契约文档一致，避免 50–100MB 视频前端放行、后端 413。
+- 新增 3 条回归断言（对象结构解析、索引选择、50MB 上限），全量测试 **119/119 通过**。
+- 已知待后端（廖子豪）改进：视频上传硬性校验文件扩展名 `.mp4` 与 `Content-Type: video/mp4`，微信 `wx.uploadFile` 临时文件常无后缀导致「仅支持 MP4 视频」，需后端按容器魔数识别；brand 白名单建议补 `hvc1/hev1`。前端不改此逻辑。
 
 ## 3. 接口与字段约定
 
