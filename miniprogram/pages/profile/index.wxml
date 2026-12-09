@@ -39,6 +39,7 @@
     <button size="mini" bindtap="goPassword">修改密码</button>
     <button size="mini" bindtap="goNotifications">通知中心</button>
     <button size="mini" bindtap="goFriends">我的好友</button>
+  </view>
 
   <view class="memory-hall-head">
     <text class="hall-title">拾光记忆馆</text>
@@ -74,5 +75,4 @@
     </view>
     <text class="agent-entry-arrow">→</text>
   </view>
-</view>
 </view>
