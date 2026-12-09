@@ -1,1 +1,9 @@
-@import "../../style.wxss";.section-title{margin:30rpx 4rpx 18rpx;font-size:30rpx;font-weight:700}
+@import "../../style.wxss";
+.section-title{margin:30rpx 4rpx 18rpx;font-size:30rpx;font-weight:700}
+.post-heading{display:flex;align-items:center;justify-content:space-between;gap:16rpx}
+.social-item--pinned{border-color:#8c3b28;box-shadow:5rpx 6rpx 0 #ead1c6}
+.pin-mark,.report-reason{padding:4rpx 12rpx;border:2rpx solid #8c3b28;border-radius:999rpx;color:#8c3b28;font-size:21rpx;white-space:nowrap}
+.post-tools{display:flex;justify-content:flex-end;gap:12rpx;margin-top:18rpx;padding-top:14rpx;border-top:2rpx dashed #cdd2c5}
+.tool-button{width:auto;min-height:0;margin:0;padding:8rpx 18rpx;border:2rpx solid #9aa08f;border-radius:12rpx 8rpx;background:#fffdf6;color:#4d5146;font-size:23rpx;line-height:1.5}
+.tool-button::after{border:0}.tool-button.danger{color:#8c3b28;border-color:#8c3b28;background:#f7e3dc}
+.report-title{display:flex;align-items:center;justify-content:space-between}.report-tabs{display:flex;gap:10rpx;font-size:23rpx;font-weight:400}.report-tabs text{padding:7rpx 14rpx;border:2rpx solid #9aa08f;border-radius:999rpx;background:#fffdf6}.report-tabs .active{background:#dce7cf;border-color:#506346;font-weight:700}.report-item{padding:22rpx}

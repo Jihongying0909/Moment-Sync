@@ -1,12 +1,13 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { deletePost, getPosts, updatePostStatus } from '../api/admin.js'
+import { deletePost, getCircles, getPosts, updatePostStatus } from '../api/admin.js'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import FeedbackState from '../components/FeedbackState.vue'
 import PaginationBar from '../components/PaginationBar.vue'
 import StatusBadge from '../components/StatusBadge.vue'
 
-const query = reactive({ visibility: '', status: '', page: 1, pageSize: 10 })
+const query = reactive({ visibility: '', status: '', circleId: '', page: 1, pageSize: 10 })
+const circles = ref([])
 const result = ref({ items: [], total: 0, page: 1, pageSize: 10 })
 const loading = ref(false)
 const error = ref('')
@@ -28,7 +29,7 @@ async function offline() {
 }
 async function restore(post) { try { await updatePostStatus(post.id, 'PUBLISHED'); toast.value='内容已恢复上架'; await load() } catch(err){actionError.value=err.message} }
 async function remove(post) { if(!confirm(`确认永久删除“${post.title||'该印记'}”？`))return;try{await deletePost(post.id);toast.value='内容已删除';await load()}catch(err){actionError.value=err.message} }
-onMounted(() => load())
+onMounted(async () => { try { const data=await getCircles(); circles.value=data.items||data||[] } catch {} await load() })
 </script>
 
 <template>
@@ -36,7 +37,7 @@ onMounted(() => load())
     <div class="section-heading"><div><h2>内容管理</h2><p>查看公开印记并处理需要下架的内容</p></div></div>
     <p v-if="toast" class="notice notice--success">{{ toast }}</p>
     <p v-if="actionError" class="notice notice--danger" role="alert">{{ actionError }}</p>
-    <form class="filter-bar" @submit.prevent="search"><select v-model="query.visibility" @change="search"><option value="">全部可见范围</option><option value="PUBLIC">公开</option><option value="PRIVATE">私密</option></select><select v-model="query.status" @change="search"><option value="">全部状态</option><option value="PUBLISHED">已发布</option><option value="OFFLINE">已下架</option></select><button class="primary-button" type="submit" :disabled="loading">查询</button></form>
+    <form class="filter-bar" @submit.prevent="search"><select v-model="query.visibility" @change="search"><option value="">全部可见范围</option><option value="PUBLIC">公开</option><option value="CONNECTIONS">好友可见</option><option value="PRIVATE">私密</option></select><select v-model="query.circleId" @change="search"><option value="">全部所属圈子</option><option v-for="circle in circles" :key="circle.id" :value="circle.id">{{circle.name}}</option></select><select v-model="query.status" @change="search"><option value="">全部状态</option><option value="PUBLISHED">已发布</option><option value="OFFLINE">已下架</option></select><button class="primary-button" type="submit" :disabled="loading">查询</button></form>
     <FeedbackState v-if="error" title="内容列表加载失败" :description="error" action-label="重新加载" @action="load()" />
     <div v-else class="table-card"><div class="table-scroll"><table><thead><tr><th>印记</th><th>发布者</th><th>可见范围</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead>
       <tbody><tr v-if="loading"><td colspan="6" class="table-message">正在加载内容数据…</td></tr><tr v-else-if="!result.items.length"><td colspan="6" class="table-message">暂无符合条件的内容</td></tr>
