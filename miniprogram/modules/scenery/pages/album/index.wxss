@@ -316,10 +316,44 @@
 .postcard-meta {
   padding: 16rpx;
 }
+.postcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8rpx;
+}
 .postcard-spot {
   font-size: 26rpx;
   font-weight: 700;
   color: #302d28;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.postcard-status {
+  flex-shrink: 0;
+  padding: 2rpx 10rpx;
+  border-radius: 999rpx;
+  font-size: 19rpx;
+  font-weight: 600;
+  border: 2rpx solid #4d5146;
+}
+.status-pending {
+  background: #f2e4ad;
+  color: #4d4220;
+}
+.status-approved {
+  background: #dce7cf;
+  color: #26301f;
+}
+.status-private {
+  background: #f7f3e8;
+  color: #5e6156;
+}
+.status-offline {
+  background: #fae2dc;
+  border-color: #9e3d2b;
+  color: #9e3d2b;
 }
 .postcard-blessing {
   margin-top: 6rpx;

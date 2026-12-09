@@ -453,3 +453,55 @@ test('switching wall tabs ignores stale responses and retry requests the first p
   await retry;
   assert.equal(page.data.feedItems.length, 0);
 });
+
+test('normalizePostcard maps PR #31 moderation statuses and PRIVATE labels cleanly', () => {
+  const pending = sceneryModule.normalizePostcard({
+    id: '101', spotId: '1', spotName: '杜鹃山落羽杉', visibility: 'PUBLIC', status: 'PENDING', imageUrl: '/uploads/p1.jpg'
+  }, 'http://localhost:8080/api');
+  assert.equal(pending.status, 'PENDING');
+  assert.equal(pending.statusLabel, '公开待审');
+  assert.equal(pending.statusClass, 'status-pending');
+
+  const approved = sceneryModule.normalizePostcard({
+    id: '102', spotId: '1', spotName: '杜鹃山落羽杉', visibility: 'PUBLIC', status: 'APPROVED', imageUrl: '/uploads/p2.jpg'
+  });
+  assert.equal(approved.statusLabel, '已公开');
+  assert.equal(approved.statusClass, 'status-approved');
+
+  const priv = sceneryModule.normalizePostcard({
+    id: '103', spotId: '1', spotName: '杜鹃山落羽杉', visibility: 'PRIVATE', status: 'PENDING', imageUrl: '/uploads/p3.jpg'
+  });
+  assert.equal(priv.statusLabel, '仅自己可见');
+  assert.equal(priv.statusClass, 'status-private');
+
+  const offline = sceneryModule.normalizePostcard({
+    id: '104', spotId: '1', spotName: '杜鹃山落羽杉', visibility: 'PUBLIC', status: 'OFFLINE', imageUrl: '/uploads/p4.jpg'
+  });
+  assert.equal(offline.statusLabel, '已下架');
+  assert.equal(offline.statusClass, 'status-offline');
+});
+
+test('postcard workshop clears cached savedPostcard when visibility changes', () => {
+  let page;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../modules/scenery/pages/postcard/index.js'), 'utf8'), {
+    require: () => ({
+      getServices: () => ({}),
+      renderPostcard: async () => '',
+      savePostcardToAlbum: async () => {},
+      formatDate: () => '2026.12.09'
+    }),
+    Page: (def) => { page = def; }
+  });
+  page.setData = (patch) => Object.assign(page.data, patch);
+  page.data.visibility = 'PUBLIC';
+  page.data.savedPostcard = { id: '501', visibility: 'PUBLIC', rawImageUrl: '/uploads/a.jpg' };
+
+  // 重复点击当前可见性不清空缓存
+  page.onSelectVisibility({ currentTarget: { dataset: { visibility: 'PUBLIC' } } });
+  assert.equal(page.data.savedPostcard.id, '501');
+
+  // 切换到 PRIVATE 时必须清空已保存缓存
+  page.onSelectVisibility({ currentTarget: { dataset: { visibility: 'PRIVATE' } } });
+  assert.equal(page.data.visibility, 'PRIVATE');
+  assert.equal(page.data.savedPostcard, null);
+});

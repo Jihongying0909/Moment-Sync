@@ -273,6 +273,23 @@ function normalizePostcard(raw, apiBaseUrl = '') {
   const spotId = parseId(raw.spotId ?? raw.spot_id);
   const campusRaw = cleanText(raw.campus).toUpperCase();
   const campus = campusRaw === 'LIHU' ? 'LIHU' : 'YUEHAI';
+  const visibility = cleanText(raw.visibility || 'PUBLIC').toUpperCase() === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
+  const statusRaw = cleanText(raw.status).toUpperCase();
+  const status = (statusRaw === 'PENDING' || statusRaw === 'APPROVED' || statusRaw === 'OFFLINE') ? statusRaw : '';
+
+  let statusLabel = '已公开';
+  let statusClass = 'status-approved';
+  if (status === 'OFFLINE') {
+    statusLabel = '已下架';
+    statusClass = 'status-offline';
+  } else if (visibility === 'PRIVATE') {
+    statusLabel = '仅自己可见';
+    statusClass = 'status-private';
+  } else if (status === 'PENDING') {
+    statusLabel = '公开待审';
+    statusClass = 'status-pending';
+  }
+
   return {
     id,
     spotId,
@@ -284,7 +301,10 @@ function normalizePostcard(raw, apiBaseUrl = '') {
     blessingText: cleanText(raw.blessingText ?? raw.blessing_text),
     templateCode: cleanText(raw.templateCode ?? raw.template_code) || 'VERTICAL_STAMP_34',
     stampLabel: cleanText(raw.stampLabel ?? raw.stamp_label) || '荔园',
-    visibility: cleanText(raw.visibility || 'PUBLIC').toUpperCase(),
+    visibility,
+    status,
+    statusLabel,
+    statusClass,
     createdAt: cleanText(raw.createdAt ?? raw.created_at)
   };
 }
