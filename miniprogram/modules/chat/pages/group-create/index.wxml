@@ -1,0 +1,42 @@
+<view class="notebook">
+  <view class="eyebrow">拾光同频 / 即时消息</view>
+  <view class="heading">发起<text class="marker">群聊</text></view>
+  <view class="subtitle">勾选好友即可创建群聊，创建者默认为群主。</view>
+
+  <view class="paper field">
+    <text class="field-label">群名称</text>
+    <input class="field-input" value="{{groupName}}" maxlength="100" placeholder="给群聊起个名字" bindinput="onNameInput" />
+  </view>
+
+  <view class="list-head">
+    <text class="list-title">选择好友</text>
+    <text class="muted">已选 {{selectedIds.length}} / 49</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="paper state">正在加载好友…</view>
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadFriends">重试</button>
+  </view>
+  <view wx:elif="{{friends.length === 0}}" class="paper state">
+    <view class="state-title">还没有好友</view>
+    <view class="muted">先到「我的 → 我的好友」通过好友申请，再来拉群聊。</view>
+  </view>
+  <view wx:else class="msg-list">
+    <view
+      wx:for="{{friends}}"
+      wx:key="id"
+      class="paper friend-card {{item.selected ? 'selected' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="toggleFriend"
+    >
+      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <text class="friend-name">{{item.nickname}}</text>
+      <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
+    </view>
+  </view>
+
+  <view class="footer-bar">
+    <button class="button primary submit-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onSubmit">创建群聊</button>
+  </view>
+</view>

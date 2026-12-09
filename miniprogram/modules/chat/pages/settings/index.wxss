@@ -1,0 +1,26 @@
+.notebook { padding: 24rpx; background: #f7f3e8; min-height: 100vh; box-sizing: border-box; }
+.eyebrow { font-size: 22rpx; color: #8a8d80; letter-spacing: 2rpx; }
+.heading { font-size: 42rpx; font-weight: 700; color: #302d28; margin: 6rpx 0 22rpx; }
+.marker { background: #f2e4ad; padding: 0 8rpx; margin-left: 6rpx; }
+.paper { background: #fffdf6; border: 2rpx solid #4d5146; border-radius: 16rpx; box-shadow: 4rpx 5rpx 0 #d8decf; }
+.group-card { padding: 24rpx; margin-bottom: 8rpx; }
+.group-head { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.group-name { font-size: 34rpx; font-weight: 700; color: #302d28; }
+.mini-btn { width: auto; height: 56rpx; line-height: 52rpx; padding: 0 20rpx; font-size: 24rpx; margin: 0; background: #dce7cf; color: #26301f; border: 2rpx solid #4d5146; }
+.mini-btn.danger { background: #f3eee1; color: #8c3b28; }
+.muted { font-size: 24rpx; color: #95988b; margin-top: 10rpx; }
+.list-head { display: flex; align-items: baseline; justify-content: space-between; margin: 26rpx 4rpx 14rpx; }
+.list-title { font-size: 30rpx; font-weight: 600; color: #302d28; }
+.msg-list { display: flex; flex-direction: column; gap: 16rpx; }
+.member-card, .friend-card { display: flex; align-items: center; padding: 18rpx 22rpx; }
+.friend-card.selected { background: #dce7cf; }
+.friend-avatar { width: 72rpx; height: 72rpx; border-radius: 50%; background: #f3eee1; margin-right: 20rpx; }
+.member-meta { flex: 1; display: flex; flex-direction: column; }
+.member-name { font-size: 28rpx; color: #302d28; }
+.member-role { font-size: 22rpx; color: #8a8d80; margin-top: 2rpx; }
+.friend-mark { width: 52rpx; height: 52rpx; line-height: 48rpx; text-align: center; border: 2rpx solid #4d5146; border-radius: 50%; font-size: 30rpx; color: #302d28; }
+.state { padding: 30rpx; margin-top: 10rpx; }
+.state-btn { margin-top: 20rpx; }
+.invite-btn { margin-top: 20rpx; width: 100%; }
+.footer-bar { position: sticky; bottom: 0; padding: 24rpx 0; background: #f7f3e8; }
+.leave-btn { width: 100%; }

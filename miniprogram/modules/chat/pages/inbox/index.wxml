@@ -32,10 +32,28 @@
   </view>
 
   <block wx:else>
-    <view wx:if="{{activeTab === 'notifications' && notificationUnread > 0}}" class="notif-toolbar">
-      <text class="muted">未读通知 {{notificationUnread}} 条</text>
-      <button class="button mini-btn" bindtap="onMarkAllRead">一键全部已读</button>
+    <view wx:if="{{activeTab === 'conversations'}}" class="inbox-actions">
+      <button class="button mini-btn" bindtap="goGroupCreate">＋ 发起群聊</button>
+      <button class="button mini-btn" bindtap="goFriendRequests">好友申请</button>
     </view>
+
+    <block wx:if="{{activeTab === 'notifications'}}">
+      <view class="category-bar">
+        <view
+          wx:for="{{notificationCategories}}"
+          wx:key="value"
+          class="category-item {{notificationCategory === item.value ? 'active' : ''}}"
+          data-value="{{item.value}}"
+          bindtap="onSwitchNotificationCategory"
+        >
+          {{item.label}}
+        </view>
+      </view>
+      <view wx:if="{{notificationUnread > 0}}" class="notif-toolbar">
+        <text class="muted">未读通知 {{notificationUnread}} 条</text>
+        <button class="button mini-btn" bindtap="onMarkAllRead">一键全部已读</button>
+      </view>
+    </block>
 
     <view wx:if="{{loading}}" class="paper state">正在同步消息信箱…</view>
 
@@ -50,9 +68,19 @@
         <view class="muted">和好友建立联系后即可在此发起单聊或拉群聊。</view>
       </view>
       <view wx:else class="msg-list">
-        <view wx:for="{{conversations}}" wx:key="id" class="paper msg-card" data-id="{{item.id}}" bindtap="goToChatRoom">
+        <view
+          wx:for="{{conversations}}"
+          wx:key="id"
+          class="paper msg-card"
+          data-id="{{item.id}}"
+          data-type="{{item.type}}"
+          data-name="{{item.name}}"
+          data-owner-id="{{item.ownerId}}"
+          data-peer-name="{{item.peerName}}"
+          bindtap="goToChatRoom"
+        >
           <view class="msg-head">
-            <text class="msg-title">{{item.title}}</text>
+            <text class="msg-title">{{item.type === 'GROUP' ? '群 · ' : ''}}{{item.title}}</text>
             <text wx:if="{{item.unreadCount > 0}}" class="unread-badge">{{item.unreadCount}}</text>
           </view>
           <view class="muted msg-preview">{{item.lastMessage}}</view>
@@ -66,7 +94,13 @@
         <view class="muted">新的评论回复、好友申请与时光胶囊开启提醒会显示在这里。</view>
       </view>
       <view wx:else class="msg-list">
-        <view wx:for="{{notifications}}" wx:key="id" class="paper msg-card {{item.isRead ? '' : 'unread-card'}}">
+        <view
+          wx:for="{{notifications}}"
+          wx:key="id"
+          class="paper msg-card {{item.isRead ? '' : 'unread-card'}}"
+          data-item="{{item}}"
+          bindtap="onTapNotification"
+        >
           <view class="msg-head">
             <text class="msg-title">{{item.title}}</text>
             <text class="muted msg-time">{{item.createdAt}}</text>

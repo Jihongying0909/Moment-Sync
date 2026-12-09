@@ -42,6 +42,30 @@
   color: #26301f;
   box-shadow: 3rpx 3rpx 0 #4d5146;
 }
+.inbox-actions {
+  display: flex;
+  gap: 14rpx;
+  margin-bottom: 20rpx;
+}
+.category-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  margin-bottom: 18rpx;
+}
+.category-item {
+  padding: 10rpx 22rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #fffdf6;
+  color: #5b5f54;
+  font-size: 24rpx;
+}
+.category-item.active {
+  background: #f2e4ad;
+  color: #302d28;
+  font-weight: 600;
+}
 .notif-toolbar {
   display: flex;
   align-items: center;

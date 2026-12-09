@@ -38,7 +38,9 @@ const ROUTES = Object.freeze({
   BUDDY_DETAIL: '/modules/social/pages/buddy-detail/index',
   BUDDY_EDITOR: '/modules/social/pages/buddy-editor/index',
   DUAL_TIMELINE: '/modules/social/pages/dual-timeline/index',
-  CHAT_ROOM: '/modules/chat/pages/room/index'
+  CHAT_ROOM: '/modules/chat/pages/room/index',
+  CHAT_SETTINGS: '/modules/chat/pages/settings/index',
+  GROUP_CREATE: '/modules/chat/pages/group-create/index'
 });
 
 const TAB_PATHS = new Set([ROUTES.HOME, ROUTES.SOCIAL, ROUTES.CHAT, ROUTES.PROFILE]);
@@ -245,10 +247,28 @@ function createRouter(deps = {}) {
     return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}`);
   }
 
-  function openChatRoom(id) {
+  function openChatRoom(id, meta = {}) {
     const value = isValidEntityId(id);
     if (!value) return Promise.reject(new Error('会话 ID 无效'));
-    return callWxNav('navigateTo', `${ROUTES.CHAT_ROOM}?id=${value}`);
+    const params = [`id=${value}`];
+    if (meta.type) params.push(`type=${encodeURIComponent(meta.type)}`);
+    if (meta.name) params.push(`name=${encodeURIComponent(meta.name)}`);
+    if (meta.ownerId) params.push(`ownerId=${encodeURIComponent(meta.ownerId)}`);
+    if (meta.peerName) params.push(`peerName=${encodeURIComponent(meta.peerName)}`);
+    return callWxNav('navigateTo', `${ROUTES.CHAT_ROOM}?${params.join('&')}`);
+  }
+
+  function openChatSettings(id, meta = {}) {
+    const value = isValidEntityId(id);
+    if (!value) return Promise.reject(new Error('会话 ID 无效'));
+    let query = `id=${value}`;
+    if (meta.name) query += `&name=${encodeURIComponent(meta.name)}`;
+    if (meta.ownerId) query += `&ownerId=${encodeURIComponent(meta.ownerId)}`;
+    return callWxNav('navigateTo', `${ROUTES.CHAT_SETTINGS}?${query}`);
+  }
+
+  function openGroupCreate() {
+    return callWxNav('navigateTo', ROUTES.GROUP_CREATE);
   }
 
   function openLogin() {
@@ -297,6 +317,8 @@ function createRouter(deps = {}) {
     openSceneryPostcard,
     openUserProfile,
     openChatRoom,
+    openChatSettings,
+    openGroupCreate,
     openCircleDetail,
     openCircleEditor,
     openTopicDetail,
