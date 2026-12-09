@@ -56,12 +56,13 @@ class SceneryPostcardService {
                         .addValue("blessing", r.blessingText())
                         .addValue("template", r.templateCode())
                         .addValue("visibility", r.visibility())
+                        .addValue("status", "PENDING")
                         .addValue("now", now);
         var key = new GeneratedKeyHolder();
         jdbc.update(
                 "INSERT INTO"
-                    + " scenery_postcard(user_id,spot_id,image_url,blessing_text,template_code,visibility,created_at)"
-                    + " VALUES(:user,:spot,:image,:blessing,:template,:visibility,:now)",
+                    + " scenery_postcard(user_id,spot_id,image_url,blessing_text,template_code,visibility,status,created_at)"
+                    + " VALUES(:user,:spot,:image,:blessing,:template,:visibility,:status,:now)",
                 p,
                 key,
                 new String[] {"id"});
@@ -78,6 +79,7 @@ class SceneryPostcardService {
                         r.blessingText(),
                         r.templateCode(),
                         r.visibility(),
+                        "PENDING",
                         Inputs.format(now)),
                 stamp);
     }
@@ -107,6 +109,7 @@ class SceneryPostcardService {
                                         rs.getString("blessing_text"),
                                         rs.getString("template_code"),
                                         rs.getString("visibility"),
+                                        rs.getString("status"),
                                         Inputs.format(
                                                 rs.getTimestamp("created_at").toLocalDateTime())));
         return new Page(items, total, page, size);

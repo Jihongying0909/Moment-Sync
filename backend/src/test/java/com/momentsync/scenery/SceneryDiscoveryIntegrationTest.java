@@ -74,8 +74,8 @@ class SceneryDiscoveryIntegrationTest {
         db.update("INSERT INTO scenery_stamp(user_id,spot_id) VALUES (2,3),(3,3)");
         db.update("INSERT INTO scenery_wish(user_id,spot_id) VALUES (2,3)");
         db.update("""
-                INSERT INTO scenery_postcard(user_id,spot_id,image_url,visibility)
-                VALUES (2,3,'a','PUBLIC'),(2,3,'b','PRIVATE'),(3,3,'c','PRIVATE')
+                INSERT INTO scenery_postcard(user_id,spot_id,image_url,visibility,status)
+                VALUES (2,3,'a','PUBLIC','APPROVED'),(2,3,'b','PRIVATE','PENDING'),(3,3,'c','PRIVATE','PENDING')
                 """);
         var album = data(2, get(SPOTS + "?campus=YUEHAI&category=FLORA&month=12"));
         assertThat(album.get("totalCount").asInt()).isEqualTo(album.get("items").size()).isPositive();
@@ -143,9 +143,11 @@ class SceneryDiscoveryIntegrationTest {
     void paginatesMixedTimelineWithCollidingIdsAndFiltersPrivateCards() throws Exception {
         db.update("UPDATE post SET scenery_spot_id=3,created_at='2026-01-01' WHERE id=1");
         db.update("""
-                INSERT INTO scenery_postcard(id,user_id,spot_id,image_url,visibility,created_at,blessing_text)
-                VALUES(1,2,3,'/private','PRIVATE','2026-01-01','平安'),(2,3,3,'/other','PRIVATE','2026-05-01','保密'),
-                      (3,3,3,'/public','PUBLIC','2026-02-01','你好'),(4,2,4,'/else','PUBLIC','2026-06-01','另一个点位')
+                INSERT INTO scenery_postcard(id,user_id,spot_id,image_url,visibility,status,created_at,blessing_text)
+                VALUES(1,2,3,'/private','PRIVATE','PENDING','2026-01-01','平安'),
+                      (2,3,3,'/other','PRIVATE','PENDING','2026-05-01','保密'),
+                      (3,3,3,'/public','PUBLIC','APPROVED','2026-02-01','你好'),
+                      (4,2,4,'/else','PUBLIC','APPROVED','2026-06-01','另一个点位')
                 """);
         String wall = SPOTS + "/3/feed";
         var first = data(2, get(wall + "?scope=mine&size=1"));
