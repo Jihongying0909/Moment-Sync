@@ -27,12 +27,14 @@ function mount(relative, stubs = {}) {
   return instance;
 }
 
-test('toPayload keeps scenerySpotId as a string BIGINT and drops invalid ids', () => {
-  const draft = model.validateDraft({ title: '标题', content: '正文' });
-  const payload = model.toPayload(Object.assign({}, draft, { scenerySpotId: '9007199254740993' }), []);
-  assert.equal(payload.scenerySpotId, '9007199254740993');
-  const invalid = model.toPayload(Object.assign({}, draft, { scenerySpotId: '0' }), []);
-  assert.equal(invalid.scenerySpotId, undefined);
+test('validateDraft carries scenerySpotId and toPayload keeps BIGINT strings', () => {
+  const draft = model.validateDraft({ title: '标题', content: '正文', scenerySpotId: '9007199254740993' });
+  assert.equal(draft.scenerySpotId, '9007199254740993');
+  assert.equal(model.toPayload(draft, []).scenerySpotId, '9007199254740993');
+  const plain = model.validateDraft({ title: '标题', content: '正文' });
+  assert.equal(plain.scenerySpotId, '');
+  assert.equal(model.toPayload(plain, []).scenerySpotId, undefined);
+  assert.throws(() => model.validateDraft({ title: '标题', content: '正文', scenerySpotId: '0' }), /风物点位 ID 无效/);
 });
 
 test('unlocked stamp accepts newlyUnlockedStamp and newlyUnlockedSpot naming', () => {
@@ -52,12 +54,13 @@ test('normalizePost keeps scenery spot fields for detail back-link', () => {
 
 test('publish page prefills scenery options and shows first-unlock celebration', async () => {
   const created = { id: '99', newlyUnlockedStamp: { spotId: '3', spotName: '杜鹃山落羽杉', stampLabel: '杉红' } };
+  let postedPayload = null;
   const api = {
     loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
     loadCircles: () => Promise.resolve([]),
     listScenerySpots: () => Promise.resolve([{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]),
     uploadMedia: () => Promise.resolve({ url: 'https://cdn.test/a.jpg' }),
-    createPost: () => Promise.resolve(created),
+    createPost: payload => { postedPayload = payload; return Promise.resolve(created); },
     openHome: () => {}
   };
   const page = mount('pages/publish/index.js', { api });
@@ -72,8 +75,42 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   page.onSubmit();
   await new Promise(resolve => setImmediate(resolve));
   await new Promise(resolve => setImmediate(resolve));
+  assert.equal(postedPayload.scenerySpotId, '3');
   assert.equal(page.data.stampVisible, true);
   assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
+});
+
+test('edit mode loads existing scenery spot and keeps it read-only', async () => {
+  let updatedPayload = null;
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '88', title: '旧印记', content: '旧正文', scenerySpotId: '12', scenerySpotName: '文科楼',
+      media: [], tags: []
+    }),
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: () => Promise.resolve([{ id: '12', name: '文科楼', campus: 'YUEHAI' }]),
+    updatePost: (id, payload) => { updatedPayload = payload; return Promise.resolve({ id: '88', scenerySpotId: '12' }); },
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({ id: '88' });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.mode, 'edit');
+  assert.equal(page.data.scenerySpotId, '12');
+  assert.equal(page.data.scenerySpotName, '文科楼');
+
+  page.onScenerySpotChange({ detail: { value: '3' } });
+  page.onClearScenerySpot();
+  assert.equal(page.data.scenerySpotId, '12');
+
+  page.setData({ title: '改后的标题', content: '改后的正文', media: [], status: 'idle' });
+  page.onSubmit();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(updatedPayload.scenerySpotId, '12');
 });
 
 test('detail page forwards a post with POST_CARD and refPostId', async () => {

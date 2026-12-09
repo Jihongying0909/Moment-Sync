@@ -149,6 +149,10 @@ function validateDraft(draft) {
   if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
 
   var circleId = idString(source.circleId);
+  var requestedSpot = firstValue(source.scenerySpotId, source.spotId);
+  var spotId = scenerySpotId(requestedSpot);
+  // 第三周：空串表示不关联；非空但不是正整数 ID 时提前拦截，避免后端 400 后才报错。
+  if (text(requestedSpot) && !spotId) throw failure('风物点位 ID 无效', 40001);
   return {
     title: validated.title,
     content: validated.content,
@@ -159,7 +163,8 @@ function validateDraft(draft) {
     eventDate: eventDate,
     visibility: visibility(source.visibility),
     circleId: circleId,
-    unlockAt: unlockAt
+    unlockAt: unlockAt,
+    scenerySpotId: spotId
   };
 }
 

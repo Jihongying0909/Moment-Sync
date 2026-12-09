@@ -1,12 +1,14 @@
 # 第三周 · 江可妮前端交付说明（印记模块）
 
 - 交付分支：`feature/week3-post-jkn`
-- 基线：`origin/develop` `d85e5e8`（PR #24 合入后）
+- 基线：`origin/develop` `c40e013`（已合入 PR #27；初始分支点为 `d85e5e8`）
 - 目标仓库：`Jihongying0909/Moment-Sync`
 - 开发位置：`miniprogram/modules/post/`、`miniprogram/app.js`
 - 对应任务：[Week3前端分工](../tasks/Week3前端分工.md) §2「江可妮 · 印记发布风物联动、首次盖章庆祝与检索/详情收尾」
 - 后端对接：廖子豪（发帖关联风物与自动点亮）、陈昂雄（首页推荐流与高级检索）
 - 前端依赖：段晨鸣（`services/scenery.js`、`services/router.js`、风物三大页）；聊天 `POST_CARD` 显示依赖郑凯柔 / 吴家裔
+
+> **PR #27 对接状态（2026-12-09）**：后端契约以 [廖子豪接口文档](week3-stamp-postcard-lzh.md) 为准。已确认 `scenerySpotId` 贯穿草稿 / 校验 / payload / `normalizePost`，发布响应读 `newlyUnlockedStamp`（首次为对象、再次为显式 `null`）；编辑模式只读展示已关联点位，不允许改点位（后端会 400）。
 
 ## 1. 本周新增内容
 
@@ -32,7 +34,7 @@
 
 | 能力 | 请求 / 调用 | 字段说明 |
 | --- | --- | --- |
-| 发帖关联风物 | `POST /api/posts` | 可选 `scenerySpotId`，保持 BIGINT 字符串；响应首次点亮标志 `newlyUnlockedStamp`（手册命名）或 `newlyUnlockedSpot`（分工文档命名） |
+| 发帖关联风物 | `POST /api/posts` | 可选 `scenerySpotId`（BIGINT 字符串，空串表示不关联）；响应 `data.newlyUnlockedStamp` 首次为对象、再次为显式 `null`，兼容 `newlyUnlockedSpot` 旧命名；胶囊精简响应也含这两个字段。详情 / 列表返回 `scenerySpotId` 但不返回盖章事件 |
 | 风物点位列表 | `services.scenery.listSpots({ campus })` → `GET /api/scenery/spots` | 优先复用宿主服务，失败回落空列表；校区 `YUEHAI` / `LIHU` |
 | 会话列表 | `GET /api/chats/conversations?page=1&pageSize=30` | 取 `items`，会话 ID 字符串校验 |
 | 转发印记 | `POST /api/chats/conversations/{id}/messages` | `{messageType:"POST_CARD", content:"", refPostId}`；后端 `validateContent` 对 `POST_CARD` 强制落空串，只保存 `refPostId` |
@@ -40,7 +42,7 @@
 
 ## 4. 需要联调的事项
 
-- **必须 · 廖子豪**：发帖 `scenerySpotId` 落库、幂等点亮 `scenery_stamp`、响应 `newlyUnlockedStamp`。截至本次 `fetch origin`，远端各分支的 `backend/src/main/java` 中尚未检索到这两个字段的实现，需确认他的 Week3 后端分支是否已推送或在另一仓库；未就绪时弹窗不会出现，但发帖主流程可正常降级。
+- **已就绪 · 廖子豪（PR #27 已合 `develop`）**：`scenerySpotId` 落库、幂等点亮 `scenery_stamp`、响应 `newlyUnlockedStamp` 均已在后端实现。前端需按文档验证：首次弹章、第二次不弹（显式 `null`）、未关联照常发布、编辑保留关联且改点位报 400。
 - **必须 · 段晨鸣**：`services.scenery.listSpots()` 与 `router.openScenerySpot/Postcard/Album` 的真实返回；20 个点位数据校验（粤海 12 + 丽湖 8）、手绘封面 URL、风物墙跳转参数。
 - **必须 · 陈昂雄**：首页「同频推荐 / 圈子」与 `GET /api/social/resonances` 真实数据；本次只改了共振空态与封面展示，不改五栏请求逻辑。
 - **建议 · 郑凯柔 / 吴家裔**：详情页转发的 `POST_CARD` 在会话列表 / 聊天室的气泡渲染、权限校验（私密 / 关系可见印记应返回 403）。
@@ -48,7 +50,7 @@
 
 ## 5. 合并到 develop / main 的注意事项
 
-1. 本分支基于 `d85e5e8`；提 PR 前先 `fetch origin` 并确认 `develop` 是否有新提交，必要时 `merge origin/develop`（不要强推、不要 rewrite 已推送提交）。
+1. 本分支初始基于 `d85e5e8`，2026-12-09 已 `merge origin/develop`（`c40e013`，含 PR #27），合并无冲突。后续提 PR 前仍先 `fetch origin`，有新提交就继续 `merge origin/develop`，不要强推。
 2. 预期冲突点：`miniprogram/app.js`（宿主服务注入）、`modules/post/pages/publish|detail|home/*`、`components/media-picker/*`、`services/client.js`、`services/week2-model.js`。解决原则：保留双方新增能力，跨模块调用统一改走 `getServices().router / scenery`，不要回退到主包直连分包。
 3. `miniprogram/project.config.json` 的改动是微信开发者工具写入的本地 appid 与格式化，不属于本次交付，**不要提交**。
 4. 保留 Week1/Week2 兼容链：`multi=false` 单图事件、`score` 评分字段、`DELETE /posts/{id}/reactions?type=...`、二级评论顶层 `parentId` 均不可回退。
@@ -57,5 +59,5 @@
    ```bash
    node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs admin-web/tests/*.test.js
    ```
-   本次交付实测 **97/97 通过**。
+   本次（合入 PR #27 后）实测 **100/100 通过**；其中印记模块 46/46。
 7. 合入顺序：Week3 前端各分支 → 后端 Week3 接口就绪并联调 → `develop` → 最终封板再合 `main`，不要直接从本分支合 `main`。

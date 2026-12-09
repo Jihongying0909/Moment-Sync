@@ -102,6 +102,7 @@ Page({
   },
 
   onSceneryCampusChange: function (event) {
+    if (this.data.mode === 'edit') return;
     var target = event && event.currentTarget ? event.currentTarget : {};
     var dataset = target.dataset || {};
     var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
@@ -112,6 +113,7 @@ Page({
   },
 
   onScenerySpotChange: function (event) {
+    if (this.data.mode === 'edit') return;
     var value = String((event && event.detail && event.detail.value) || '');
     var list = this.data.spotOptions || [];
     var selected = null;
@@ -131,6 +133,7 @@ Page({
   },
 
   onClearScenerySpot: function () {
+    if (this.data.mode === 'edit') return;
     this.setData({ scenerySpotId: '', scenerySpotName: '' });
   },
 
@@ -201,7 +204,9 @@ Page({
         unlockAt: post.unlockAt || '',
         isCapsule: !!post.unlockAt,
         tagIds: post.tags.map(function (tag) { return tag.id; }).filter(Boolean),
-        mood: post.mood || '', campusLocation: post.campusLocation || ''
+        mood: post.mood || '', campusLocation: post.campusLocation || '',
+        // 第三周：编辑时回填已关联风物；后端不允许改点位，仅只读展示。
+        scenerySpotId: post.scenerySpotId || '', scenerySpotName: post.scenerySpotName || ''
       });
       self.refreshOptionSelection();
     }).catch(function (error) {
