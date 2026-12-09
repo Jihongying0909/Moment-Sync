@@ -74,6 +74,27 @@
           </view>
         </view>
 
+        <!-- 当季校园风物推荐卡片 -->
+        <view wx:if="{{item.scenerySpots && item.scenerySpots.length > 0}}" class="sub-cards">
+          <view class="sub-caption">当季推荐深大风物</view>
+          <view
+            wx:for="{{item.scenerySpots}}"
+            wx:for-item="spot"
+            wx:key="id"
+            class="mini-card"
+          >
+            <view class="buddy-top">
+              <text class="mini-card-title">{{spot.name}}</text>
+              <text class="sim-badge">{{spot.campusName}}</text>
+            </view>
+            <view wx:if="{{spot.photoTip}}" class="muted mini-card-sub">📷 {{spot.photoTip}}</view>
+            <view class="scenery-card-actions">
+              <button class="button primary follow-btn" data-spotid="{{spot.id}}" bindtap="onOpenScenerySpot">看风物墙</button>
+              <button class="button follow-btn" data-spotid="{{spot.id}}" bindtap="onOpenSceneryPostcard">制明信片</button>
+            </view>
+          </view>
+        </view>
+
         <!-- 故事集草稿确认卡（绝不自动保存，需用户确认后调用 POST /api/stories） -->
         <view wx:if="{{item.storyDraft}}" class="draft-card">
           <view class="draft-badge">📖 故事集草稿 · 待确认创建</view>

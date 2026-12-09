@@ -1,0 +1,205 @@
+<view class="notebook">
+  <view class="eyebrow">拾光同频 / 校园风物</view>
+  <view class="album-hero-row">
+    <view class="heading">风物<text class="marker">集章册</text></view>
+    <button class="button mini-btn warm-btn" bindtap="onAskSeasonAgent">✨ 当季寻景</button>
+  </view>
+  <view class="subtitle">粤海 12 处 · 丽湖 8 处深大特色地标，实拍打卡点亮复古邮政日戳。</view>
+
+  <!-- 集章进度条 -->
+  <view class="paper progress-card">
+    <view class="progress-head">
+      <text class="progress-title">已点亮 {{unlockedCount}} / {{totalCount}} 枚日戳</text>
+      <text class="stamp-seal">{{progressPercent}}%</text>
+    </view>
+    <view class="progress-track">
+      <view class="progress-fill" style="width: {{progressPercent}}%;"></view>
+    </view>
+  </view>
+
+  <!-- 顶部视图切换 -->
+  <view class="scenery-tabs">
+    <view class="scenery-tab {{viewMode === 'map' ? 'active' : ''}}" data-mode="map" bindtap="onSwitchView">手账地图</view>
+    <view class="scenery-tab {{viewMode === 'grid' ? 'active' : ''}}" data-mode="grid" bindtap="onSwitchView">风物图鉴</view>
+    <view class="scenery-tab {{viewMode === 'postcards' ? 'active' : ''}}" data-mode="postcards" bindtap="onSwitchView">我的明信片</view>
+  </view>
+
+  <!-- 校区与筛选条（地图与图鉴共用） -->
+  <block wx:if="{{viewMode !== 'postcards'}}">
+    <view class="campus-switch">
+      <view
+        wx:for="{{campuses}}"
+        wx:key="key"
+        class="campus-btn {{campus === item.key ? 'active' : ''}}"
+        data-campus="{{item.key}}"
+        bindtap="onSwitchCampus"
+      >
+        {{item.label}}
+      </view>
+      <view class="season-toggle {{inSeasonOnly ? 'active' : ''}}" bindtap="onToggleInSeason">
+        ✿ 仅看当季
+      </view>
+    </view>
+
+    <view class="pill-row">
+      <view
+        wx:for="{{categories}}"
+        wx:key="key"
+        class="pill pill-sage {{category === item.key ? 'active' : ''}}"
+        data-category="{{item.key}}"
+        bindtap="onSelectCategory"
+      >
+        {{item.label}}
+      </view>
+    </view>
+
+    <scroll-view scroll-x="true" class="pill-scroll" show-scrollbar="{{false}}">
+      <view
+        wx:for="{{months}}"
+        wx:key="*this"
+        class="pill {{selectedMonth === item ? 'active' : ''}}"
+        data-month="{{item}}"
+        bindtap="onSelectMonth"
+      >
+        {{item === 0 ? '全部月份' : item + '月'}}
+      </view>
+    </scroll-view>
+  </block>
+
+  <view wx:if="{{loading}}" class="paper state">正在展开深大校园风物图鉴…</view>
+
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="onRetry">重新加载</button>
+  </view>
+
+  <!-- 视图一：双校区 3:4 手账地图 + 交互图钉 -->
+  <block wx:elif="{{viewMode === 'map'}}">
+    <view class="paper map-frame">
+      <view class="map-canvas-box">
+        <image
+          wx:if="{{!mapLoadError && mapUrl}}"
+          class="map-bg"
+          src="{{mapUrl}}"
+          mode="scaleToFill"
+          binderror="onMapError"
+        />
+        <view wx:else class="map-fallback">
+          <view class="muted">手账底图按需加载自后端 /uploads/scenery/</view>
+          <view class="muted map-fallback-sub">点击下方图钉仍可浏览各地标风物墙</view>
+        </view>
+
+        <!-- 百分比坐标地标图钉 -->
+        <view
+          wx:for="{{spots}}"
+          wx:key="id"
+          class="map-pin {{item.stamped ? 'pin-stamped' : 'pin-locked'}} {{selectedSpot && selectedSpot.id === item.id ? 'pin-selected' : ''}}"
+          style="left: {{item.renderX || item.mapX}}%; top: {{item.renderY || item.mapY}}%;"
+          data-id="{{item.id}}"
+          bindtap="onSelectPin"
+        >
+          <view wx:if="{{item.inSeason}}" class="pin-season-dot"></view>
+          <text class="pin-label">{{item.stampLabel}}</text>
+        </view>
+      </view>
+
+      <view class="map-legend muted">
+        <text><text class="legend-dot dot-red"></text>已点亮日戳</text>
+        <text><text class="legend-dot dot-gray"></text>待打卡</text>
+        <text><text class="legend-dot dot-gold"></text>当季赏期</text>
+      </view>
+    </view>
+
+    <!-- 选中图钉的底部快览卡 -->
+    <view wx:if="{{selectedSpot}}" class="paper spot-preview-card">
+      <view class="preview-top" data-id="{{selectedSpot.id}}" bindtap="onOpenSpotDetail">
+        <image wx:if="{{selectedSpot.coverUrl}}" class="preview-thumb" src="{{selectedSpot.coverUrl}}" mode="aspectFill" />
+        <view wx:else class="preview-thumb preview-thumb-fallback">{{selectedSpot.stampLabel}}</view>
+        <view class="preview-info">
+          <view class="preview-title-row">
+            <text class="preview-name">{{selectedSpot.name}}</text>
+            <text wx:if="{{selectedSpot.inSeason}}" class="season-tag">当季</text>
+          </view>
+          <view class="muted preview-meta">
+            {{selectedSpot.campusName}} · {{selectedSpot.bloomText}}
+          </view>
+          <view wx:if="{{selectedSpot.photoTip}}" class="preview-tip">📷 {{selectedSpot.photoTip}}</view>
+        </view>
+      </view>
+      <view class="preview-actions">
+        <button class="button primary action-flex" data-id="{{selectedSpot.id}}" bindtap="onOpenSpotDetail">进入共享风物墙 →</button>
+        <button class="button warm-btn action-flex" data-id="{{selectedSpot.id}}" bindtap="onOpenPostcardWorkshop">制明信片</button>
+      </view>
+    </view>
+
+    <view wx:elif="{{spots.length === 0}}" class="paper state">
+      <view class="state-title">当前筛选下暂无风物点位</view>
+      <view class="muted">可以切回「全部月份」或另一校区看看。</view>
+    </view>
+  </block>
+
+  <!-- 视图二：双列风物图鉴卡片 -->
+  <block wx:elif="{{viewMode === 'grid'}}">
+    <view wx:if="{{spots.length === 0}}" class="paper state">
+      <view class="state-title">暂无符合条件的风物点位</view>
+      <view class="muted">换个分类或月份再试试看。</view>
+    </view>
+    <view wx:else class="spot-grid">
+      <view
+        wx:for="{{spots}}"
+        wx:key="id"
+        class="paper spot-card"
+        data-id="{{item.id}}"
+        bindtap="onOpenSpotDetail"
+      >
+        <view class="spot-cover-wrap">
+          <image wx:if="{{item.coverUrl}}" class="spot-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <view wx:else class="spot-cover spot-cover-empty">{{item.stampLabel}}</view>
+          <view wx:if="{{item.inSeason}}" class="spot-season-pill">当季</view>
+          <view class="spot-stamp-circle {{item.stamped ? 'lit' : 'unlit'}}">{{item.stampLabel}}</view>
+        </view>
+        <view class="spot-card-body">
+          <view class="spot-card-name">{{item.name}}</view>
+          <view class="muted spot-card-sub">{{item.bloomText}}</view>
+          <view class="muted spot-card-stats">
+            {{item.stampUserCount}}人打卡 · {{item.wishUserCount}}人想去
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <!-- 视图三：我的明信片廊 -->
+  <block wx:else>
+    <view class="postcard-top-bar">
+      <text class="muted">共保存 {{myPostcards.length}} 张实拍手账明信片</text>
+      <button class="button primary mini-btn" bindtap="onOpenPostcardWorkshop">＋ 制作明信片</button>
+    </view>
+
+    <view wx:if="{{myPostcards.length === 0}}" class="paper state">
+      <view class="state-title">还没有制作过校园明信片</view>
+      <view class="muted">挑一张深大实拍图，加上钢笔淡彩滤镜、复古红章和拾光寄语吧。</view>
+      <button class="button primary state-btn" bindtap="onOpenPostcardWorkshop">前往明信片工坊</button>
+    </view>
+
+    <view wx:else class="postcard-grid">
+      <view wx:for="{{myPostcards}}" wx:key="id" class="paper postcard-item">
+        <image
+          class="postcard-img"
+          src="{{item.imageUrl}}"
+          mode="aspectFill"
+          data-url="{{item.imageUrl}}"
+          bindtap="onPreviewPostcard"
+        />
+        <view class="postcard-meta">
+          <view class="postcard-spot">{{item.spotName}}</view>
+          <view wx:if="{{item.blessingText}}" class="muted postcard-blessing">{{item.blessingText}}</view>
+          <view class="postcard-foot">
+            <text class="stamp-seal">{{item.stampLabel}}</text>
+            <text wx:if="{{item.spotId}}" class="spot-jump" data-id="{{item.spotId}}" bindtap="onOpenSpotDetail">看风物墙 →</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>

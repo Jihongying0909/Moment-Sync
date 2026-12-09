@@ -34,11 +34,25 @@
     <view style="text-align: center; flex: 1;" bindtap="goFriends"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.friendCount}}</view><view style="font-size: 22rpx; color: #888;">好友</view></view>
   </view>
 
-  <view class="settings-group" style="padding: 20rpx;">
+  <view class="settings-group">
     <button size="mini" bindtap="goEditProfile">编辑资料</button>
     <button size="mini" bindtap="goPassword">修改密码</button>
     <button size="mini" bindtap="goNotifications">通知中心</button>
     <button size="mini" bindtap="goFriends">我的好友</button>
+  </view>
+
+  <view class="paper scenery-banner" bindtap="onOpenSceneryAlbum">
+    <view class="scenery-banner-head">
+      <view>
+        <view class="scenery-banner-eyebrow">SZU CAMPUS SCENERY · 20 处风物</view>
+        <view class="scenery-banner-title">🗺 校园风物集章册 × 实拍明信片</view>
+        <view class="muted scenery-banner-desc">手绘粤海/丽湖双校区地图 · 集章打卡 · 一键生成手绘明信片</view>
+      </view>
+    </view>
+    <view class="scenery-banner-actions">
+      <view class="scenery-banner-btn primary-btn" catchtap="onOpenSceneryAlbum">打开集章册 →</view>
+      <view class="scenery-banner-btn" catchtap="onOpenMyPostcards">我的明信片</view>
+    </view>
   </view>
 
   <view class="memory-hall-head">
@@ -71,7 +85,7 @@
   <view class="paper agent-entry" bindtap="onOpenAgentChat">
     <view class="agent-entry-left">
       <view class="agent-entry-title">✨ 拾光助手</view>
-      <view class="muted agent-entry-desc">用自然语言回溯记忆、整理故事集草稿或寻找同频同学</view>
+      <view class="muted agent-entry-desc">用自然语言回溯记忆、当季寻景推荐、整理故事集草稿或寻找同频同学</view>
     </view>
     <text class="agent-entry-arrow">→</text>
   </view>

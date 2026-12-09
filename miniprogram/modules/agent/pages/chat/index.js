@@ -1,11 +1,23 @@
 const agentClient = require('../../services/client');
 
 const QUICK_PROMPTS = [
+  '本月深大粤海校区哪里最出片？',
+  '丽湖校区当季有什么校园风物？',
   '帮我把本月摄影印记整理成故事集草稿',
   '推荐和我同频的校园同学',
-  '找找我在图书馆写下的记录',
-  '回顾我最近心情最好的印记'
+  '找找我在图书馆写下的记录'
 ];
+
+function isScenerySeasonQuery(text) {
+  return /出片|风物|赏花|集章|落羽杉|蓝花楹|三角梅|异木棉|粤海|丽湖|当季/.test(String(text || ''));
+}
+
+function parseCampusAndMonth(text) {
+  const campus = /丽湖/.test(text) ? 'LIHU' : 'YUEHAI';
+  const monthMatch = String(text || '').match(/(1[0-2]|[1-9])\s*月/);
+  const month = monthMatch ? Number(monthMatch[1]) : (new Date().getMonth() + 1);
+  return { campus, month };
+}
 
 let messageSeq = 0;
 function nextMsgId() {
@@ -20,9 +32,10 @@ Page({
       {
         id: 'welcome',
         role: 'assistant',
-        content: '你好，我是「拾光助手」。你可以用自然语言检索个人与公开校园记忆、生成故事集草稿或发现同频同学。所有创建与关注操作都会先请你确认。',
+        content: '你好，我是「拾光助手」。你可以问我深大当季哪里最出片，也可以检索校园记忆、生成故事集草稿或发现同频同学。所有创建与关注操作都会先请你确认。',
         posts: [],
         similarUsers: [],
+        scenerySpots: [],
         storyDraft: null,
         fallbackMode: false
       }
@@ -78,7 +91,21 @@ Page({
       error: ''
     });
 
-    return agentClient.chat(text, history)
+    const requestTask = isScenerySeasonQuery(text)
+      ? agentClient.recommendSeasonSpots(Object.assign(parseCampusAndMonth(text), { question: text }))
+        .then((sceneryRes) => ({
+          reply: sceneryRes.reply,
+          intent: 'SCENERY_RECOMMEND',
+          fallbackMode: sceneryRes.source === 'FALLBACK',
+          posts: [],
+          similarUsers: [],
+          scenerySpots: sceneryRes.spots || [],
+          storyDraft: null
+        }))
+        .catch(() => agentClient.chat(text, history))
+      : agentClient.chat(text, history);
+
+    return requestTask
       .then((res) => {
         const assistantMsg = {
           id: nextMsgId(),
@@ -86,9 +113,10 @@ Page({
           content: res.reply,
           intent: res.intent,
           fallbackMode: res.fallbackMode,
-          posts: res.posts,
-          similarUsers: res.similarUsers,
-          storyDraft: res.storyDraft
+          posts: res.posts || [],
+          similarUsers: res.similarUsers || [],
+          scenerySpots: res.scenerySpots || [],
+          storyDraft: res.storyDraft || null
         };
         this.setData({
           messages: this.data.messages.concat([assistantMsg])
@@ -114,6 +142,17 @@ Page({
     const id = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.userid;
     if (!id) return;
     Promise.resolve(agentClient.openUserProfile(id)).catch(() => {});
+  },
+
+  onOpenScenerySpot(event) {
+    const id = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.spotid;
+    if (!id) return;
+    Promise.resolve(agentClient.openScenerySpot(id)).catch(() => {});
+  },
+
+  onOpenSceneryPostcard(event) {
+    const id = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.spotid;
+    Promise.resolve(agentClient.openSceneryPostcard(id ? { spotId: id } : {})).catch(() => {});
   },
 
   onDraftTitleInput(event) {

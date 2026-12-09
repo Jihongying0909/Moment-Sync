@@ -4,9 +4,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectReader;
 import com.momentsync.web.ApiException;
+import com.momentsync.web.StrictJsonBody;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -24,7 +25,7 @@ class ChatSocketHandler extends TextWebSocketHandler {
     private final ChatSocketPushes pushes;
     private final ChatMessages messages;
     private final ChatSocketLimits limits;
-    private final ObjectMapper json;
+    private final ObjectReader frameReader;
 
     ChatSocketHandler(ChatSocketSessions sessions, ChatSocketAuthentication authentication, ChatSocketPushes pushes,
             ChatMessages messages, ChatSocketLimits limits, ObjectMapper json) {
@@ -33,7 +34,7 @@ class ChatSocketHandler extends TextWebSocketHandler {
         this.pushes = pushes;
         this.messages = messages;
         this.limits = limits;
-        this.json = json;
+        this.frameReader = StrictJsonBody.reader(json);
     }
 
     @Override
@@ -51,7 +52,7 @@ class ChatSocketHandler extends TextWebSocketHandler {
                 sessions.close(connection, CloseStatus.TOO_BIG_TO_PROCESS);
                 return;
             }
-            JsonNode body = json.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(message.getPayload());
+            JsonNode body = frameReader.readTree(message.getPayload());
             ChatInput.object(body);
             requestId = ChatInput.text(body, "requestId", false);
             if (requestId != null && (requestId.isBlank() || requestId.length() > 64)) {

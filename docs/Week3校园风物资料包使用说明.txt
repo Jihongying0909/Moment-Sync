@@ -1,0 +1,40 @@
+Moment Sync（拾光同频）第三周「校园风物集章册 & 实拍明信片工坊」全套开发资源包
+================================================================================
+
+目录结构与直接放置路径：
+1. docs/Moment-Sync第三周校园风物功能开发与前后端分工手册.md
+   -> 放入仓库 docs/ 目录：包含 20 处点位坐标、60 句寄语库、REST/WS 接口契约、前后端职责与答辩演示脚本。
+
+2. database/week3_scenery_migration_and_seed.sql
+   -> 放入仓库 database/ 目录并在 MySQL 8 执行。第 5 节已使用存储过程自动检测并补齐 post.scenery_spot_id 与索引，可重复执行，无需手动取消注释。
+
+3. data/szu_campus_knowledge_pack.json
+   -> 深大双校区全量本地知识包（校史/校门/地铁、1-12 月花期日历、20 处风物故事与机位、拾光助手本地问答），前后端可直接导入使用，开发期间无需上网查学校资料。
+
+4. miniprogram/utils/sketchStamp.js
+   -> 放入仓库 miniprogram/utils/ 目录：小程序 Canvas 2D 钢笔速写淡彩滤镜 + 邮票齿孔相框 + 复古邮政日戳绘制工具。
+
+5. uploads/scenery/
+   -> 放入后端媒体目录 uploads/scenery/（避免占小程序 2MB 主包）：
+      - map-yuehai.jpg（粤海校区 3:4 手账底图）
+      - map-lihu.jpg（丽湖校区 3:4 手账底图）
+      - szu-yh-01.webp ~ szu-yh-12.webp（粤海 12 处风物钢笔速写淡彩封面图，512x512）
+      - szu-lh-01.webp ~ szu-lh-08.webp（丽湖 8 处风物钢笔速写淡彩封面图，512x512）
+
+推荐接入顺序（降低联调风险）：
+1. 第二周库先执行 database/week3_scenery_migration_and_seed.sql，再在同一库执行 database/migrate_week3_scenery_references.sql。已经初始化过第三周点位的库只执行后者，保留现有点位数据。执行前先备份。
+2. 将 uploads/scenery/ 整目录复制到后端 UPLOAD_DIR/scenery/，确认浏览器能访问 /uploads/scenery/map-yuehai.jpg。
+3. 将 data/szu_campus_knowledge_pack.json 作为开发期本地知识源，不要打进小程序主包。
+4. 将 miniprogram/utils/sketchStamp.js 复制到正式仓库后，用真机分别验证相册图、拍照临时图和后端远程图。
+5. 执行 powershell -ExecutionPolicy Bypass -File .\validate_scenery_kit.ps1 做交付前自检。
+
+资源体积说明：
+- 20 张点位 WebP 大多低于 80KB；szu-yh-02.webp 约 85KB，仍适合作为按需网络图片。
+- 两张校区地图约 0.8MB，只能由后端/CDN按需加载，禁止复制进 miniprogram/assets。
+- 正式演示前建议为网络图片配置缓存响应头，避免切换地图时重复下载。
+
+安全与兼容提示：
+- SQL 默认 USE moment_sync；数据库名不一致时请先修改或删除该行。
+- 执行迁移前必须确认现有 post 表存在，否则第 5 节会失败。
+- 远程图片域名必须加入微信 downloadFile 合法域名；本地调试可临时关闭域名校验。
+- Canvas 滤镜在低端机可能较慢，工具已内置失败降级：滤镜异常时保留原图继续生成明信片。

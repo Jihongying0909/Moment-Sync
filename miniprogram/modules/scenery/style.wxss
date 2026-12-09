@@ -1,0 +1,136 @@
+/* 第三周「校园风物集章册 × 实拍明信片工坊」手账公共样式（对齐手册 1.2 视觉令牌） */
+
+.scenery-tabs {
+  display: flex;
+  gap: 10rpx;
+  margin-bottom: 20rpx;
+}
+.scenery-tab {
+  flex: 1;
+  text-align: center;
+  padding: 14rpx 8rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  background: #fffdf6;
+  color: #506346;
+  font-size: 25rpx;
+  font-weight: 600;
+}
+.scenery-tab.active {
+  background: #dce7cf;
+  color: #26301f;
+  box-shadow: 3rpx 4rpx 0 #4d5146;
+}
+
+.pill-scroll {
+  white-space: nowrap;
+  margin-bottom: 16rpx;
+}
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10rpx;
+  margin-bottom: 16rpx;
+}
+.pill {
+  display: inline-block;
+  padding: 8rpx 20rpx;
+  margin-right: 10rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #fffdf6;
+  color: #4d5146;
+  font-size: 23rpx;
+}
+.pill.active {
+  background: #f2e4ad;
+  color: #26301f;
+  font-weight: 700;
+}
+.pill.pill-sage.active {
+  background: #dce7cf;
+}
+
+.stamp-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rpx 14rpx;
+  border: 2rpx solid #8c3b28;
+  border-radius: 999rpx;
+  background: #fdf2ee;
+  color: #8c3b28;
+  font-size: 21rpx;
+  font-weight: 700;
+}
+.stamp-seal.locked {
+  border-style: dashed;
+  border-color: #8f9484;
+  background: #f3eee1;
+  color: #6c6c61;
+}
+
+.season-tag {
+  display: inline-block;
+  padding: 4rpx 12rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 8rpx;
+  background: #f2e4ad;
+  color: #302d28;
+  font-size: 20rpx;
+  font-weight: 700;
+}
+
+.state-title {
+  margin-bottom: 10rpx;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #302d28;
+}
+.state-btn {
+  margin-top: 22rpx;
+}
+.mini-btn {
+  width: auto;
+  min-height: 62rpx;
+  height: 62rpx;
+  line-height: 58rpx;
+  padding: 0 22rpx;
+  font-size: 24rpx;
+}
+.warm-btn {
+  background: #f2e4ad;
+  color: #302d28;
+  font-weight: 600;
+}
+.stamp-btn {
+  background: #fdf2ee;
+  color: #8c3b28;
+  border-color: #8c3b28;
+  font-weight: 600;
+}
+
+.form-label {
+  margin: 18rpx 0 10rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+  color: #302d28;
+}
+.form-textarea-box {
+  padding: 16rpx 20rpx;
+  background: #ffffff;
+  border: 2rpx solid #9aa08f;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  box-sizing: border-box;
+}
+.form-textarea {
+  display: block;
+  width: 100%;
+  min-height: 132rpx;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #302d28;
+  font-size: 28rpx;
+  line-height: 42rpx;
+}

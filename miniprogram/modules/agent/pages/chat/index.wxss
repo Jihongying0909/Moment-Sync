@@ -116,6 +116,11 @@
   font-size: 23rpx;
   flex-shrink: 0;
 }
+.scenery-card-actions {
+  display: flex;
+  gap: 12rpx;
+  margin-top: 12rpx;
+}
 
 .draft-card {
   margin-top: 18rpx;

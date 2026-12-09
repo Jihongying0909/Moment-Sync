@@ -1,10 +1,14 @@
 package com.momentsync.post;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.momentsync.auth.ActiveAccounts;
 import com.momentsync.circle.CircleService;
 import com.momentsync.media.MediaAssets;
 import com.momentsync.memory.Inputs;
 import com.momentsync.moderation.ContentPolicy;
+import com.momentsync.scenery.SceneryStampResponse;
+import com.momentsync.scenery.SceneryStampService;
 import com.momentsync.web.ApiException;
 
 import org.springframework.jdbc.core.namedparam.*;
@@ -25,6 +29,8 @@ class PostService {
     private final MediaAssets assets;
     private final PostViews views;
     private final Clock clock;
+    private final SceneryStampService stamps;
+    private final ObjectMapper json;
 
     PostService(
             PostRepository posts,
@@ -34,7 +40,9 @@ class PostService {
             CircleService circles,
             MediaAssets assets,
             PostViews views,
-            Clock clock) {
+            Clock clock,
+            SceneryStampService stamps,
+            ObjectMapper json) {
         this.posts = posts;
         this.accounts = accounts;
         this.policy = policy;
@@ -43,6 +51,8 @@ class PostService {
         this.assets = assets;
         this.views = views;
         this.clock = clock;
+        this.stamps = stamps;
+        this.json = json;
     }
 
     @Transactional
@@ -63,9 +73,12 @@ class PostService {
         if (r.eventDate() != null && r.eventDate().isAfter(now.toLocalDate()))
             throw ApiException.invalid("事件日期不能晚于今天");
         if (r.circleId() != null) circles.requireActiveMember(r.circleId(), user);
+        boolean creating = id == null;
         Existing current = null;
         if (id != null) {
             current = owned(id, user);
+            if (r.scenerySpotId() != null && !Objects.equals(r.scenerySpotId(), current.spotId()))
+                throw ApiException.invalid("发布后不能新增或更换关联风物");
             if (!current.status().equals("PUBLISHED"))
                 throw new ApiException(409, 40901, "当前状态不能编辑");
             if (current.unlock() != null && current.unlock().isAfter(now)) throw locked();
@@ -76,6 +89,7 @@ class PostService {
                 && ((!r.unlockAt().isAfter(now)
                                 && (current == null || !r.unlockAt().equals(current.unlock())))
                         || r.eventDate() == null)) throw ApiException.invalid("胶囊须填写事件日期和未来开启时间");
+        if (creating && r.scenerySpotId() != null) stamps.lockSpot(r.scenerySpotId());
         posts.requireActiveTags(r.tagIds());
         var canonical = new ArrayList<CreatePostRequest.Media>();
         for (var m : r.media())
@@ -100,13 +114,14 @@ class PostService {
                         .addValue("date", r.eventDate())
                         .addValue("circle", r.circleId())
                         .addValue("unlock", r.unlockAt())
-                        .addValue("visibility", r.visibility());
+                        .addValue("visibility", r.visibility())
+                        .addValue("spot", r.scenerySpotId());
         if (id == null) {
             var key = new GeneratedKeyHolder();
             jdbc.update(
                     "INSERT INTO"
-                        + " post(user_id,title,content,mood,campus_location,event_date,circle_id,unlock_at,visibility,status)"
-                        + " VALUES(:user,:title,:content,:mood,:location,:date,:circle,:unlock,:visibility,'PUBLISHED')",
+                        + " post(user_id,title,content,mood,campus_location,event_date,circle_id,unlock_at,visibility,status,scenery_spot_id)"
+                        + " VALUES(:user,:title,:content,:mood,:location,:date,:circle,:unlock,:visibility,'PUBLISHED',:spot)",
                     p,
                     key,
                     new String[] {"id"});
@@ -131,17 +146,27 @@ class PostService {
             jdbc.update(
                     "INSERT INTO post_tag(post_id,tag_id) VALUES(:id,:tag)",
                     Map.of("id", id, "tag", tag));
-        if (r.unlockAt() != null && r.unlockAt().isAfter(now))
-            return Map.of(
-                    "id",
-                    id.toString(),
-                    "title",
-                    r.title(),
-                    "unlockAt",
-                    Inputs.format(r.unlockAt()),
-                    "locked",
-                    true);
-        return views.one(id, user);
+        SceneryStampResponse unlocked =
+                creating && r.scenerySpotId() != null
+                        ? stamps.unlock(user, r.scenerySpotId(), id, null)
+                        : null;
+        if (r.unlockAt() != null && r.unlockAt().isAfter(now)) {
+            var response = new LinkedHashMap<String, Object>();
+            response.put("id", id.toString());
+            response.put("title", r.title());
+            response.put("unlockAt", Inputs.format(r.unlockAt()));
+            response.put("locked", true);
+            response.put(
+                    "scenerySpotId",
+                    r.scenerySpotId() == null ? null : r.scenerySpotId().toString());
+            response.put("newlyUnlockedStamp", unlocked);
+            return response;
+        }
+        PostResponse response = views.one(id, user);
+        if (!creating) return response;
+        ObjectNode result = json.valueToTree(response);
+        result.set("newlyUnlockedStamp", json.valueToTree(unlocked));
+        return result;
     }
 
     @Transactional
@@ -166,19 +191,21 @@ class PostService {
         return views.one(id, user);
     }
 
-    private record Existing(String status, LocalDateTime unlock) {}
+    private record Existing(String status, LocalDateTime unlock, Long spotId) {}
 
     private Existing owned(long id, long user) {
         var rows =
                 jdbc.query(
-                        "SELECT user_id,status,unlock_at FROM post WHERE id=:id FOR UPDATE",
+                        "SELECT user_id,status,unlock_at,scenery_spot_id FROM post WHERE id=:id FOR"
+                            + " UPDATE",
                         Map.of("id", id),
                         (rs, n) -> {
                             if (rs.getLong("user_id") != user)
                                 throw new ApiException(403, 40301, "只能修改本人印记");
                             return new Existing(
                                     rs.getString("status"),
-                                    rs.getObject("unlock_at", LocalDateTime.class));
+                                    rs.getObject("unlock_at", LocalDateTime.class),
+                                    rs.getObject("scenery_spot_id", Long.class));
                         });
         if (rows.isEmpty()) throw Inputs.missing();
         return rows.get(0);
