@@ -102,12 +102,34 @@ class AccountIntegrationTest {
     }
 
     @Test
+    void passwordsRequireValidUtf8AtEveryEntryPoint() throws Exception {
+        for (String escape : new String[]{"\\uD800", "\\uDC00"}) {
+            String body = "{\"username\":\"unicode-review\",\"nickname\":\"同学\",\"password\":\"1234567" + escape + "\"}";
+            for (String path : new String[]{"/api/auth/register", "/api/auth/login", "/api/admin/auth/login"}) {
+                mvc.perform(post(path).contentType("application/json").content(body))
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+            }
+            for (String field : new String[]{"oldPassword", "newPassword"}) {
+                String other = field.equals("oldPassword") ? "newPassword" : "oldPassword";
+                mvc.perform(put("/api/users/me/password").header("Authorization", bearer(tokens.issue(2)))
+                        .contentType("application/json").content("{\"" + field + "\":\"1234567" + escape
+                                + "\",\"" + other + "\":\"password-123\"}"))
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+            }
+        }
+        register("emoji-boundary", "🌸".repeat(18), "同学").andExpect(status().isOk());
+        register("emoji-over", "🌸".repeat(18) + "a", "同学").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void passwordChangeInvalidatesEveryExistingTokenAndRequiresFreshLogin() throws Exception {
         jdbc.update("UPDATE `user` SET password_hash=? WHERE id=2", passwords.encode("old-password"));
         String old = tokens.issue(2);
         String legacy = legacyToken();
         me(legacy).andExpect(status().isOk());
-        changePassword(old, "wrong-password", "new-password").andExpect(status().isUnauthorized());
+        changePassword(old, "wrong-password", "new-password").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(40002));
+        me(old).andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT credential_version FROM `user` WHERE id=2", Long.class)).isZero();
         changePassword(old, "old-password", "new-password").andExpect(status().isOk());
         assertThat(jdbc.queryForObject("SELECT credential_version FROM `user` WHERE id=2", Long.class)).isEqualTo(1);
@@ -235,7 +257,7 @@ class AccountIntegrationTest {
             int firstStatus = first.get(10, java.util.concurrent.TimeUnit.SECONDS);
             int secondStatus = second.get(10, java.util.concurrent.TimeUnit.SECONDS);
             assertThat(java.util.List.of(firstStatus, secondStatus)).contains(200);
-            assertThat(firstStatus == 200 ? secondStatus : firstStatus).isIn(401, 409);
+            assertThat(firstStatus == 200 ? secondStatus : firstStatus).isIn(400, 401, 409);
             assertThat(jdbc.queryForObject("SELECT credential_version FROM `user` WHERE id=?", Long.class, id)).isEqualTo(1);
             String winner = firstStatus == 200 ? "first-password" : "second-password";
             String loser = firstStatus == 200 ? "second-password" : "first-password";

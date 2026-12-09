@@ -30,7 +30,7 @@
 - **发布页风物打卡联动（`modules/post/pages/publish/`）**：
   - 接收 `onLoad(options)` 中的 `scenerySpotId`、`scenerySpotName`、`campusLocation` 自动预填风物点位与拍摄地点。
   - 新增「关联深大校园风物点」选择器（支持按粤海 / 丽湖切换并拉取 `services.scenery.listSpots()`），发帖请求 `POST /api/posts` 携带 `scenerySpotId`。
-  - 处理发帖成功响应中的 `newlyUnlockedSpot` 字段：若首次点亮该风物，展示「🎉 恭喜点亮【XX】风物印章！」盖章动效弹窗，并提供「去制明信片」「查看集章册」快捷跳转。
+  - 处理发帖成功响应中的 `newlyUnlockedStamp` 字段：若首次点亮该风物，展示「🎉 恭喜点亮【XX】风物印章！」盖章动效弹窗，并提供「去制明信片」「查看集章册」快捷跳转。
 - **印记详情页风物回链与互动收尾（`modules/post/pages/detail/`）**：
   - 印记关联了风物点位时，在元信息区展示可点击的「🗺 校园风物 · XX」手账贴纸，点击调用 `router.openScenerySpot(spotId)`。
   - 补齐详情页「发起举报」弹窗与「转发到聊天」联调验收；同步核查历史分支 `feature/week2-post-jkn-api-confirm` 是否有遗留改动需要合入。

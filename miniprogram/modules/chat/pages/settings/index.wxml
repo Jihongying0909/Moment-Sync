@@ -1,0 +1,56 @@
+<view class="notebook">
+  <view class="eyebrow">拾光同频 / 群聊管理</view>
+  <view class="heading">群<text class="marker">设置</text></view>
+
+  <view class="paper group-card">
+    <view class="group-head">
+      <text class="group-name">{{groupName || '未命名群聊'}}</text>
+      <button wx:if="{{isOwner}}" class="mini-btn" disabled="{{submitting}}" bindtap="onRename">改群名</button>
+    </view>
+    <text class="muted">{{members.length}} 位成员 · {{isOwner ? '你是群主' : '你是成员'}}</text>
+  </view>
+
+  <view class="list-head">
+    <text class="list-title">成员名册</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="paper state">正在加载名册…</view>
+  <view wx:elif="{{error}}" class="paper state error">
+    <view>{{error}}</view>
+    <button class="button state-btn" bindtap="loadMembers">重试</button>
+  </view>
+  <view wx:else class="msg-list">
+    <view wx:for="{{members}}" wx:key="userId" class="paper member-card">
+      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <view class="member-meta">
+        <text class="member-name">{{item.nickname}}{{item.isSelf ? '（我）' : ''}}</text>
+        <text class="muted member-role">{{item.role === 'OWNER' ? '群主' : '成员'}}{{item.active ? '' : ' · 已停用'}}</text>
+      </view>
+      <button wx:if="{{item.canKick}}" class="mini-btn danger" data-user-id="{{item.userId}}" disabled="{{submitting}}" bindtap="onKick">移出</button>
+    </view>
+  </view>
+
+  <view class="list-head">
+    <text class="list-title">邀请好友</text>
+    <text class="muted">已选 {{selectedIds.length}}</text>
+  </view>
+  <view wx:if="{{candidates.length === 0}}" class="paper state">可邀请的好友都已在本群里。</view>
+  <view wx:else class="msg-list">
+    <view
+      wx:for="{{candidates}}"
+      wx:key="id"
+      class="paper friend-card {{item.selected ? 'selected' : ''}}"
+      data-id="{{item.id}}"
+      bindtap="toggleCandidate"
+    >
+      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <text class="member-name">{{item.nickname}}</text>
+      <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
+    </view>
+  </view>
+  <button wx:if="{{candidates.length > 0}}" class="button primary invite-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onInvite">邀请加入群聊</button>
+
+  <view class="footer-bar">
+    <button class="button danger leave-btn" loading="{{submitting}}" disabled="{{submitting}}" bindtap="onLeave">退出群聊</button>
+  </view>
+</view>

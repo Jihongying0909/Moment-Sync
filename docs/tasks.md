@@ -61,13 +61,13 @@
 
 ## 4. 第三周模块任务看板（校园风物 × 明信片工坊 & 封板收尾）
 
-> 前端详细拆解见 [Week 3 前端分工](tasks/Week3前端分工.md)，全端契约见 [第三周校园风物功能开发与前后端分工手册](Moment-Sync第三周校园风物功能开发与前后端分工手册.md)。
+> 前端详细拆解见 [Week 3 前端分工](tasks/Week3前端分工.md)，后端详细拆解见 [Week 3 后端分工](tasks/Week3后端分工.md)，全端契约见 [第三周校园风物功能开发与前后端分工手册](Moment-Sync第三周校园风物功能开发与前后端分工手册.md)。
 
 | 模块任务 | 端 / 主要目录 | 状态 | 核心交付内容 |
 | --- | --- | --- | --- |
 | 第三周资料包、20 处风物图、双校区手绘底图与 `sketchStamp.js` | 全端（PR `#23`） | 待合入 | 20 处风物图、粤海/丽湖手绘底图、Canvas 2D 手绘明信片合成引擎与开发分工手册（吉虹颖） |
 | 小程序 V3 分包升级、`services/scenery.js` 与校园风物三大页 | 小程序 `miniprogram/modules/scenery/` | 待联调 | `scenery/memory/agent` 三分包改造、双校区地图集章册、共享风物墙、Canvas 实拍明信片工坊、Agent 当季寻景、个人中心/时光轴/约拍入口打通与全量单测（段晨鸣） |
-| 发帖关联校园风物、首次点亮盖章动效与详情/检索收尾 | 小程序 `miniprogram/modules/post/` | 待开始 | `scenerySpotId` 选择器与参数预填、`newlyUnlockedSpot` 盖章庆祝弹窗、详情风物回链与举报/转发收尾（江可妮） |
+| 发帖关联校园风物、首次点亮盖章动效与详情/检索收尾 | 小程序 `miniprogram/modules/post/` | 待开始 | `scenerySpotId` 选择器与参数预填、`newlyUnlockedStamp` 盖章庆祝弹窗、详情风物回链与举报/转发收尾（江可妮） |
 | 聊天室 `POSTCARD` 明信片气泡渲染与社交收尾 | 小程序 `miniprogram/modules/chat/` | 待开始 | 聊天流实拍明信片卡片渲染/预览/存相册/跳风物墙、会话摘要兼容与好友/群聊/通知真机验收（郑凯柔） |
 | 管理后台风物治理页、运营 AI 助手抽屉与圈主收尾 | `admin-web/`、`modules/social/` | 待开始 | `SceneryView.vue`、`AgentAssistantDrawer.vue`、话题与筛选补齐、圈内置顶/移出/举报及封板集成（吉虹颖） |
 | 后端风物点位、明信片归档、想去同频与 Agent 寻景/寄语接口 | `backend/` | 开发中 | `scenery_*` 建表与 20 条种子、风物列表/详情/图墙/想去/明信片 CRUD、发帖自动点亮、`POSTCARD` 聊天消息、Agent 当季寻景与寄语及后台风物治理接口（陈昂雄、廖子豪、吴家裔、周黎） |

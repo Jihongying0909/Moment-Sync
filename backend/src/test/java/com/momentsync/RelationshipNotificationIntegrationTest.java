@@ -403,19 +403,37 @@ class RelationshipNotificationIntegrationTest {
     }
 
     @Test
+    void readAllMarksMultipleBatchesAndLeavesOtherRecipientsAlone() {
+        var rows = new java.util.ArrayList<Object[]>();
+        for (int i = 0; i < 501; i++) rows.add(new Object[]{1001, "notice-" + i});
+        rows.add(new Object[]{1002, "other"});
+        jdbc.batchUpdate("INSERT INTO notification(user_id,type,content) VALUES(?,'CAPSULE_UNLOCKED',?)", rows);
+        var read = notifications.readAll(1001);
+        assertThat(read.updatedCount()).isEqualTo(501);
+        assertThat(read.unreadCount()).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification WHERE user_id=1002 AND is_read=0", Long.class)).isOne();
+    }
+
+    @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void readAllCapturesUpperBoundBeforeConcurrentArrival() throws Exception {
+    void readAllPreservesLateCommitWithAnEarlierId() throws Exception {
         var executor = Executors.newSingleThreadExecutor();
-        try (var blocker = dataSource.getConnection()) {
+        try (var blocker = dataSource.getConnection(); var writer = dataSource.getConnection()) {
             notifications.send(command(1001, null, NotificationType.CAPSULE_UNLOCKED));
             long firstId = jdbc.queryForObject("SELECT id FROM notification WHERE user_id=1001", Long.class);
+            writer.setAutoCommit(false);
+            try (var insert = writer.prepareStatement("INSERT INTO notification(user_id,type,content) VALUES(1001,'CAPSULE_UNLOCKED','late commit')")) {
+                insert.executeUpdate();
+            }
+            notifications.send(command(1001, null, NotificationType.CAPSULE_UNLOCKED));
+            notifications.send(command(1002, null, NotificationType.CAPSULE_UNLOCKED));
             blocker.setAutoCommit(false);
             try (var statement = blocker.prepareStatement("SELECT id FROM notification WHERE id=? FOR UPDATE")) {
                 statement.setLong(1, firstId);
                 statement.executeQuery().close();
             }
             var reader = executor.submit(() -> notifications.readAll(1001));
-            // Observe the real database statement blocked on our row lock: MAX(id) has already been captured.
+            // Observe the real database statement blocked on our row lock: the initial read has completed.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             boolean blocked = false;
             boolean mysql = blocker.getMetaData().getDatabaseProductName().equals("MySQL");
@@ -432,13 +450,18 @@ class RelationshipNotificationIntegrationTest {
                 Thread.onSpinWait();
             }
             assertThat(blocked).as("read-all reached its bounded UPDATE while holding the original row").isTrue();
-            notifications.send(command(1001, null, NotificationType.CAPSULE_UNLOCKED));
+            writer.commit();
             blocker.commit();
             var summary = reader.get(10, TimeUnit.SECONDS);
-            assertThat(summary.updatedCount()).isEqualTo(1);
+            assertThat(summary.updatedCount()).isEqualTo(2);
             assertThat(summary.unreadCount()).isEqualTo(1);
             assertThat(notifications.unreadCount(1001)).isEqualTo(1);
             assertThat(notifications.list(1001, null, new PageRequest(1, 20)).items().stream().filter(item -> !item.isRead()).count()).isEqualTo(1);
+            assertThat(jdbc.queryForList("SELECT content FROM notification WHERE user_id=1001 AND is_read=0", String.class))
+                    .containsExactly("late commit");
+            assertThat(notifications.unreadCount(1002)).isOne();
+            assertThat(notifications.readAll(1001).updatedCount()).isOne();
+            assertThat(notifications.readAll(1001).updatedCount()).isZero();
         } finally {
             executor.shutdownNow();
             cleanSocialRows();
@@ -548,6 +571,19 @@ class RelationshipNotificationIntegrationTest {
     private NotificationCommand command(long receiver, Long actor, NotificationType type) { return new NotificationCommand(receiver, actor, type, null, null, "通知正文"); }
     private String auth(long user) { return "Bearer " + tokens.issue(user); }
     private ResultActions follow(long from, long to) throws Exception { return mvc.perform(post("/api/users/" + to + "/follow").header("Authorization", auth(from))); }
+    @Test
+    void ambiguousApprovalLeavesTheRequestPending() throws Exception {
+        long id = request(1001, 1002);
+        long count = notifications.unreadCount(1001);
+        for (String body : List.of("{\"action\":\"REJECT\",\"action\":\"ACCEPT\"}", "{\"action\":\"ACCEPT\",\"action\":\"REJECT\"}")) {
+            mvc.perform(patch("/api/friends/requests/" + id).header("Authorization", auth(1002)).contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+        }
+        getAs(1002, "/api/friends/requests?status=PENDING").andExpect(jsonPath("$.data.total").value(1));
+        getAs(1001, "/api/friends").andExpect(jsonPath("$.data.total").value(0));
+        assertThat(notifications.unreadCount(1001)).isEqualTo(count);
+    }
+
     private ResultActions requestAs(long from, String body) throws Exception { return mvc.perform(post("/api/friends/requests").header("Authorization", auth(from)).contentType("application/json").content(body)); }
     private long request(long from, long to) throws Exception { return data(requestAs(from, "{\"receiverId\":\"" + to + "\",\"message\":\"一起学习\"}").andExpect(status().isOk())).path("id").asLong(); }
     private ResultActions decide(long user, long id, String action) throws Exception { return mvc.perform(patch("/api/friends/requests/" + id).header("Authorization", auth(user)).contentType("application/json").content("{\"action\":\"" + action + "\"}")); }

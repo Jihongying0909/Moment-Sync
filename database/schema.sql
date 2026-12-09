@@ -71,6 +71,30 @@ CREATE TABLE IF NOT EXISTS circle_member (
 -- 3. 印记、多媒体与互动表（兼容第一周并扩展事件日期/胶囊/评分/回响/二级评论）
 -- =========================================================
 
+-- 风物点位需先于关联它的印记创建。
+CREATE TABLE IF NOT EXISTS scenery_spot (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  code VARCHAR(32) NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  campus VARCHAR(16) NOT NULL,
+  location_hint VARCHAR(128) NOT NULL,
+  category VARCHAR(24) NOT NULL,
+  bloom_months_json JSON NOT NULL,
+  stamp_label VARCHAR(16) NOT NULL,
+  map_x DECIMAL(5, 2) NOT NULL,
+  map_y DECIMAL(5, 2) NOT NULL,
+  cover_url VARCHAR(255) NOT NULL DEFAULT '',
+  description VARCHAR(255) NOT NULL,
+  photo_tip VARCHAR(255) NOT NULL DEFAULT '',
+  fallback_quotes_json JSON NOT NULL,
+  is_featured TINYINT(1) NOT NULL DEFAULT 0,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_scenery_spot_code (code),
+  INDEX idx_scenery_spot_campus_sort (campus, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS post (
   id BIGINT PRIMARY KEY AUTO_INCREMENT,
   user_id BIGINT NOT NULL,
@@ -81,6 +105,7 @@ CREATE TABLE IF NOT EXISTS post (
   event_date DATE DEFAULT NULL,
   circle_id BIGINT DEFAULT NULL,
   circle_pinned TINYINT(1) NOT NULL DEFAULT 0,
+  scenery_spot_id BIGINT DEFAULT NULL,
   unlock_at DATETIME DEFAULT NULL,
   visibility VARCHAR(20) NOT NULL DEFAULT 'PUBLIC',
   status VARCHAR(20) NOT NULL DEFAULT 'PUBLISHED',
@@ -89,9 +114,11 @@ CREATE TABLE IF NOT EXISTS post (
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_post_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+  CONSTRAINT fk_post_scenery_spot FOREIGN KEY (scenery_spot_id) REFERENCES scenery_spot(id) ON DELETE RESTRICT,
   CONSTRAINT fk_post_circle FOREIGN KEY (circle_id) REFERENCES circle(id),
   INDEX idx_post_user_id (user_id),
   INDEX idx_post_circle_id (circle_id),
+  INDEX idx_post_scenery_spot (scenery_spot_id, created_at),
   INDEX idx_post_status_created (status, created_at),
   INDEX idx_post_event_date (event_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -389,3 +416,48 @@ CREATE TABLE IF NOT EXISTS capsule_notification (
   notified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_capsule_notification_post FOREIGN KEY (post_id) REFERENCES post(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- =========================================================
+-- 7. 校园风物集章册、共享风物墙、实拍明信片与想去心愿
+-- =========================================================
+
+CREATE TABLE IF NOT EXISTS scenery_stamp (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  spot_id BIGINT NOT NULL,
+  first_post_id BIGINT DEFAULT NULL,
+  first_postcard_id BIGINT DEFAULT NULL,
+  stamped_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_scenery_stamp_user_spot (user_id, spot_id),
+  CONSTRAINT fk_scenery_stamp_spot FOREIGN KEY (spot_id) REFERENCES scenery_spot(id) ON DELETE RESTRICT,
+  INDEX idx_scenery_stamp_spot (spot_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS scenery_wish (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  spot_id BIGINT NOT NULL,
+  target_month TINYINT DEFAULT NULL,
+  notified TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uk_scenery_wish_user_spot (user_id, spot_id),
+  CONSTRAINT fk_scenery_wish_spot FOREIGN KEY (spot_id) REFERENCES scenery_spot(id) ON DELETE CASCADE,
+  INDEX idx_scenery_wish_spot_month (spot_id, target_month)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS scenery_postcard (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  spot_id BIGINT NOT NULL,
+  image_url VARCHAR(255) NOT NULL,
+  blessing_text VARCHAR(160) NOT NULL DEFAULT '',
+  template_code VARCHAR(32) NOT NULL DEFAULT 'VERTICAL_STAMP_34',
+  visibility VARCHAR(16) NOT NULL DEFAULT 'PUBLIC',
+  status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_scenery_postcard_spot FOREIGN KEY (spot_id) REFERENCES scenery_spot(id) ON DELETE RESTRICT,
+  INDEX idx_scenery_postcard_spot_vis (spot_id, visibility, created_at),
+  INDEX idx_scenery_postcard_user (user_id, created_at),
+  INDEX idx_scenery_postcard_status (status, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+

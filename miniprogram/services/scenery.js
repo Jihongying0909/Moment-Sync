@@ -231,6 +231,7 @@ function normalizeFeedItem(raw, apiBaseUrl = '') {
 
   return {
     itemType,
+    feedKey: `${itemType}:${id}`,
     id,
     authorId,
     authorName,
@@ -299,7 +300,7 @@ function normalizeWishResult(raw, apiBaseUrl = '') {
     if (!userId) return null;
     const nickname = cleanText(u.nickname ?? u.username) || `同学 #${userId}`;
     const rawScore = Number(u.similarityScore ?? u.similarity_score ?? u.similarityPercent ?? 0);
-    const similarityPercent = rawScore > 0 && rawScore <= 1 ? Math.round(rawScore * 100) : Math.round(rawScore);
+    const similarityPercent = rawScore > 0 && rawScore < 1 ? Math.round(rawScore * 100) : Math.round(rawScore);
     return {
       userId,
       nickname,

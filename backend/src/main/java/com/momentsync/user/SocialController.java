@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
+import com.momentsync.web.StrictJsonBody;
 import com.momentsync.web.AuthorResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
@@ -49,7 +50,8 @@ class SocialController {
     }
 
     @PostMapping("/api/friends/requests")
-    ApiResponse<FriendRequestResponse> request(@RequestBody JsonNode body) {
+    ApiResponse<FriendRequestResponse> request(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         var request = FriendRequestInput.from(body);
         return ApiResponse.success(social.request(currentUser.requireUserId(), request.receiverId(), request.message()));
     }
@@ -61,7 +63,8 @@ class SocialController {
     }
 
     @PatchMapping("/api/friends/requests/{id}")
-    ApiResponse<FriendRequestResponse> decide(@PathVariable long id, @RequestBody JsonNode body) {
+    ApiResponse<FriendRequestResponse> decide(@PathVariable long id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         requireObject(body);
         JsonNode action = body.get("action");
         if (action == null || !action.isTextual()) {

@@ -1,12 +1,12 @@
 package com.momentsync.chat;
 
 import java.util.List;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.ApiResponse;
 import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
+import com.momentsync.web.StrictJsonBody;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -40,7 +40,8 @@ class ChatController {
     }
 
     @PostMapping
-    ApiResponse<ChatConversation> create(@RequestBody JsonNode body) {
+    ApiResponse<ChatConversation> create(@RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         long viewer = currentUser.requireUserId();
         String type = ChatInput.text(body, "type", true);
         return switch (type) {
@@ -56,13 +57,15 @@ class ChatController {
     }
 
     @PatchMapping("/{id}/members")
-    ApiResponse<Void> rename(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<Void> rename(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         members.rename(currentUser.requireUserId(), ChatInput.id(id), ChatInput.text(body, "name", true));
         return ApiResponse.success(null);
     }
 
     @PostMapping("/{id}/members")
-    ApiResponse<Void> invite(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<Void> invite(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         members.invite(currentUser.requireUserId(), ChatInput.id(id), ChatInput.ids(body, "userIds"));
         return ApiResponse.success(null);
     }
@@ -87,12 +90,13 @@ class ChatController {
     }
 
     @PostMapping("/{id}/messages")
-    ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody JsonNode body) {
-        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), ChatInput.message(body)));
+    ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody StrictJsonBody body) {
+        return ApiResponse.success(messages.send(currentUser.requireUserId(), ChatInput.id(id), ChatInput.message(body.value())));
     }
 
     @PutMapping("/{id}/messages")
-    ApiResponse<ChatRead> read(@PathVariable String id, @RequestBody JsonNode body) {
+    ApiResponse<ChatRead> read(@PathVariable String id, @RequestBody StrictJsonBody requestBody) {
+        var body = requestBody.value();
         return ApiResponse.success(messages.markRead(currentUser.requireUserId(), ChatInput.id(id),
                 ChatInput.id(ChatInput.text(body, "lastReadMessageId", true))));
     }

@@ -153,6 +153,10 @@ test('http client unwraps envelope, injects bearer header, parses upload JSON an
           });
           return;
         }
+        if (opts.url.endsWith('/users/me/password')) {
+          opts.success({ statusCode: 400, data: { code: 40002, message: '原密码不正确', data: null } });
+          return;
+        }
         if (opts.url.endsWith('/posts')) {
           opts.success({
             statusCode: 422,
@@ -185,6 +189,10 @@ test('http client unwraps envelope, injects bearer header, parses upload JSON an
   await assert.rejects(
     () => http.request({ path: '/posts', method: 'POST', data: { title: '测试' } }),
     (err) => err.code === 42201 && err.statusCode === 422
+  );
+  await assert.rejects(
+    () => http.request({ path: '/users/me/password', method: 'PUT', data: { oldPassword: 'wrong', newPassword: 'password-123' } }),
+    (err) => err.code === 40002 && err.message === '原密码不正确'
   );
   assert.equal(unauthorizedCount, 0);
 

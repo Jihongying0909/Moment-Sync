@@ -13,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
-    private static final Set<String> TARGETS = Set.of("USER", "FRIEND_REQUEST", "POST", "COMMENT", "REPORT", "CAPSULE");
+    private static final int READ_BATCH_SIZE = 500;
+    private static final Set<String> TARGETS = Set.of(
+            "USER", "FRIEND_REQUEST", "POST", "COMMENT", "REPORT", "CAPSULE", "SCENERY_SPOT");
     private final NotificationRepository notifications;
     private final ApplicationEventPublisher events;
 
@@ -61,8 +63,12 @@ public class NotificationService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReadSummary readAll(long user) {
         requireActive(user);
-        long upper = notifications.upperBound(user);
-        int updated = notifications.readThrough(user, upper);
+        // Allocation order can differ from commit order. Freeze membership in one consistent read.
+        var ids = notifications.visibleUnreadIds(user);
+        int updated = 0;
+        for (int start = 0; start < ids.size(); start += READ_BATCH_SIZE) {
+            updated += notifications.markVisibleRead(user, ids.subList(start, Math.min(start + READ_BATCH_SIZE, ids.size())));
+        }
         if (updated > 0) {
             events.publishEvent(new NotificationChanged(user));
         }
