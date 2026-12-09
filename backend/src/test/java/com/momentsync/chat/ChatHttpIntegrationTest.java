@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.imageio.ImageIO;
 import com.momentsync.media.ImageStorage;
+import com.momentsync.media.MediaAssets;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.PageRequest;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(ChatHttpIntegrationTest.EventsConfiguration.class)
 class ChatHttpIntegrationTest extends ChatIntegrationFixture {
     @Autowired ImageStorage images;
+    @Autowired MediaAssets assets;
     @Autowired ChatPostCards postCards;
     @Autowired CommittedEvents events;
 
@@ -57,18 +59,42 @@ class ChatHttpIntegrationTest extends ChatIntegrationFixture {
         var bytes = new ByteArrayOutputStream();
         ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", bytes);
         String image = images.save(new MockMultipartFile("file", "pic.png", "image/png", bytes.toByteArray()));
+        String name = image.substring(image.lastIndexOf('/') + 1);
+        assets.register(image, 2003, "IMAGE", false);
         try {
             ChatMessage message = messages.send(2001, conversation, new SendChatMessage("IMAGE", image, null));
             assertThat(message.content()).isEqualTo(image);
             assertThat(messages.send(2002, conversation, new SendChatMessage("IMAGE", image.substring(image.indexOf("/api/files")), null)).content()).isEqualTo(image);
+            var downloaded = getAs(2002, "/api/files/images/" + name).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(downloaded.getContentAsByteArray()).isEqualTo(java.nio.file.Files.readAllBytes(images.find(name)));
+            jdbc.update("UPDATE media_asset SET purpose='POST' WHERE asset_key=?", name);
+            getAs(2002, "/api/files/images/" + name).andExpect(status().isNotFound());
+            assertThatThrownBy(() -> messages.send(2001, conversation, new SendChatMessage("IMAGE", image, null)))
+                    .isInstanceOfSatisfying(ApiException.class, error -> assertThat(error.code()).isEqualTo(40401));
         } finally {
-            java.nio.file.Files.deleteIfExists(images.find(image.substring(image.lastIndexOf('/') + 1)));
+            jdbc.update("DELETE FROM media_asset WHERE asset_key=?", name);
+            java.nio.file.Files.deleteIfExists(images.find(name));
         }
         for (String bad : List.of("javascript:alert(1)", "https://untrusted.example/a.png", "/api/files/images/../a.png", image + "?x=1", "http://localhost:8080.evil/api/files/images/a.png")) {
             assertThatThrownBy(() -> messages.send(2001, conversation, new SendChatMessage("IMAGE", bad, null))).isInstanceOf(ApiException.class);
         }
         assertThat(jdbc.queryForObject("SELECT last_message_at IS NOT NULL FROM chat_conversation WHERE id=?", Boolean.class, conversation)).isTrue();
         assertThat(messages.history(2002, conversation, null, 20).items()).hasSize(3);
+    }
+
+    @Test
+    void readPositionRejectsAmbiguousInputWithoutAdvancing() throws Exception {
+        long id = direct();
+        var first = text(2001, id, "甲").id();
+        var second = text(2001, id, "乙").id();
+        for (String body : List.of(
+                "{\"lastReadMessageId\":\"%s\",\"lastReadMessageId\":\"%s\"}".formatted(first, second),
+                "{\"lastReadMessageId\":\"%s\",\"lastReadMessageId\":\"%s\"}".formatted(second, first))) {
+            mvc.perform(put(path(id) + "/messages").header("Authorization", auth(2002))
+                    .contentType("application/json").content(body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+        }
+        assertThat(messages.unreadCount(2002)).isEqualTo(2);
     }
 
     @Test

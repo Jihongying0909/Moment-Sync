@@ -120,6 +120,46 @@ public class MediaAssets {
         }
     }
 
+    /**
+     * Postcard canvases remain GENERAL uploads until the separate private-image contract is
+     * settled. Never turn a protected post/capsule asset into a public canvas reference.
+     */
+    @Transactional
+    public String authorizePostcardImage(String url, long user) {
+        String k = key(url);
+        if (k == null) throw ApiException.invalid("明信片须使用本站上传的图片");
+        var rows =
+                jdbc.query(
+                        "SELECT * FROM media_asset WHERE asset_key=:k FOR UPDATE",
+                        Map.of("k", k),
+                        (rs, n) ->
+                                new Asset(
+                                        rs.getString("asset_key"),
+                                        rs.getLong("owner_id"),
+                                        rs.getString("media_type"),
+                                        rs.getString("source_url"),
+                                        rs.getString("purpose")));
+        if (rows.isEmpty()) throw ApiException.invalid("图片未登记，请重新上传");
+        var asset = rows.get(0);
+        if (asset.owner() != user || !asset.type().equals("IMAGE"))
+            throw new ApiException(403, 40301, "无权引用此图片");
+        var p = Map.of("url", asset.url());
+        if (!asset.purpose().equals("GENERAL")
+                || !jdbc.queryForList(
+                                "SELECT id FROM post_media WHERE media_url=:url FOR UPDATE",
+                                p,
+                                Long.class)
+                        .isEmpty()
+                || !jdbc.queryForList(
+                                "SELECT id FROM story_collection WHERE cover_url=:url FOR UPDATE",
+                                p,
+                                Long.class)
+                        .isEmpty()) throw ApiException.invalid("明信片须重新上传合成图，不能复用印记或故事集图片");
+        if (asset.url().length() > 255) throw ApiException.invalid("明信片图片地址过长");
+        images.find(k);
+        return asset.url();
+    }
+
     @Transactional
     public String authorizeReference(
             String url, long user, String type, boolean restricted, Long editingPost) {
@@ -156,6 +196,11 @@ public class MediaAssets {
                         Map.of("url", asset.url(), "now", LocalDateTime.now(clock)),
                         Long.class)
                 .isEmpty()) throw new ApiException(403, 40303, "未开启胶囊的媒体不能用于其他内容");
+        if (!jdbc.queryForList(
+                        "SELECT id FROM scenery_postcard WHERE image_url=:url FOR UPDATE",
+                        Map.of("url", asset.url()),
+                        Long.class)
+                .isEmpty()) throw ApiException.invalid("明信片图片不能复用于印记或故事集，请重新上传");
         jdbc.update("UPDATE media_asset SET purpose='POST' WHERE asset_key=:k", Map.of("k", k));
         return asset.url();
     }
@@ -294,8 +339,8 @@ public class MediaAssets {
                 > 0) return true;
         if (count(
                         "SELECT COUNT(*) FROM story_collection s JOIN `user` u ON u.id=s.owner_id"
-                            + " WHERE s.cover_url=:url AND s.status='ACTIVE' AND"
-                            + " s.visibility='PUBLIC' AND u.status='ACTIVE'",
+                                + " WHERE s.cover_url=:url AND s.status='ACTIVE' AND"
+                                + " s.visibility='PUBLIC' AND u.status='ACTIVE'",
                         p)
                 > 0) return true;
         return a.get().purpose().equals("GENERAL")

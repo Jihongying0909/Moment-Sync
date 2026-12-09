@@ -17,14 +17,14 @@ public class ImageController {
     private final ImageStorage storage;
     private final CurrentUserProvider users;
 
-    private final PostImageVisibility visibility;
+    private final PublicImages publicImages;
     private final MediaAssets assets;
 
-    ImageController(ImageStorage storage, CurrentUserProvider users, PostImageVisibility visibility, MediaAssets assets) {
+    ImageController(ImageStorage storage, CurrentUserProvider users, PublicImages publicImages, MediaAssets assets) {
         this.assets = assets;
         this.storage = storage;
         this.users = users;
-        this.visibility = visibility;
+        this.publicImages = publicImages;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -40,9 +40,7 @@ public class ImageController {
     // 微信 image 组件无法附带 Bearer 头；只有生成的图片地址允许匿名读取。
     @GetMapping("/{name}")
     public ResponseEntity<Resource> image(@PathVariable String name) {
-        var file = storage.find(name);
-        visibility.requireReadable(name);
-        if (!assets.anonymousAllowed(name)) throw new ApiException(404, 40401, "图片不存在");
+        var file = publicImages.requireReadable(name);
         return ResponseEntity.ok()
                 .contentType(name.endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
                 .header("Cache-Control", "no-store")

@@ -403,3 +403,53 @@ test('V3 subPackages isolation, componentPlaceholder and 2MB package hygiene', (
     assert.ok(totalAssetsBytes <= 512 * 1024, `miniprogram/assets exceeds 512KB budget: ${totalAssetsBytes}B`);
   }
 });
+
+test('mixed wall items have distinct keys and integer wish scores retain their percentage', () => {
+  const id = '9007199254740993';
+  const feed = sceneryModule.normalizeSpotFeed({ scope: 'mine', items: [
+    { itemType: 'POST', id }, { itemType: 'POSTCARD', id }
+  ] });
+  assert.deepEqual(feed.items.map(item => item.id), [id, id]);
+  assert.deepEqual(feed.items.map(item => item.feedKey), ['POST:' + id, 'POSTCARD:' + id]);
+  const template = fs.readFileSync(path.join(__dirname, '../modules/scenery/pages/spot-detail/index.wxml'), 'utf8');
+  assert.match(template, /wx:for="{{feedItems}}"\s+wx:key="feedKey"/);
+
+  const scores = [0, 1, 0.87, 99, 100];
+  const result = sceneryModule.normalizeWishResult({
+    matchedUsers: scores.map((score, i) => ({ userId: String(i + 1), similarityScore: score }))
+  });
+  assert.deepEqual(result.matchedUsers.map(user => user.similarityPercent), [0, 1, 87, 99, 100]);
+});
+
+test('switching wall tabs ignores stale responses and retry requests the first page', async () => {
+  const requests = [];
+  const scenery = { getSpotFeed(id, query) {
+    return new Promise((resolve, reject) => requests.push({ id, query, resolve, reject }));
+  } };
+  let page;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../modules/scenery/pages/spot-detail/index.js'), 'utf8'), {
+    require: () => ({ getServices: () => ({ scenery }) }),
+    Page: definition => { page = definition; }
+  });
+  page.setData = patch => Object.assign(page.data, patch);
+  page.onLoad({ spotId: '3' });
+  const switchTo = scope => page.onSwitchScope({ currentTarget: { dataset: { scope } } });
+  const publicWall = page.loadFeed();
+  const mine = switchTo('mine');
+  const cards = switchTo('postcards');
+  requests[0].reject(new Error('old tab failed'));
+  await publicWall;
+  assert.equal(page.data.feedError, '');
+  assert.equal(page.data.feedLoading, true);
+  requests[2].resolve({ items: [{ id: '7' }], page: 1, total: 1, hasMore: false });
+  await cards;
+  requests[1].resolve({ items: [{ id: '8' }], page: 1, total: 1, hasMore: false });
+  await mine;
+  assert.equal(page.data.feedItems[0].id, '7');
+  const retry = page.onRetryFeed({ type: 'tap' });
+  assert.equal(requests[3].query.page, 1);
+  assert.equal(requests[3].query.scope, 'postcards');
+  requests[3].resolve({ items: [], page: 1, total: 0, hasMore: false });
+  await retry;
+  assert.equal(page.data.feedItems.length, 0);
+});

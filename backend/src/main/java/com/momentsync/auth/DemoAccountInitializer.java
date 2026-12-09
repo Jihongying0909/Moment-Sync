@@ -1,6 +1,5 @@
 package com.momentsync.auth;
 
-import java.nio.charset.StandardCharsets;
 
 import com.momentsync.auth.ActiveAccounts.LoginAccount;
 import org.springframework.boot.ApplicationArguments;
@@ -43,8 +42,8 @@ class DemoAccountInitializer implements ApplicationRunner {
         }
 
         String password = environment.getRequiredProperty(variable);
-        int size = password.getBytes(StandardCharsets.UTF_8).length;
-        if (password.isBlank() || size < MIN_PASSWORD_BYTES || size > LoginService.BCRYPT_MAX_PASSWORD_BYTES) {
+        int size = AccountPasswords.encodedLength(password);
+        if (password.isBlank() || size < MIN_PASSWORD_BYTES || size > AccountPasswords.MAX_BYTES) {
             throw new IllegalStateException(variable + " 需要设置至少 8、最多 72 个 UTF-8 字节的非空密码");
         }
         accounts.initializeDemoPassword(account.id(), passwords.encode(password));

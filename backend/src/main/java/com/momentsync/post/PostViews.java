@@ -38,7 +38,7 @@ public class PostViews {
         var mediaUrls = assets.issuer(viewer);
         jdbc.query(
                 "SELECT pt.post_id,t.id,t.name FROM post_tag pt JOIN tag t ON t.id=pt.tag_id WHERE"
-                    + " pt.post_id IN (:ids) AND t.status='ACTIVE' ORDER BY t.id",
+                        + " pt.post_id IN (:ids) AND t.status='ACTIVE' ORDER BY t.id",
                 params,
                 (RowCallbackHandler)
                         rs ->
@@ -50,7 +50,7 @@ public class PostViews {
         // Check visibility before signing any media references.
         jdbc.query(
                 "SELECT m.* FROM post_media m JOIN post p ON p.id=m.post_id WHERE p.id IN (:ids)"
-                    + " AND "
+                        + " AND "
                         + PostVisibility.FOR_VIEWER
                         + " ORDER BY m.sort_order,m.id",
                 params,
@@ -68,7 +68,7 @@ public class PostViews {
         var reactions = new HashMap<Long, List<String>>();
         jdbc.query(
                 "SELECT post_id,reaction_type FROM post_reaction WHERE post_id IN (:ids) AND"
-                    + " user_id=:viewer ORDER BY reaction_type",
+                        + " user_id=:viewer ORDER BY reaction_type",
                 params,
                 (RowCallbackHandler)
                         rs ->
@@ -118,7 +118,8 @@ public class PostViews {
                                     rs.getInt("my_rating"),
                                     reactions.getOrDefault(id, List.of()),
                                     rs.getLong("user_id") == viewer,
-                                    rs.getLong("user_id") == viewer);
+                                    rs.getLong("user_id") == viewer,
+                                    rs.getString("scenery_spot_id"));
                         });
         Map<Long, PostResponse> byId = new HashMap<>();
         rows.forEach(r -> byId.put(Long.parseLong(r.id()), r));

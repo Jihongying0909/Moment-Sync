@@ -26,7 +26,8 @@ public record PostResponse(
         int myRating,
         List<String> reactions,
         boolean canEdit,
-        boolean canDelete) {
+        boolean canDelete,
+        String scenerySpotId) {
     public record Tag(String id, String name) {}
 
     public record Media(String type, String url, int sortOrder) {}
@@ -69,6 +70,7 @@ public record PostResponse(
                 0,
                 List.of(),
                 false,
-                false);
+                false,
+                null);
     }
 }

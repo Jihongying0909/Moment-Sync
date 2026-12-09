@@ -93,7 +93,7 @@
 
     <view wx:elif="{{feedError && feedItems.length === 0}}" class="paper state error">
       <view>{{feedError}}</view>
-      <button class="button state-btn" bindtap="loadFeed">重试</button>
+      <button class="button state-btn" bindtap="onRetryFeed">重试</button>
     </view>
 
     <view wx:elif="{{feedItems.length === 0}}" class="paper state">
@@ -110,7 +110,7 @@
       <view class="feed-grid">
         <view
           wx:for="{{feedItems}}"
-          wx:key="id"
+          wx:key="feedKey"
           class="paper feed-card"
           data-index="{{index}}"
           bindtap="onTapFeedItem"
