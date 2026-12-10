@@ -91,6 +91,40 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
 });
 
+test('campus switch reloads spot options for the selected campus', async () => {
+  const requested = [];
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: ({ campus }) => {
+      requested.push(campus);
+      return Promise.resolve({
+        items: campus === 'LIHU'
+          ? [{ id: '9', name: '丽湖湖畔', campus: 'LIHU' }]
+          : [{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]
+      });
+    },
+    uploadMedia: () => Promise.resolve({ url: 'x' }),
+    createPost: () => Promise.resolve({ id: '1' }),
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({});
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.sceneryCampus, 'YUEHAI');
+  assert.equal(page.data.spotOptions[0].value, '3');
+
+  page.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.sceneryCampus, 'LIHU');
+  assert.deepEqual(requested, ['YUEHAI', 'LIHU']);
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].value, '9');
+});
+
 test('edit mode loads existing scenery spot and keeps it read-only', async () => {
   let updatedPayload = null;
   const api = {
