@@ -83,6 +83,15 @@ function normalizeDate(value) {
   return raw;
 }
 
+// 把时间戳格式化为本地 YYYY-MM-DD，用于「事件日期不能晚于今天」校验。
+function localDateStamp(now) {
+  var d = now instanceof Date ? now : new Date(typeof now === 'number' ? now : Date.now());
+  var y = d.getFullYear();
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
 // 时光胶囊开启时间必须晚于当前时刻，未到期由后端严格锁内容。
 function normalizeUnlockAt(value, now, existing) {
   var raw = text(value);
@@ -145,6 +154,10 @@ function validateDraft(draft) {
   if (videos.length > 1) throw failure('每条印记最多上传 1 个视频', 40001);
 
   var eventDate = normalizeDate(firstValue(source.eventDate, source.event_date));
+  // 事件发生日期不允许晚于今天（防草稿/脚本绕过 picker 的前端限制）。
+  if (eventDate && eventDate > localDateStamp(source.now)) {
+    throw failure('事件发生日期不能晚于今天', 40001);
+  }
   var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
   if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
 

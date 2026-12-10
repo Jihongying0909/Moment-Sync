@@ -95,6 +95,35 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.successToastVisible, true);
 });
 
+test('event date cannot be in the future and capsule unlock cannot be today or past', () => {
+  const now = Date.parse('2026-12-10T10:00:00');
+  const base = { title: '标题', content: '正文' };
+  // 模型层：今天可选，未来事件日期被拒。
+  assert.equal(model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-10', now })).eventDate, '2026-12-10');
+  assert.throws(() => model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-11', now })), /不能晚于今天/);
+  // 模型层：胶囊开启必须晚于当前时刻，今天/过去被拒。
+  assert.throws(
+    () => model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-10', now })),
+    /晚于现在/
+  );
+  assert.equal(
+    model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-11', now })).unlockAt,
+    '2026-12-11'
+  );
+
+  // 页面事件处理：即使 picker 被绕过，也拒绝越界值。
+  const page = mount('pages/publish/index.js', {});
+  page.setData({ maxEventDate: '2026-12-10', minUnlockDate: '2026-12-11' });
+  page.onEventDateChange({ detail: { value: '2026-12-12' } });
+  assert.equal(page.data.eventDate, '');
+  page.onEventDateChange({ detail: { value: '2026-12-09' } });
+  assert.equal(page.data.eventDate, '2026-12-09');
+  page.onUnlockAtChange({ detail: { value: '2026-12-10' } });
+  assert.equal(page.data.unlockAt, '');
+  page.onUnlockAtChange({ detail: { value: '2026-12-12' } });
+  assert.equal(page.data.unlockAt, '2026-12-12');
+});
+
 test('visibility picker maps option index to PUBLIC/CONNECTIONS/PRIVATE', () => {
   const page = mount('pages/publish/index.js', {});
   page.onVisibilityChange({ detail: { value: '0' } });

@@ -8,6 +8,22 @@ var SCENERY_CAMPUSES = [
   { value: 'LIHU', label: '丽湖校区' }
 ];
 
+// 本地日期格式化为 YYYY-MM-DD（用本地时区，避免 toISOString 的 UTC 偏移）。
+function formatLocalDate(date) {
+  var d = date instanceof Date ? date : new Date();
+  var y = d.getFullYear();
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
+// 事件发生日期最晚为今天；时光胶囊开启最早为明天（禁止今天及过去）。
+function dateBounds(now) {
+  var base = now instanceof Date ? now : new Date();
+  var tomorrow = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+  return { maxEventDate: formatLocalDate(base), minUnlockDate: formatLocalDate(tomorrow) };
+}
+
 function blankDraft() {
   return {
     title: '', content: '', media: [],
@@ -41,7 +57,8 @@ Page({
     title: '', content: '', titleLength: 0, contentLength: 0,
     media: [],
     imagePath: '', imageSize: 0,
-    eventDate: '', visibility: 'PUBLIC', visibilityOptions: [
+    eventDate: '', maxEventDate: '', minUnlockDate: '',
+    visibility: 'PUBLIC', visibilityOptions: [
       { value: 'PUBLIC', label: '所有人公开' },
       { value: 'CONNECTIONS', label: '关注者/好友可见' },
       { value: 'PRIVATE', label: '仅自己可见' }
@@ -65,6 +82,8 @@ Page({
 
   onLoad: function (options) {
     this._generation = 0;
+    var bounds = dateBounds(new Date());
+    this.setData({ maxEventDate: bounds.maxEventDate, minUnlockDate: bounds.minUnlockDate });
     var id = options && options.id;
     if (id && /^[1-9]\d*$/.test(String(id))) {
       this.setData({ mode: 'edit', postId: String(id) });
@@ -325,7 +344,13 @@ Page({
   onImageChange: function (event) { this.onMediaChange(event); },
   onImageError: function (event) { this.onMediaError(event); },
   onEventDateChange: function (event) {
-    this.setData({ eventDate: event.detail.value || '' });
+    var value = String((event && event.detail && event.detail.value) || '');
+    // 事件发生日期不能晚于今天（picker 已限制 end，这里防脚本/脏数据绕过）。
+    if (value && this.data.maxEventDate && value > this.data.maxEventDate) {
+      wx.showToast({ title: '事件发生日期不能晚于今天', icon: 'none' });
+      return;
+    }
+    this.setData({ eventDate: value });
   },
   onVisibilityChange: function (event) {
     // picker 的 detail.value 是选项索引，不是可见性字符串；按索引取对应 value。
@@ -343,7 +368,13 @@ Page({
     this.setData({ isCapsule: !!checked, unlockAt: checked ? this.data.unlockAt : '' });
   },
   onUnlockAtChange: function (event) {
-    this.setData({ unlockAt: event.detail.value || '' });
+    var value = String((event && event.detail && event.detail.value) || '');
+    // 胶囊开启必须晚于今天（picker 已限制 start，这里防绕过）。
+    if (value && this.data.minUnlockDate && value < this.data.minUnlockDate) {
+      wx.showToast({ title: '开启时间需晚于今天', icon: 'none' });
+      return;
+    }
+    this.setData({ unlockAt: value });
   },
   onTagsChange: function (event) {
     var values = event.detail.values || [];

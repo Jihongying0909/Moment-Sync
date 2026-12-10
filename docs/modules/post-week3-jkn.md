@@ -44,6 +44,7 @@
 - 新增回归断言（发布成功走自定义顶部提示而非原生 toast、卸载清理定时器），并为纯逻辑测试的 VM 沙箱补 `setTimeout/clearTimeout`；全量测试 **121/121 通过**。
 - **转发到聊天选择框改造**：会话列表按 `type` 分为「好友(DIRECT) / 圈子(GROUP)」两组，弹窗内改为两个分类标签 + `<picker>` 下拉框选择（原为平铺按钮列表），选中后点「发送」走 `POST_CARD + refPostId`；保留 `onPickConversation(id)` 兼容入口。无 `type` 的旧会话归入好友组。全量测试 **122/122 通过**。
 - **可见范围选择错位**：`onVisibilityChange` 原把 picker 返回的选项索引（`'0'/'1'/'2'`）当可见性字符串传给 `week2.visibility()`，该函数只认 `PUBLIC/CONNECTIONS/PRIVATE`，索引一律回落 `PUBLIC`，导致选任何项都显示「所有人公开」。已改为按索引从 `visibilityOptions` 取 `value`。全量测试 **123/123 通过**。
+- **日期范围限制**：事件发生日期 picker 加 `end=今天`（禁止未来），时光胶囊开启 picker 加 `start=明天`（禁止今天及过去）；`onEventDateChange`/`onUnlockAtChange` 加防绕过校验；模型层 `validateDraft` 对事件日期做「不晚于今天」校验（胶囊原有「晚于现在」校验）。全量测试 **124/124 通过**。
 
 ## 3. 接口与字段约定
 
