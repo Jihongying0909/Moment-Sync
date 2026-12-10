@@ -9,12 +9,12 @@
     <!-- 1. 选地标与实拍照片 -->
     <view class="paper workshop-card">
       <view class="form-label first-label">风物地标</view>
-      <picker wx:if="{{spots.length > 0}}" mode="selector" range="{{spots}}" range-key="name" value="{{spotIndex}}" bindchange="onSpotChange">
+      <tap-picker wx:if="{{spots.length > 0}}" range="{{spots}}" range-key="name" value="{{spotIndex}}" title="选择深大风物地标" bindchange="onSpotChange">
         <view class="spot-picker-box">
           <text class="spot-picker-name">{{spot ? spot.name : '请选择深大风物点位'}}</text>
           <text wx:if="{{spot}}" class="stamp-seal">{{spot.stampLabel}}</text>
         </view>
-      </picker>
+      </tap-picker>
       <view wx:elif="{{spot}}" class="spot-picker-box">
         <text class="spot-picker-name">{{spot.name}}</text>
         <text class="stamp-seal">{{spot.stampLabel}}</text>

@@ -21,15 +21,15 @@
       <view class="divider"></view>
       <view class="field-label">发布日期区间</view>
       <view class="filter-row">
-        <picker mode="date" data-field="startDate" value="{{startDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{startDate || '开始日期'}}</view></picker>
+        <tap-picker mode="date" data-field="startDate" value="{{startDate}}" title="选择发布日期起" bindchange="onFieldChange"><view class="paper filter-value">{{startDate || '开始日期'}}</view></tap-picker>
         <text class="muted">至</text>
-        <picker mode="date" data-field="endDate" value="{{endDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{endDate || '结束日期'}}</view></picker>
+        <tap-picker mode="date" data-field="endDate" value="{{endDate}}" title="选择发布日期止" bindchange="onFieldChange"><view class="paper filter-value">{{endDate || '结束日期'}}</view></tap-picker>
       </view>
       <view class="field-label">事件发生日期区间</view>
       <view class="filter-row">
-        <picker mode="date" data-field="eventStartDate" value="{{eventStartDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{eventStartDate || '开始日期'}}</view></picker>
+        <tap-picker mode="date" data-field="eventStartDate" value="{{eventStartDate}}" title="选择事件日期起" bindchange="onFieldChange"><view class="paper filter-value">{{eventStartDate || '开始日期'}}</view></tap-picker>
         <text class="muted">至</text>
-        <picker mode="date" data-field="eventEndDate" value="{{eventEndDate}}" bindchange="onFieldChange"><view class="paper filter-value">{{eventEndDate || '结束日期'}}</view></picker>
+        <tap-picker mode="date" data-field="eventEndDate" value="{{eventEndDate}}" title="选择事件日期止" bindchange="onFieldChange"><view class="paper filter-value">{{eventEndDate || '结束日期'}}</view></tap-picker>
       </view>
       <view class="field-label">心情</view>
       <input class="field-input" data-field="mood" value="{{mood}}" placeholder="例如：开心" bindinput="onFieldInput" />

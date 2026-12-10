@@ -10,12 +10,12 @@
     <view class="field-label">地点</view>
     <input class="field-input" maxlength="100" value="{{campusLocation}}" data-key="campusLocation" bindinput="setField"/>
     <view class="field-label">活动时间</view>
-    <picker mode="date" value="{{date}}" data-key="date" bindchange="setField">
+    <tap-picker mode="date" value="{{date}}" data-key="date" title="选择活动日期" bindchange="setField">
       <view class="field-input">{{date || '选择日期（选填）'}}</view>
-    </picker>
-    <picker mode="time" value="{{time}}" data-key="time" bindchange="setField">
+    </tap-picker>
+    <tap-picker mode="time" value="{{time}}" data-key="time" step="5" title="选择活动时间" bindchange="setField">
       <view class="field-input">{{time || '选择时间'}}</view>
-    </picker>
+    </tap-picker>
     <button wx:if="{{date || time}}" class="button" bindtap="clearTime">清除活动时间</button>
     <view class="field-label">人数上限</view>
     <input class="field-input" type="number" value="{{capacity}}" data-key="capacity" bindinput="setField"/>

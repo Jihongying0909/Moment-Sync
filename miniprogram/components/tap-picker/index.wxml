@@ -1,0 +1,31 @@
+<!-- 触发区：透传页面自定义的显示内容（原 picker 内的 view） -->
+<view class="tap-trigger" bindtap="onTrigger">
+  <slot></slot>
+</view>
+
+<!-- 点击选项即选中的弹层 -->
+<view wx:if="{{visible}}" class="tap-mask" bindtap="onClose">
+  <view class="tap-sheet" catchtap="noop">
+    <view class="tap-sheet-head">
+      <text class="tap-sheet-title">{{title}}</text>
+      <text class="tap-sheet-close" bindtap="onClose" aria-label="关闭">×</text>
+    </view>
+    <scroll-view scroll-y class="tap-sheet-list" scroll-into-view="tap-opt-{{selectedIndex}}">
+      <view
+        wx:for="{{options}}"
+        wx:key="value"
+        wx:for-item="opt"
+        wx:for-index="idx"
+        id="tap-opt-{{idx}}"
+        class="tap-option {{idx === selectedIndex ? 'selected' : ''}}"
+        data-index="{{idx}}"
+        bindtap="onPick"
+        aria-label="选择 {{opt.label}}"
+      >
+        <text>{{opt.label}}</text>
+        <text wx:if="{{idx === selectedIndex}}" class="tap-check">✓</text>
+      </view>
+      <view wx:if="{{!options.length}}" class="tap-empty">暂无可选项</view>
+    </scroll-view>
+  </view>
+</view>

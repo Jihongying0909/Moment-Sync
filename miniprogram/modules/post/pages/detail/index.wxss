@@ -11,7 +11,8 @@
 .star.active { color: #e5987e; }
 .reaction-hint { margin-bottom: 12rpx; font-size: 23rpx; line-height: 1.5; }
 .reaction { padding: 10rpx 20rpx; font-size: 25rpx; background: #ffffff; border: 2rpx solid #b8bdaf; border-radius: 12rpx; }
-.reaction.active { background: #f2e4ad; border-color: #4d5146; font-weight: 700; }
+.reaction::after { border: 0; }
+.reaction.active { background: #f2e4ad; border: 2rpx solid #b89b3e; font-weight: 700; }
 .owner-actions { display: flex; gap: 16rpx; margin: 8rpx 0 16rpx; }
 .owner-actions .button { flex: 1; }
 .report-link { margin-bottom: 12rpx; text-align: right; }

@@ -29,7 +29,6 @@
         <view class="fact"><text class="fact-label">心情</text><text>{{post.mood || '未记录'}}</text></view>
         <view class="fact"><text class="fact-label">地点</text><text>{{post.campusLocation || '未记录'}}</text></view>
         <view class="fact"><text class="fact-label">事件日期</text><text>{{post.eventDate || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">可见范围</text><text>{{post.visibility === 'PRIVATE' ? '仅自己' : (post.visibility === 'CONNECTIONS' ? '好友/关注者' : '公开')}}</text></view>
         <view wx:if="{{post.unlockAt}}" class="fact"><text class="fact-label">胶囊开启</text><text>{{post.unlockAt}}</text></view>
         <view class="fact"><text class="fact-label">留言</text><text>{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
       </view>
@@ -85,9 +84,9 @@
             <button class="chip {{shareTab === 'CIRCLE' ? 'selected' : ''}}" data-tab="CIRCLE" bindtap="onShareTabChange">圈子</button>
           </view>
           <view wx:if="{{!shareOptions.length}}" class="muted share-empty">{{shareTab === 'CIRCLE' ? '还没有圈子会话，先去消息页建一个群吧。' : '还没有好友会话，先去消息页发起一个吧。'}}</view>
-          <picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" bindchange="onShareConversationChange">
+          <tap-picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" title="选择聊天会话" bindchange="onShareConversationChange">
             <view class="picker-value share-picker">{{shareSelectedLabel || '请选择会话'}}</view>
-          </picker>
+          </tap-picker>
           <view class="report-actions">
             <button class="button" bindtap="onCloseShare">取消</button>
             <button class="button primary" bindtap="onConfirmShare">发送</button>
