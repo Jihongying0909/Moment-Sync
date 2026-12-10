@@ -16,7 +16,10 @@ Page({
     myRating: 0, activeReactions: [], favorited: false,
     isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST',
     // 第三周：风物回链与转发到聊天
-    showShare: false, shareConversations: [], shareLoading: false, shareError: ''
+    showShare: false, shareConversations: [], shareLoading: false, shareError: '',
+    // 转发目标按「好友 / 圈子」分类，用下拉框选择。
+    shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
+    shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
   },
 
   onLoad: function (options) {
@@ -202,15 +205,64 @@ Page({
   },
 
   // 第三周：转发印记到聊天（后端 POST_CARD + refPostId）。
+  // 会话按「好友(DIRECT) / 圈子(GROUP)」分成两组，弹窗内用下拉框选择。
   onShareToChat: function () {
     var self = this;
-    this.setData({ showShare: true, shareError: '', shareConversations: [], shareLoading: true });
+    this.setData({
+      showShare: true, shareError: '', shareConversations: [], shareLoading: true,
+      shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
+      shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
+    });
     var generation = this._generation;
     return api.listShareConversations().then(function (list) {
       if (generation !== self._generation) return;
-      self.setData({ shareConversations: list || [], shareLoading: false });
+      var conversations = list || [];
+      var friends = [], circles = [];
+      conversations.forEach(function (item) {
+        var option = { id: String(item.id || ''), title: String(item.title || '聊天会话') };
+        if (String(item.type || 'DIRECT').toUpperCase() === 'GROUP') circles.push(option);
+        else friends.push(option);
+      });
+      self.setData({
+        shareConversations: conversations,
+        shareFriendOptions: friends,
+        shareCircleOptions: circles,
+        shareOptions: friends,
+        shareIndex: 0,
+        shareSelectedId: friends.length ? friends[0].id : '',
+        shareSelectedLabel: friends.length ? friends[0].title : '',
+        shareLoading: false
+      });
     }).catch(function (error) {
       self.setData({ shareLoading: false, shareError: error.message || '会话列表加载失败' });
+    });
+  },
+
+  // 切换「好友 / 圈子」标签，同步下拉框选项与默认选中项。
+  onShareTabChange: function (event) {
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var tab = String((target.dataset || {}).tab || 'FRIEND').toUpperCase() === 'CIRCLE' ? 'CIRCLE' : 'FRIEND';
+    var options = tab === 'CIRCLE' ? this.data.shareCircleOptions : this.data.shareFriendOptions;
+    this.setData({
+      shareTab: tab,
+      shareOptions: options,
+      shareIndex: 0,
+      shareSelectedId: options.length ? options[0].id : '',
+      shareSelectedLabel: options.length ? options[0].title : ''
+    });
+  },
+
+  // 下拉框选中会话：event.detail.value 是选项索引。
+  onShareConversationChange: function (event) {
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var options = this.data.shareOptions || [];
+    if (!options.length) return;
+    if (index < 0 || index >= options.length) index = 0;
+    var selected = options[index];
+    this.setData({
+      shareIndex: index,
+      shareSelectedId: selected.id,
+      shareSelectedLabel: selected.title
     });
   },
 
@@ -220,11 +272,26 @@ Page({
 
   onShareDialogTap: function () {},
 
+  // 保留旧的按 id 直接转发入口（兼容既有调用与测试）。
   onPickConversation: function (event) {
-    var self = this;
     var target = event && event.currentTarget ? event.currentTarget : {};
     var conversationId = String((target.dataset || {}).id || '');
     if (!/^[1-9]\d*$/.test(conversationId)) return;
+    return this.sendPostCard(conversationId);
+  },
+
+  // 下拉框选中后点「发送」转发。
+  onConfirmShare: function () {
+    var conversationId = String(this.data.shareSelectedId || '');
+    if (!/^[1-9]\d*$/.test(conversationId)) {
+      wx.showToast({ title: '请先选择一个会话', icon: 'none' });
+      return;
+    }
+    return this.sendPostCard(conversationId);
+  },
+
+  sendPostCard: function (conversationId) {
+    var self = this;
     return api.sharePostToConversation(conversationId, this.postId).then(function () {
       self.setData({ showShare: false });
       wx.showToast({ title: '已转发到聊天', icon: 'success' });

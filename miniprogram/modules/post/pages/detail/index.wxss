@@ -54,16 +54,20 @@
 .detail-actions > .button { width: 100%; }
 .detail-actions .owner-actions { display: flex; gap: 16rpx; margin: 0; }
 .share-dialog { width: 84%; padding: 28rpx; }
-.share-list { max-height: 480rpx; margin: 8rpx 0 16rpx; }
-.share-conversation {
-  display: block;
-  width: 100%;
-  margin: 0 0 12rpx;
-  padding: 18rpx 20rpx;
-  text-align: left;
+.share-tabs { display: flex; gap: 16rpx; margin: 4rpx 0 16rpx; }
+.share-tabs .chip { flex: 1; }
+.share-empty { margin: 12rpx 0 20rpx; }
+.picker-value {
+  padding: 18rpx 22rpx;
+  margin: 4rpx 0 16rpx;
   background: #fffdf6;
   border: 2rpx solid #b8bdaf;
   border-radius: 12rpx;
   font-size: 28rpx;
+  color: #302d28;
 }
-.share-conversation:active { background: #dce7cf; }
+.share-picker::after {
+  content: '▾';
+  float: right;
+  color: #6b7161;
+}

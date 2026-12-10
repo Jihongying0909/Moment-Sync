@@ -185,7 +185,10 @@ test('detail page forwards a post with POST_CARD and refPostId', async () => {
   let sent = null;
   const api = {
     openScenerySpot: id => { sent = id; return Promise.resolve(true); },
-    listShareConversations: () => Promise.resolve([{ id: '22', title: '同频群' }]),
+    listShareConversations: () => Promise.resolve([
+      { id: '11', title: '小光', type: 'DIRECT' },
+      { id: '22', title: '同频群', type: 'GROUP' }
+    ]),
     sharePostToConversation: (cid, pid) => { sent = { cid, pid }; return Promise.resolve({}); }
   };
   const page = mount('pages/detail/index.js', { api });
@@ -197,10 +200,42 @@ test('detail page forwards a post with POST_CARD and refPostId', async () => {
   assert.equal(sent, '9');
 
   await page.onShareToChat();
-  assert.equal(page.data.shareConversations.length, 1);
-  await page.onPickConversation({ currentTarget: { dataset: { id: '22' } } });
+  // 会话按「好友 / 圈子」分组，默认选中好友分组第一个。
+  assert.equal(page.data.shareConversations.length, 2);
+  assert.equal(page.data.shareFriendOptions.length, 1);
+  assert.equal(page.data.shareCircleOptions.length, 1);
+  assert.equal(page.data.shareTab, 'FRIEND');
+  assert.equal(page.data.shareSelectedId, '11');
+
+  // 切到「圈子」标签，下拉框选项与默认选中项同步。
+  page.onShareTabChange({ currentTarget: { dataset: { tab: 'CIRCLE' } } });
+  assert.equal(page.data.shareTab, 'CIRCLE');
+  assert.equal(page.data.shareOptions[0].id, '22');
+  assert.equal(page.data.shareSelectedId, '22');
+
+  // 下拉框按索引选中并发送。
+  page.onShareConversationChange({ detail: { value: '0' } });
+  await page.onConfirmShare();
   assert.deepEqual(sent, { cid: '22', pid: '77' });
   assert.equal(page.data.showShare, false);
+
+  // 兼容旧的按 id 直接转发入口。
+  await page.onPickConversation({ currentTarget: { dataset: { id: '11' } } });
+  assert.deepEqual(sent, { cid: '11', pid: '77' });
+});
+
+test('share dialog keeps legacy conversations without type in the friend group', async () => {
+  const api = {
+    listShareConversations: () => Promise.resolve([{ id: '33', title: '老会话' }]),
+    sharePostToConversation: () => Promise.resolve({})
+  };
+  const page = mount('pages/detail/index.js', { api });
+  page._generation = 0;
+  page.postId = '77';
+  await page.onShareToChat();
+  assert.equal(page.data.shareFriendOptions.length, 1);
+  assert.equal(page.data.shareCircleOptions.length, 0);
+  assert.equal(page.data.shareSelectedId, '33');
 });
 
 function mountMediaPicker() {
