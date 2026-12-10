@@ -46,8 +46,8 @@
 - **可见范围选择错位**：`onVisibilityChange` 原把 picker 返回的选项索引（`'0'/'1'/'2'`）当可见性字符串传给 `week2.visibility()`，该函数只认 `PUBLIC/CONNECTIONS/PRIVATE`，索引一律回落 `PUBLIC`，导致选任何项都显示「所有人公开」。已改为按索引从 `visibilityOptions` 取 `value`。全量测试 **123/123 通过**。
 - **日期范围限制**：事件发生日期 picker 加 `end=今天`（禁止未来），时光胶囊开启 picker 加 `start=明天`（禁止今天及过去）；`onEventDateChange`/`onUnlockAtChange` 加防绕过校验；模型层 `validateDraft` 对事件日期做「不晚于今天」校验（胶囊原有「晚于现在」校验）。全量测试 **124/124 通过**。
 - **详情页隐藏可见范围**：详情页事实区不再展示「可见范围」一行（ visibility 仅发布时选择，不在详情暴露）。
-- **回响按钮框色**：`.reaction` 未点亮为白底灰框、点亮为黄底深框；清除微信 `button::after` 默认边框，避免自定义边框被覆盖导致「框色没改」的观感。
-- **选择弹框改为点击即选中**：新增全局组件 `tap-picker`（`components/tap-picker/`，`app.json` 注册），用底部弹层 + 可点击列表替代原生 `<picker>` 滚轮，支持 `selector/date/time`；对外 `change` 的 `detail.value` 与原生一致（索引 / `YYYY-MM-DD` / `HH:mm`），各页面 handler 保持不变。全项目 15 处原生 picker 全部替换（发布 5、详情 1、时光轴 2、明信片 1、搜索 4、搭子编辑器 2）。顺带修正圈子选择器把索引当 id 的既有 bug：新增 `circleIndex`、`onCircleChange` 按索引取真实 id，选项加载后回显高亮。core 为零 wx 依赖纯函数，新增日期/时间/selector 生成、全量替换、详情页断言等回归测试。全量测试 **127/127 通过**。
+- **回响按钮一直黄底且无法取消（根因）**：WXML 原用 `activeReactions.indexOf(item.value) !== -1` 判断点亮，但微信 WXML 模板不调用 JS 方法，`indexOf` 计算失败导致表达式恒为真，四个回响按钮全部常亮黄底且点击无效；收藏用布尔 `favorited` 判断所以正常。改为 JS 层 `withReactionActive()` 预计算 `reactions[].active`，模板只用 `item.active ? 'active' : ''`；加载与点击切换时同步该字段。样式上清除微信 `button::after` 默认边框，未点亮白底灰框、点亮黄底深框（与收藏一致的白底观感）。
+- **选择弹框**：曾尝试用自定义 `tap-picker` 组件替换原生 picker 以支持点击选中，后按需求回退，全项目 15 处恢复原生 `<picker>` 滚轮交互（发布 5、详情 1、时光轴 2、明信片 1、搜索 4、搭子编辑器 2）。全量测试 **126/126 通过**。
 
 ## 3. 接口与字段约定
 

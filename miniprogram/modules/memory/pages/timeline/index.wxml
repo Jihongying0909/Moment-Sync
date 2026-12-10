@@ -38,13 +38,13 @@
         </view>
       </view>
       <view class="date-range-row">
-        <tap-picker mode="date" value="{{startDate}}" title="选择开始日期" bindchange="onStartDateChange">
+        <picker mode="date" value="{{startDate}}" bindchange="onStartDateChange" class="date-picker-slot">
           <view class="date-chip">{{startDate || '开始日期'}}</view>
-        </tap-picker>
+        </picker>
         <text class="muted">至</text>
-        <tap-picker mode="date" value="{{endDate}}" title="选择结束日期" bindchange="onEndDateChange">
+        <picker mode="date" value="{{endDate}}" bindchange="onEndDateChange" class="date-picker-slot">
           <view class="date-chip">{{endDate || '结束日期'}}</view>
-        </tap-picker>
+        </picker>
         <view wx:if="{{startDate || endDate || selectedYear}}" class="clear-link" bindtap="onClearDateFilter">清空</view>
       </view>
     </view>

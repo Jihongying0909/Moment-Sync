@@ -55,9 +55,6 @@
       ]
     }
   ],
-  "usingComponents": {
-    "tap-picker": "/components/tap-picker/index"
-  },
   "window": {
     "navigationBarBackgroundColor": "#f7f3e8",
     "navigationBarTextStyle": "black",

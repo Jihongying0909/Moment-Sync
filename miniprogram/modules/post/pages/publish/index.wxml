@@ -24,19 +24,19 @@
 
     <view class="divider"></view>
     <view class="field-label">事件发生日期（可补记往事）</view>
-    <tap-picker mode="date" value="{{eventDate}}" end="{{maxEventDate}}" title="选择事件日期（不晚于今天）" bindchange="onEventDateChange">
+    <picker mode="date" value="{{eventDate}}" end="{{maxEventDate}}" bindchange="onEventDateChange">
       <view class="paper picker-value">{{eventDate || '选择事件日期（不选则为今天）'}}</view>
-    </tap-picker>
+    </picker>
 
     <view class="field-label">可见范围</view>
-    <tap-picker range="{{visibilityOptions}}" range-key="label" value="{{visibility === 'PUBLIC' ? 0 : (visibility === 'CONNECTIONS' ? 1 : 2)}}" title="选择可见范围" bindchange="onVisibilityChange">
+    <picker range="{{visibilityOptions}}" range-key="label" value="{{visibility === 'PUBLIC' ? 0 : (visibility === 'CONNECTIONS' ? 1 : 2)}}" bindchange="onVisibilityChange">
       <view class="paper picker-value">{{visibility === 'PRIVATE' ? '仅自己可见' : (visibility === 'CONNECTIONS' ? '关注者/好友可见' : '所有人公开')}}</view>
-    </tap-picker>
+    </picker>
 
     <view class="field-label">所属圈子（可选）</view>
-    <tap-picker range="{{circleOptions}}" range-key="label" value="{{circleIndex || 0}}" title="选择所属圈子" bindchange="onCircleChange">
+    <picker range="{{circleOptions}}" range-key="label" value="{{circleId}}" bindchange="onCircleChange">
       <view class="paper picker-value">{{circleId ? '已选择圈子' : '不加入圈子'}}</view>
-    </tap-picker>
+    </picker>
 
     <view class="divider"></view>
     <view class="capsule-row">
@@ -45,9 +45,9 @@
     </view>
     <block wx:if="{{isCapsule}}">
       <view class="field-label">开启时间</view>
-      <tap-picker mode="date" value="{{unlockAt}}" start="{{minUnlockDate}}" title="选择开启日期（晚于今天）" bindchange="onUnlockAtChange">
+      <picker mode="date" value="{{unlockAt}}" start="{{minUnlockDate}}" bindchange="onUnlockAtChange">
         <view class="paper picker-value">{{unlockAt || '选择未来开启日期'}}</view>
-      </tap-picker>
+      </picker>
     </block>
 
     <view class="divider"></view>
@@ -68,9 +68,9 @@
           bindtap="onSceneryCampusChange"
         >{{item.label}}</button>
       </view>
-      <tap-picker range="{{spotOptions}}" range-key="label" value="{{spotIndex}}" title="选择关联风物" disabled="{{submitting || mode === 'edit'}}" bindchange="onScenerySpotChange">
+      <picker range="{{spotOptions}}" range-key="label" value="{{spotIndex}}" bindchange="onScenerySpotChange" disabled="{{submitting || mode === 'edit'}}">
         <view class="picker-value">{{scenerySpotName || (spotOptionsLoaded ? '不关联风物点位' : '正在读取风物点位…')}}</view>
-      </tap-picker>
+      </picker>
       <view wx:if="{{spotError}}" class="muted scenery-error">{{spotError}}</view>
       <view wx:if="{{scenerySpotId && mode !== 'edit'}}" class="scenery-selected">
         <text>已关联：{{scenerySpotName}}</text>

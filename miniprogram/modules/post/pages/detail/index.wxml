@@ -44,7 +44,7 @@
       <view class="interaction-title">时光回响</view>
       <view class="muted reaction-hint">点选回响表达此刻感受，作者会收到通知，也会作为同频推荐的参考；再次点击可取消。</view>
       <view class="reaction-row">
-        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{activeReactions.indexOf(item.value) !== -1 ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
+        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{item.active ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
         <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">收藏</button>
       </view>
     </view>
@@ -84,9 +84,9 @@
             <button class="chip {{shareTab === 'CIRCLE' ? 'selected' : ''}}" data-tab="CIRCLE" bindtap="onShareTabChange">圈子</button>
           </view>
           <view wx:if="{{!shareOptions.length}}" class="muted share-empty">{{shareTab === 'CIRCLE' ? '还没有圈子会话，先去消息页建一个群吧。' : '还没有好友会话，先去消息页发起一个吧。'}}</view>
-          <tap-picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" title="选择聊天会话" bindchange="onShareConversationChange">
+          <picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" bindchange="onShareConversationChange">
             <view class="picker-value share-picker">{{shareSelectedLabel || '请选择会话'}}</view>
-          </tap-picker>
+          </picker>
           <view class="report-actions">
             <button class="button" bindtap="onCloseShare">取消</button>
             <button class="button primary" bindtap="onConfirmShare">发送</button>

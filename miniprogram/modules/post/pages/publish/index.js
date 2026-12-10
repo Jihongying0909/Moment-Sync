@@ -27,7 +27,7 @@ function dateBounds(now) {
 function blankDraft() {
   return {
     title: '', content: '', media: [],
-    eventDate: '', visibility: 'PUBLIC', circleId: '', circleIndex: 0,
+    eventDate: '', visibility: 'PUBLIC', circleId: '',
     unlockAt: '', tagIds: [], mood: '', campusLocation: '',
     scenerySpotId: '', scenerySpotName: ''
   };
@@ -63,7 +63,7 @@ Page({
       { value: 'CONNECTIONS', label: '关注者/好友可见' },
       { value: 'PRIVATE', label: '仅自己可见' }
     ],
-    circleId: '', circleIndex: 0, circleOptions: [],
+    circleId: '', circleOptions: [],
     unlockAt: '', isCapsule: false,
     tags: [], moods: [], locations: [],
     tagOptions: [], moodOptions: [], locationOptions: [],
@@ -315,13 +315,7 @@ Page({
       if (generation === self._generation) self.setData({ configError: error.message });
     });
     api.loadCircles().then(function (circles) {
-      if (generation !== self._generation) return;
-      var circleId = self.data.circleId || '';
-      var circleIndex = 0;
-      for (var i = 0; i < circles.length; i++) {
-        if (circles[i].value === circleId) { circleIndex = i; break; }
-      }
-      self.setData({ circleOptions: circles, circleIndex: circleIndex });
+      if (generation === self._generation) self.setData({ circleOptions: circles });
     });
   },
 
@@ -366,12 +360,7 @@ Page({
     this.setData({ visibility: options[index].value });
   },
   onCircleChange: function (event) {
-    // tap-picker 的 detail.value 是选项索引，按索引取真实圈子 id。
-    var index = Number((event && event.detail && event.detail.value) || 0);
-    var options = this.data.circleOptions || [];
-    if (!options.length) { this.setData({ circleId: '', circleIndex: 0 }); return; }
-    if (index < 0 || index >= options.length) index = 0;
-    this.setData({ circleId: options[index].value || '', circleIndex: index });
+    this.setData({ circleId: event.detail.value || '' });
   },
   onCapsuleToggle: function (event) {
     var checked = event.detail.value;

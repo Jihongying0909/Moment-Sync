@@ -9,10 +9,19 @@ var REACTIONS = [
   { value: 'CHEER', label: '加油' }
 ];
 
+// WXML 模板不能调用 JS 方法（如 indexOf），因此把每种回响的点亮状态
+// 预计算成 reactions[].active 布尔字段，模板只做简单布尔判断。
+function withReactionActive(activeList) {
+  var active = Array.isArray(activeList) ? activeList : [];
+  return REACTIONS.map(function (item) {
+    return { value: item.value, label: item.label, active: active.indexOf(item.value) !== -1 };
+  });
+}
+
 Page({
   data: {
     post: null, loading: true, error: '', commentCount: null,
-    reactions: REACTIONS,
+    reactions: withReactionActive([]),
     myRating: 0, activeReactions: [], favorited: false,
     isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST',
     // 第三周：风物回链与转发到聊天
@@ -56,6 +65,7 @@ Page({
         loading: false,
         myRating: post.myRating || 0,
         activeReactions: post.reactions || [],
+        reactions: withReactionActive(post.reactions || []),
         favorited: (post.reactions || []).indexOf('FAVORITE') !== -1,
         isMine: !!(currentUser && post.author && post.author.id === currentUser)
       });
@@ -115,7 +125,7 @@ Page({
       var list = self.data.activeReactions.slice();
       if (active) list = list.filter(function (item) { return item !== type; });
       else list.push(type);
-      self.setData({ activeReactions: list });
+      self.setData({ activeReactions: list, reactions: withReactionActive(list) });
     }).catch(function (error) {
       wx.showToast({ title: error.message, icon: 'none' });
     });

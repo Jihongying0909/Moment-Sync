@@ -455,65 +455,52 @@ test('post card cover shows at most three images without stretching', () => {
   assert.match(style, /\.post-image\s*\{[^}]*flex:\s*0 0 216rpx[^}]*width:\s*216rpx[^}]*height:\s*168rpx/);
 });
 
-// 通用可点击选择弹层：核心生成逻辑 + 页面已全部替换原生 picker。
-test('tap-picker core builds selector/date/time options with stable change values', () => {
-  const core = require('../../../components/tap-picker/core');
+// 回响按钮：active 状态必须由 JS 预计算，WXML 不能用 indexOf（模板不调用 JS 方法）。
+test('reaction active state is precomputed in JS and toggles off on second tap', async () => {
+  let toggles = [];
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '77', title: 't', content: 'c', author: { id: 'u1', nickname: 'n' },
+      createdAt: '', reactions: ['WARM'], media: [], tags: []
+    }),
+    toggleReaction: (pid, type, active) => { toggles.push({ type, active }); return Promise.resolve({}); }
+  };
+  const page = mount('pages/detail/index.js', { api });
+  page._generation = 0;
+  page.postId = '77';
+  await page.load();
 
-  // selector：detail.value 仍是索引字符串，页面 handler 无需改动。
-  const range = [{ value: 'PUBLIC', label: '所有人公开' }, { value: 'PRIVATE', label: '仅自己' }];
-  const selector = core.buildSelectorOptions(range, 'label', 1);
-  assert.equal(selector.length, 2);
-  assert.equal(selector[1].value, '1');
-  assert.equal(selector[1].label, '仅自己');
-  assert.equal(selector[1].selected, true);
-  assert.equal(selector[0].selected, false);
+  // 只有 WARM 点亮，其余三种白底。
+  const activeOf = () => page.data.reactions.map(r => r.value + ':' + (r.active ? 'on' : 'off')).join(',');
+  assert.equal(activeOf(), 'RESONATE:off,WARM:on,FUNNY:off,CHEER:off');
 
-  // date：受 start/end 约束，端点可选，选中态可回显。
-  const dates = core.buildDateOptions('2026-12-05', '2026-12-01', '2026-12-10');
-  assert.deepEqual(dates.map(o => o.value), [
-    '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05',
-    '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'
-  ]);
-  assert.equal(dates.filter(o => o.selected).length, 1);
-  assert.equal(dates.find(o => o.selected).value, '2026-12-05');
+  await page.onReaction({ currentTarget: { dataset: { type: 'WARM' } } });
+  assert.deepEqual(toggles[toggles.length - 1], { type: 'WARM', active: true });
+  assert.equal(page.data.reactions.find(r => r.value === 'WARM').active, false);
 
-  // 未来区间（胶囊开启）：最小值是明天，今天不可选。
-  const unlock = core.buildDateOptions('', '2026-12-11', '2027-01-10');
-  assert.equal(unlock[0].value, '2026-12-11');
-  assert.ok(unlock.every(o => o.value >= '2026-12-11'));
-
-  // time：HH:mm 格式，非步长值补项以免选中态丢失。
-  const times = core.buildTimeOptions('10:07', 5);
-  assert.ok(times.some(o => o.value === '00:00'));
-  assert.ok(times.some(o => o.value === '10:05'));
-  assert.equal(times.find(o => o.value === '10:07').selected, true);
+  await page.onReaction({ currentTarget: { dataset: { type: 'RESONATE' } } });
+  assert.deepEqual(toggles[toggles.length - 1], { type: 'RESONATE', active: false });
+  assert.equal(page.data.reactions.find(r => r.value === 'RESONATE').active, true);
 });
 
-test('all native pickers are replaced by clickable tap-picker', () => {
+test('select dialogs stay native picker; detail hides visibility and reactions use boolean active', () => {
   const root = path.join(__dirname, '..', '..', '..');
-  const pages = [
+  for (const page of [
     'modules/post/pages/publish/index.wxml',
     'modules/post/pages/detail/index.wxml',
     'modules/memory/pages/timeline/index.wxml',
     'modules/scenery/pages/postcard/index.wxml',
     'modules/search-comment/pages/search/index.wxml',
     'modules/social/pages/buddy-editor/index.wxml'
-  ];
-  let total = 0;
-  for (const page of pages) {
+  ]) {
     const wxml = fs.readFileSync(path.join(root, page), 'utf8');
-    assert.doesNotMatch(wxml, /<picker[\s>]/, page + ' still has native picker');
-    total += (wxml.match(/<tap-picker/g) || []).length;
+    assert.doesNotMatch(wxml, /<tap-picker/, page + ' should use native picker');
   }
-  assert.equal(total, 15);
-  assert.match(fs.readFileSync(path.join(root, 'app.json'), 'utf8'), /"tap-picker"\s*:\s*"\/components\/tap-picker\/index"/);
-});
-
-test('detail page no longer shows visibility and reactions have neutral border', () => {
-  const root = path.join(__dirname, '..');
-  const wxml = fs.readFileSync(path.join(root, 'pages/detail/index.wxml'), 'utf8');
-  assert.doesNotMatch(wxml, /可见范围/);
-  const wxss = fs.readFileSync(path.join(root, 'pages/detail/index.wxss'), 'utf8');
+  const detailWxml = fs.readFileSync(path.join(root, 'modules/post/pages/detail/index.wxml'), 'utf8');
+  assert.doesNotMatch(detailWxml, /可见范围/);
+  assert.doesNotMatch(detailWxml, /indexOf/);
+  assert.match(detailWxml, /item\.active \? 'active'/);
+  const wxss = fs.readFileSync(path.join(root, 'modules/post/pages/detail/index.wxss'), 'utf8');
   assert.match(wxss, /\.reaction::after\s*\{\s*border:\s*0;/);
   assert.match(wxss, /\.reaction\s*\{[^}]*background:\s*#ffffff/);
   assert.match(wxss, /\.reaction\.active\s*\{[^}]*background:\s*#f2e4ad/);
