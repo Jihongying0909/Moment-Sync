@@ -15,7 +15,7 @@
     </view>
     <view wx:if="{{tagsLoading}}" class="muted">正在读取标签…</view>
     <view wx:if="{{tagsError}}" class="error"><text>{{tagsError}}</text><button class="link-button" bindtap="loadTags">重新加载标签</button></view>
-    <button class="link-button advanced-toggle" bindtap="toggleAdvanced" aria-label="展开高级筛选">{{showAdvanced ? '收起高级筛选' : '展开高级筛选（日期 / 心情 / 地点 / 媒体 / 圈子 / 排序）'}}</button>
+    <button class="link-button advanced-toggle" bindtap="toggleAdvanced" aria-label="展开高级筛选">{{showAdvanced ? '收起高级筛选' : '展开高级筛选'}}</button>
 
     <block wx:if="{{showAdvanced}}">
       <view class="divider"></view>
