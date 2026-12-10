@@ -108,8 +108,46 @@
   border: 2rpx dashed #b8bdaf;
   border-radius: 14rpx;
 }
-.postcard-canvas {
+.postcard-preview-img {
+  width: 600rpx;
+  height: 800rpx;
   display: block;
+  border-radius: 10rpx;
+}
+.postcard-placeholder {
+  width: 600rpx;
+  height: 800rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14rpx;
+  padding: 40rpx;
+  box-sizing: border-box;
+  text-align: center;
+  background: #fffdf6;
+  border: 2rpx dashed #cdd2c5;
+  border-radius: 12rpx;
+}
+.placeholder-icon {
+  font-size: 56rpx;
+}
+.placeholder-title {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #302d28;
+}
+.placeholder-sub {
+  font-size: 23rpx;
+  line-height: 1.5;
+}
+.offscreen-canvas {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 300px;
+  height: 400px;
+  pointer-events: none;
 }
 .render-btn {
   width: 100%;
