@@ -43,6 +43,7 @@
       </view>
       <view class="divider"></view>
       <view class="interaction-title">时光回响</view>
+      <view class="muted reaction-hint">点选回响表达此刻感受，作者会收到通知，也会作为同频推荐的参考；再次点击可取消。</view>
       <view class="reaction-row">
         <button wx:for="{{reactions}}" wx:key="value" class="reaction {{activeReactions.indexOf(item.value) !== -1 ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
         <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">收藏</button>
