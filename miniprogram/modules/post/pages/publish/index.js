@@ -328,7 +328,11 @@ Page({
     this.setData({ eventDate: event.detail.value || '' });
   },
   onVisibilityChange: function (event) {
-    this.setData({ visibility: week2.visibility(event.detail.value || 'PUBLIC') });
+    // picker 的 detail.value 是选项索引，不是可见性字符串；按索引取对应 value。
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var options = this.data.visibilityOptions || [];
+    if (index < 0 || index >= options.length) index = 0;
+    this.setData({ visibility: options[index].value });
   },
   onCircleChange: function (event) {
     this.setData({ circleId: event.detail.value || '' });

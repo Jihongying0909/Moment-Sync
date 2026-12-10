@@ -95,6 +95,19 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.successToastVisible, true);
 });
 
+test('visibility picker maps option index to PUBLIC/CONNECTIONS/PRIVATE', () => {
+  const page = mount('pages/publish/index.js', {});
+  page.onVisibilityChange({ detail: { value: '0' } });
+  assert.equal(page.data.visibility, 'PUBLIC');
+  page.onVisibilityChange({ detail: { value: '1' } });
+  assert.equal(page.data.visibility, 'CONNECTIONS');
+  page.onVisibilityChange({ detail: { value: '2' } });
+  assert.equal(page.data.visibility, 'PRIVATE');
+  // 越界索引回落到第一项。
+  page.onVisibilityChange({ detail: { value: '9' } });
+  assert.equal(page.data.visibility, 'PUBLIC');
+});
+
 test('publish success uses a top toast instead of the native centered toast', () => {
   const toastCalls = [];
   const page = mount('pages/publish/index.js', {
