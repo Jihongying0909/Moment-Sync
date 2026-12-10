@@ -86,9 +86,9 @@ class PostService {
                 throw ApiException.invalid("已创建胶囊的开启时间不可更改");
         }
         if (r.unlockAt() != null
-                && ((!r.unlockAt().isAfter(now)
-                                && (current == null || !r.unlockAt().equals(current.unlock())))
-                        || r.eventDate() == null)) throw ApiException.invalid("胶囊须填写事件日期和未来开启时间");
+                && !r.unlockAt().isAfter(now)
+                && (current == null || !r.unlockAt().equals(current.unlock())))
+            throw ApiException.invalid("胶囊开启时间须为未来");
         if (creating && r.scenerySpotId() != null) stamps.lockSpot(r.scenerySpotId());
         posts.requireActiveTags(r.tagIds());
         var canonical = new ArrayList<CreatePostRequest.Media>();

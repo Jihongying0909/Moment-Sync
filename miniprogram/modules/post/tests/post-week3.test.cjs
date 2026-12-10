@@ -110,6 +110,24 @@ test('event date cannot be in the future and capsule unlock cannot be today or p
     model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-11', now })).unlockAt,
     '2026-12-11'
   );
+  // 胶囊不再强制依赖事件日期：只填开启时间也能通过校验。
+  assert.equal(
+    model.validateDraft(Object.assign({}, base, { unlockAt: '2026-12-11', now })).unlockAt,
+    '2026-12-11'
+  );
+  // 日期 picker 只给 yyyy-MM-dd，提交载荷须补齐为后端接受的 yyyy-MM-dd HH:mm:ss。
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11' }, []).unlockAt,
+    '2026-12-11 00:00:00'
+  );
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11 08:30' }, []).unlockAt,
+    '2026-12-11 08:30:00'
+  );
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11T08:30:00' }, []).unlockAt,
+    '2026-12-11T08:30:00'
+  );
 
   // 页面事件处理：即使 picker 被绕过，也拒绝越界值。
   const page = mount('pages/publish/index.js', {});

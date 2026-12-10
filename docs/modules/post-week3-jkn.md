@@ -48,6 +48,8 @@
 - **详情页隐藏可见范围**：详情页事实区不再展示「可见范围」一行（ visibility 仅发布时选择，不在详情暴露）。
 - **回响按钮一直黄底且无法取消（根因）**：WXML 原用 `activeReactions.indexOf(item.value) !== -1` 判断点亮，但微信 WXML 模板不调用 JS 方法，`indexOf` 计算失败导致表达式恒为真，四个回响按钮全部常亮黄底且点击无效；收藏用布尔 `favorited` 判断所以正常。改为 JS 层 `withReactionActive()` 预计算 `reactions[].active`，模板只用 `item.active ? 'active' : ''`；加载与点击切换时同步该字段。样式上清除微信 `button::after` 默认边框，未点亮白底灰框、点亮黄底深框（与收藏一致的白底观感）。
 - **选择弹框**：曾尝试用自定义 `tap-picker` 组件替换原生 picker 以支持点击选中，后按需求回退，全项目 15 处恢复原生 `<picker>` 滚轮交互（发布 5、详情 1、时光轴 2、明信片 1、搜索 4、搭子编辑器 2）。全量测试 **126/126 通过**。
+- **取消胶囊对事件日期的强制依赖**：前端 `week2-model.js` 移除 `if (unlockAt && !eventDate)` 校验，后端 `PostService.java` 移除 `r.eventDate() == null` 约束（保留「开启时间须晚于现在」校验），契约文档 `week2-post-memory-lzh.md` 同步去掉「须填写 eventDate」。现在只填开启时间即可创建胶囊。
+- **弹框选时间报「时间无效」**：根因是日期 picker 只返回 `YYYY-MM-DD`，而后端 `Inputs.time()` 正则要求 `yyyy-MM-dd HH:mm[:ss]`，纯日期 submissions 被拒。前端 `toPayload` 新增 `fullUnlockTime()`，提交前把纯日期补齐为 `YYYY-MM-DD 00:00:00`（`HH:mm` 补 `:00`，已是完整时间原样保留）。全量测试 **126/126 通过**。
 
 ## 3. 接口与字段约定
 

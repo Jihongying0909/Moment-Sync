@@ -79,7 +79,7 @@
 
 ## 时光胶囊
 
-创建印记时增加 `unlockAt:"2099-01-01 08:00:00"`，须为未来时间并填写 eventDate。返回 `data:{id,title,unlockAt,locked:true}`，不返回正文和媒体。锁定期间，作者详情读取和编辑返回 `403/40303`，其他用户读取为 `404/40401`；作者仍可删除。首页、搜索、故事集、时间线和统计均排除锁定印记。
+创建印记时增加 `unlockAt:"2099-01-01 08:00:00"`，须为未来时间；eventDate 可选，不再强制填写。返回 `data:{id,title,unlockAt,locked:true}`，不返回正文和媒体。锁定期间，作者详情读取和编辑返回 `403/40303`，其他用户读取为 `404/40401`；作者仍可删除。首页、搜索、故事集、时间线和统计均排除锁定印记。
 
 `GET /api/memories/capsules` 返回本人胶囊数组。锁定项只有 id、title、unlockAt、createdAt、locked、canEdit、canDelete；开启后才补 content、imageUrl、media、eventDate、visibility。到期由服务端时间决定，读取不依赖定时任务是否已运行。已开启胶囊可以修改正文和媒体，但须保留原 unlockAt，不支持重新封存或移除开启时间。
 

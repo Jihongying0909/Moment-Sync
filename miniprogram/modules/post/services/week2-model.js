@@ -83,6 +83,17 @@ function normalizeDate(value) {
   return raw;
 }
 
+// 后端 Inputs.time 要求 yyyy-MM-dd HH:mm[:ss]；日期 picker 只返回 yyyy-MM-dd。
+// 提交前补齐为当天 00:00:00，避免「时间格式无效」。已是完整时间的保持原样。
+function fullUnlockTime(value) {
+  var raw = text(value);
+  if (!raw) return '';
+  var normalized = raw.replace('T', ' ');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return normalized + ' 00:00:00';
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(normalized)) return normalized + ':00';
+  return raw;
+}
+
 // 把时间戳格式化为本地 YYYY-MM-DD，用于「事件日期不能晚于今天」校验。
 function localDateStamp(now) {
   var d = now instanceof Date ? now : new Date(typeof now === 'number' ? now : Date.now());
@@ -159,7 +170,6 @@ function validateDraft(draft) {
     throw failure('事件发生日期不能晚于今天', 40001);
   }
   var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
-  if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
 
   var circleId = idString(source.circleId);
   var requestedSpot = firstValue(source.scenerySpotId, source.spotId);
@@ -214,7 +224,7 @@ function toPayload(draft, uploadedUrls) {
   if (draft.campusLocation) payload.campusLocation = draft.campusLocation;
   if (draft.eventDate) payload.eventDate = draft.eventDate;
   if (draft.circleId) payload.circleId = draft.circleId;
-  if (draft.unlockAt) payload.unlockAt = draft.unlockAt;
+  if (draft.unlockAt) payload.unlockAt = fullUnlockTime(draft.unlockAt);
   var spotId = scenerySpotId(firstValue(draft.scenerySpotId, draft.spotId));
   if (spotId) payload.scenerySpotId = spotId;
   return payload;
