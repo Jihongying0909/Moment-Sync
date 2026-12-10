@@ -18,7 +18,9 @@ function mount(relative, stubs = {}) {
     Page: value => { definition = value; },
     wx: stubs.wx || { showToast() {}, setNavigationBarTitle() {}, navigateTo() {} },
     console,
-    Promise
+    Promise,
+    setTimeout,
+    clearTimeout
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', relative), 'utf8'), context);
   const instance = Object.assign({}, definition);
@@ -89,6 +91,27 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(postedPayload.scenerySpotId, '3');
   assert.equal(page.data.stampVisible, true);
   assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
+  // 发布成功提示改为顶部自定义提示条，不应再用原生 toast 盖住盖章弹窗。
+  assert.equal(page.data.successToastVisible, true);
+});
+
+test('publish success uses a top toast instead of the native centered toast', () => {
+  const toastCalls = [];
+  const page = mount('pages/publish/index.js', {
+    wx: {
+      showToast: opts => toastCalls.push(opts),
+      setNavigationBarTitle() {},
+      navigateTo() {}
+    }
+  });
+  page.showSuccessToast();
+  assert.equal(page.data.successToastVisible, true);
+  // 不再使用固定在屏幕中央、会遮挡盖章弹窗的原生 toast。
+  assert.equal(toastCalls.length, 0);
+  // 卸载时清理定时器，避免页面销毁后仍触发 setData。
+  page.data.status = 'success';
+  page.onUnload();
+  assert.equal(page.data.successToastVisible, true);
 });
 
 test('campus switch reloads spot options for the selected campus', async () => {

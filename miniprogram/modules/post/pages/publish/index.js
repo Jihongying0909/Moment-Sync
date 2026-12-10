@@ -57,6 +57,7 @@ Page({
     scenerySpotId: '', scenerySpotName: '', spotIndex: 0,
     spotOptions: [], spotOptionsLoaded: false, spotError: '',
     stampVisible: false, unlockedStamp: null,
+    successToastVisible: false,
     configError: '', error: '', status: 'idle',
     uploading: false, submitting: false,
     polishVisible: false
@@ -147,6 +148,21 @@ Page({
     this.setData({ stampVisible: false, unlockedStamp: null });
   },
 
+  // 发布成功提示改为自定义顶部提示条，避免原生 toast 盖住首次盖章弹窗。
+  showSuccessToast: function () {
+    var self = this;
+    if (this._successToastTimer) clearTimeout(this._successToastTimer);
+    this.setData({ successToastVisible: true });
+    this._successToastTimer = setTimeout(function () {
+      self.setData({ successToastVisible: false });
+      self._successToastTimer = null;
+    }, 1800);
+    // Node 测试环境勿让提示定时器挂起进程；小程序环境无 unref，忽略即可。
+    if (this._successToastTimer && typeof this._successToastTimer.unref === 'function') {
+      this._successToastTimer.unref();
+    }
+  },
+
   onGoPostcard: function () {
     var self = this;
     this.setData({ stampVisible: false });
@@ -190,6 +206,7 @@ Page({
 
   onUnload: function () {
     this._generation += 1;
+    if (this._successToastTimer) { clearTimeout(this._successToastTimer); this._successToastTimer = null; }
     if (this.data.status !== 'success') this.saveDraft();
   },
 
@@ -478,7 +495,7 @@ Page({
         self.clearDraft();
         // 第三周：首次点亮风物时先展示盖章庆祝窗，关闭后再返回首页/胶囊。
         var stamp = (post && post.newlyUnlockedStamp) || null;
-        wx.showToast({ title: self.data.mode === 'edit' ? '已保存' : '发布成功', icon: 'success' });
+        self.showSuccessToast();
         if (stamp && stamp.spotId) {
           self.setData({ stampVisible: true, unlockedStamp: stamp });
           return post;

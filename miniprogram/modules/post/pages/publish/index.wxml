@@ -87,6 +87,12 @@
   <view wx:if="{{status === 'success'}}" class="status-line muted">{{mode === 'edit' ? '已保存' : '发布成功'}}，正在返回…</view>
   <view wx:if="{{error}}" class="paper state error">{{error}}</view>
 
+  <!-- 发布成功提示：固定在页面顶部，避免遮挡首次点亮风物的盖章弹窗 -->
+  <view wx:if="{{successToastVisible}}" class="publish-success-toast">
+    <text class="publish-success-check">✓</text>
+    <text>{{mode === 'edit' ? '已保存' : '发布成功'}}</text>
+  </view>
+
   <button class="button primary submit" loading="{{submitting}}" disabled="{{submitting || uploading}}" bindtap="onSubmit">
     {{uploading ? '上传中…' : (submitting ? '保存中…' : (mode === 'edit' ? '保存修改' : '发布印记'))}}
   </button>

@@ -98,6 +98,23 @@
 }
 .scenery-hint { margin-top: 10rpx; font-size: 22rpx; }
 
+/* 发布成功顶部提示条：原生 toast 固定在屏幕中央且层级最高，会盖住盖章弹窗，
+   因此改为自定义提示并上移到页面顶部；z-index 高于盖章遮罩(120)保证清晰可见，
+   但因位置在顶部，不会遮挡居中的盖章弹窗。 */
+.publish-success-toast {
+  position: fixed; top: 120rpx; left: 50%; transform: translateX(-50%);
+  z-index: 130; display: flex; align-items: center; gap: 12rpx;
+  padding: 18rpx 34rpx; border-radius: 40rpx;
+  background: rgba(38, 48, 31, 0.92); color: #fffdf6;
+  font-size: 28rpx; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 8rpx 24rpx rgba(38, 48, 31, 0.25);
+}
+.publish-success-check {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36rpx; height: 36rpx; border-radius: 50%;
+  background: #4c8c5a; color: #fff; font-size: 24rpx;
+}
+
 /* 第三周：首次点亮盖章庆祝弹窗 */
 .stamp-mask {
   position: fixed; left: 0; top: 0; right: 0; bottom: 0;
