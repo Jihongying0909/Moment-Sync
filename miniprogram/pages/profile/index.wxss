@@ -24,10 +24,23 @@
   font-weight: 700;
   color: #26301f;
 }
+.profile-meta {
+  min-width: 0;
+  flex: 1;
+}
 .nickname {
   font-size: 34rpx;
   font-weight: 700;
   color: #2d3029;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.username {
+  margin-top: 4rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .profile-error {
   margin-top: 18rpx;
@@ -48,6 +61,32 @@
 .login-btn {
   width: 100%;
   margin-top: 24rpx;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  margin-top: 22rpx;
+  padding: 22rpx 0;
+}
+.stat-item {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.stat-divider {
+  border-left: 2rpx dashed #d4d8cb;
+}
+.stat-value {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #26301f;
+  line-height: 1.25;
+}
+.stat-label {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #6c6c61;
 }
 
 .settings-group {
@@ -171,6 +210,10 @@
   padding: 24rpx 26rpx;
   background: #dce7cf;
 }
+.agent-entry-left {
+  min-width: 0;
+  flex: 1;
+}
 .agent-entry-title {
   font-size: 30rpx;
   font-weight: 700;
@@ -182,7 +225,16 @@
   color: #3d4736;
 }
 .agent-entry-arrow {
+  flex-shrink: 0;
   font-size: 34rpx;
   font-weight: 700;
   color: #26301f;
+}
+
+.logout-zone {
+  margin-top: 32rpx;
+  padding-bottom: 16rpx;
+}
+.logout-btn {
+  width: 100%;
 }

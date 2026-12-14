@@ -9,7 +9,7 @@
       <view wx:else class="avatar avatar-fallback">{{avatarInitial}}</view>
       <view class="profile-meta">
         <view class="nickname">{{(user && user.nickname) || '校园同学'}}</view>
-        <view wx:if="{{user && user.username}}" class="muted">@{{user.username}}</view>
+        <view wx:if="{{user && user.username}}" class="muted username">@{{user.username}}</view>
       </view>
     </view>
 
@@ -17,7 +17,6 @@
 
     <view class="profile-actions">
       <button class="button primary action-btn" bindtap="onOpenPublish">＋ 写下新印记</button>
-      <button class="button danger action-btn" bindtap="onLogout">退出登录</button>
     </view>
   </view>
 
@@ -27,14 +26,23 @@
     <button class="button primary login-btn" bindtap="onGoLogin">前往登录</button>
   </view>
 
-  <!-- 只有在登录状态下才显示统计区域 -->
-  <view wx:if="{{authenticated}}" class="stats-row" style="display:flex; justify-content:space-around; margin: 20rpx 0; padding: 20rpx 0; background: #fffdf6; border-radius: 16rpx;">
-    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followingCount}}</view><view style="font-size: 22rpx; color: #888;">关注</view></view>
-    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followerCount}}</view><view style="font-size: 22rpx; color: #888;">粉丝</view></view>
-    <view style="text-align: center; flex: 1;" bindtap="goFriends"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.friendCount}}</view><view style="font-size: 22rpx; color: #888;">好友</view></view>
+  <!-- 只有在登录状态下才显示统计与账号管理入口 -->
+  <view wx:if="{{authenticated}}" class="paper stats-row">
+    <view class="stat-item">
+      <view class="stat-value">{{relationStats.followingCount}}</view>
+      <view class="stat-label">关注</view>
+    </view>
+    <view class="stat-item stat-divider">
+      <view class="stat-value">{{relationStats.followerCount}}</view>
+      <view class="stat-label">粉丝</view>
+    </view>
+    <view class="stat-item stat-divider" bindtap="goFriends">
+      <view class="stat-value">{{relationStats.friendCount}}</view>
+      <view class="stat-label">好友</view>
+    </view>
   </view>
 
-  <view class="settings-group">
+  <view wx:if="{{authenticated}}" class="settings-group">
     <button size="mini" bindtap="goEditProfile">编辑资料</button>
     <button size="mini" bindtap="goPassword">修改密码</button>
     <button size="mini" bindtap="goNotifications">通知中心</button>
@@ -88,5 +96,9 @@
       <view class="muted agent-entry-desc">用自然语言回溯记忆、当季寻景推荐、整理故事集草稿或寻找同频同学</view>
     </view>
     <text class="agent-entry-arrow">→</text>
+  </view>
+
+  <view wx:if="{{authenticated}}" class="logout-zone">
+    <button class="button danger logout-btn" bindtap="onLogout">退出登录</button>
   </view>
 </view>

@@ -4,7 +4,12 @@
   justify-content: space-between;
   gap: 16rpx;
 }
+.inbox-header > view:first-child {
+  min-width: 0;
+  flex: 1;
+}
 .ws-pill {
+  flex-shrink: 0;
   margin-top: 8rpx;
   padding: 6rpx 16rpx;
   border: 2rpx solid #4d5146;
@@ -12,6 +17,7 @@
   font-size: 22rpx;
   background: #fffdf6;
   color: #5b5f54;
+  white-space: nowrap;
 }
 .ws-connected {
   background: #dce7cf;
@@ -44,6 +50,7 @@
 }
 .inbox-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 14rpx;
   margin-bottom: 20rpx;
 }
@@ -105,17 +112,31 @@
   gap: 12rpx;
 }
 .msg-title {
+  min-width: 0;
+  flex: 1;
   font-size: 28rpx;
   font-weight: 700;
   color: #2d3029;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .msg-time {
+  flex-shrink: 0;
   font-size: 22rpx;
+  white-space: nowrap;
 }
 .msg-preview {
   margin-top: 10rpx;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 .unread-badge {
+  flex-shrink: 0;
   min-width: 36rpx;
   height: 36rpx;
   line-height: 36rpx;

@@ -51,7 +51,7 @@ function postcardCampusLabel(campus) {
 }
 
 // 把后端消息补成可直接渲染的字段，主键与排序字段保持原样不做数字转换。
-function decorateChatMessage(message, myId, resolveAsset) {
+function decorateChatMessage(message, myId, resolveAsset, context = {}) {
   const source = message && typeof message === 'object' ? message : {};
   const messageType = stringValue(source.messageType || source.message_type || 'TEXT').toUpperCase();
   const postCard = source.postCard && typeof source.postCard === 'object' ? source.postCard : null;
@@ -61,16 +61,35 @@ function decorateChatMessage(message, myId, resolveAsset) {
   const resolve = typeof resolveAsset === 'function'
     ? resolveAsset
     : (value) => stringValue(value);
+  const senderObj = source.sender && typeof source.sender === 'object' ? source.sender : null;
+  const rawSenderName = stringValue(
+    source.senderNickname
+    || source.sender_nickname
+    || source.senderName
+    || (senderObj && (senderObj.nickname || senderObj.username))
+    || (isSelf ? context.myName : context.peerName)
+  ).trim();
+  const rawAvatar = stringValue(
+    source.senderAvatar
+    || source.sender_avatar
+    || source.avatarUrl
+    || (senderObj && (senderObj.avatarUrl || senderObj.avatar_url))
+    || (isSelf ? context.myAvatar : '')
+  ).trim();
+  const senderName = rawSenderName || (isSelf ? '我' : '好友');
   return Object.assign({}, source, {
     messageType,
     isSelf,
     isEmpty: false,
+    senderName,
+    avatarUrl: rawAvatar ? resolve(rawAvatar) : '',
+    avatarInitial: senderName.slice(0, 1) || (isSelf ? '我' : '友'),
     text: messageType === 'TEXT' ? stringValue(source.content) : '',
-    imageUrl: messageType === 'IMAGE' ? stringValue(source.content) : '',
+    imageUrl: messageType === 'IMAGE' ? resolve(source.content) : '',
     isPostCard: messageType === 'POST_CARD',
     cardAvailable: messageType === 'POST_CARD' ? Boolean(source.cardAvailable) : false,
     cardTitle: postCard && postCard.title ? stringValue(postCard.title) : fallbackCardText,
-    cardImage: postCard && postCard.imageUrl ? stringValue(postCard.imageUrl) : '',
+    cardImage: postCard && postCard.imageUrl ? resolve(postCard.imageUrl) : '',
     cardPostId: postCard && postCard.id ? stringValue(postCard.id) : '',
     isPostcard: messageType === 'POSTCARD',
     postcardId: postcard ? stringValue(postcard.postcardId) : '',
@@ -145,9 +164,13 @@ Page({
     ownerId: '',
     messages: [],
     sending: false,
+    sendError: '',
     inputText: '',
+    keyboardHeight: 0,
     status: 'connecting',
     myId: '',
+    myName: '',
+    myAvatar: '',
     scrollIntoView: ''
   },
 
@@ -167,7 +190,11 @@ Page({
       }
       return raw;
     };
-    return decorateChatMessage(message, this.data.myId, resolveAsset);
+    return decorateChatMessage(message, this.data.myId, resolveAsset, {
+      myName: this.data.myName,
+      myAvatar: this.data.myAvatar,
+      peerName: this.data.peerName
+    });
   },
 
   onLoad(options) {
@@ -189,7 +216,9 @@ Page({
       groupName: isGroup ? safeDecode(opts.name) : '',
       peerName: !isGroup ? safeDecode(opts.name || opts.peerName) : '',
       ownerId: String(opts.ownerId || ''),
-      myId: String(user.id === undefined || user.id === null ? '' : user.id)
+      myId: String(user.id === undefined || user.id === null ? '' : user.id),
+      myName: stringValue(user.nickname || user.username),
+      myAvatar: stringValue(user.avatarUrl || user.avatar_url)
     });
 
     this.initWebSocket();
@@ -282,12 +311,35 @@ Page({
   },
 
   onInput(e) {
-    this.setData({ inputText: e.detail.value });
+    this.setData({ inputText: e.detail.value, sendError: '' });
+  },
+
+  onKeyboardHeightChange(e) {
+    const height = Number((e && e.detail && e.detail.height) || 0);
+    const nextHeight = Number.isFinite(height) && height > 0 ? Math.round(height) : 0;
+    if (nextHeight !== this.data.keyboardHeight) {
+      this.setData({ keyboardHeight: nextHeight });
+      if (nextHeight > 0) this.scrollToBottom();
+    }
+  },
+
+  onTapStatusAction() {
+    const { ws, router, auth } = getServices();
+    if (this.data.status === 'authenticationRequired') {
+      if (auth && typeof auth.requireLogin === 'function') return auth.requireLogin();
+      if (router && typeof router.openLogin === 'function') return router.openLogin();
+      return;
+    }
+    if (ws && typeof ws.connect === 'function') {
+      ws.connect();
+    }
+    return this.loadHistory();
   },
 
   // 统一发送出口：优先 WebSocket 实时发送，未连接时退回 HTTP 兜底。
   dispatchSend(payload) {
     const { ws, http } = getServices();
+    this.setData({ sendError: '' });
     const requestId = ws && typeof ws.sendChatMessage === 'function'
       ? ws.sendChatMessage(Object.assign({ conversationId: this.data.conversationId }, payload))
       : '';
@@ -303,7 +355,9 @@ Page({
       this.appendMessage(message);
       return true;
     }).catch((err) => {
-      wx.showToast({ title: (err && err.message) || '发送失败', icon: 'none' });
+      const msg = (err && err.message) || '发送失败，请稍后重试';
+      this.setData({ sendError: msg });
+      wx.showToast({ title: msg, icon: 'none' });
       return false;
     });
   },

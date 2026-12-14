@@ -7,20 +7,32 @@
     <button wx:if="{{isGroup}}" class="chat-manage" size="mini" bindtap="onOpenGroupSettings">群设置</button>
   </view>
 
-  <view wx:if="{{status !== 'connected'}}" class="status-bar">
-    {{status === 'connecting' ? '正在连接服务器...' : (status === 'authenticationRequired' ? '请重新登录' : '连接已断开，已切换为轮询同步')}}
+  <view
+    wx:if="{{status !== 'connected'}}"
+    class="status-bar status-{{status}}"
+    bindtap="onTapStatusAction"
+  >
+    <text class="status-dot"></text>
+    <text class="status-text">
+      {{status === 'connecting' || status === 'authenticating' ? '正在连接实时通道…' : (status === 'reconnecting' ? '网络波动，正在尝试重连…' : (status === 'authenticationRequired' ? '登录已失效，点击重新登录' : '当前为轮询同步模式，点此重连'))}}
+    </text>
   </view>
 
-  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
+  <scroll-view class="message-list" scroll-y="true" scroll-into-view="{{scrollIntoView}}" scroll-with-animation="{{true}}">
+    <view wx:if="{{messages.length === 0}}" class="empty-chat muted">还没有聊天记录，发一条消息打个招呼吧～</view>
+
     <view
       wx:for="{{messages}}"
       wx:key="id"
       id="msg-{{item.id}}"
       class="message-row {{item.isSelf ? 'self' : ''}}"
     >
-      <image class="avatar" src="/assets/default-avatar.png" mode="aspectFill"></image>
+      <image wx:if="{{item.avatarUrl}}" class="avatar" src="{{item.avatarUrl}}" mode="aspectFill" />
+      <view wx:else class="avatar avatar-fallback">{{item.avatarInitial}}</view>
+
       <view class="bubble-wrap">
-        <view class="bubble">
+        <text wx:if="{{isGroup && !item.isSelf && item.senderName}}" class="sender-name">{{item.senderName}}</text>
+        <view class="bubble {{item.isPostcard || item.isPostCard ? 'bubble-card' : ''}}">
           <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.text}}</view>
           <image
             wx:elif="{{item.messageType === 'IMAGE'}}"
@@ -29,7 +41,7 @@
             mode="widthFix"
             data-url="{{item.imageUrl}}"
             bindtap="onPreviewImage"
-          ></image>
+          />
           <view wx:elif="{{item.isPostcard}}" class="postcard-bubble">
             <view class="postcard-head">
               <text class="postcard-stamp">{{item.postcardStampLabel}}</text>
@@ -43,7 +55,7 @@
               data-url="{{item.postcardImageUrl}}"
               bindtap="onPreviewImage"
               bindlongpress="onSavePostcard"
-            ></image>
+            />
             <view wx:if="{{item.postcardBlessing}}" class="postcard-blessing">{{item.postcardBlessing}}</view>
             <view class="postcard-foot">
               <text wx:if="{{item.postcardSentDate}}" class="postcard-date">{{item.postcardSentDate}}</text>
@@ -62,7 +74,7 @@
             data-post-id="{{item.cardPostId}}"
             bindtap="onOpenPostCard"
           >
-            <image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></image>
+            <image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill" />
             <view class="post-card-body">
               <text class="post-card-label">拾光印记</text>
               <text class="post-card-title">{{item.cardTitle}}</text>
@@ -70,15 +82,33 @@
           </view>
           <view wx:else class="text muted">暂不支持的消息类型</view>
         </view>
-        <text wx:if="{{item.timeText}}" class="bubble-time">{{item.timeText}}</text>
+        <view class="bubble-meta">
+          <text wx:if="{{item.timeText}}" class="bubble-time">{{item.timeText}}</text>
+          <text wx:if="{{item.isSelf}}" class="bubble-status">已送达</text>
+        </view>
       </view>
     </view>
   </scroll-view>
 
-  <view class="input-bar">
+  <view wx:if="{{sending || sendError}}" class="send-state-bar {{sendError ? 'send-state-error' : ''}}">
+    <text>{{sendError || '正在发送消息…'}}</text>
+  </view>
+
+  <view class="input-bar {{keyboardHeight > 0 ? 'keyboard-open' : ''}}">
     <button class="tool-btn" disabled="{{sending}}" bindtap="onSendImage">图片</button>
     <button class="tool-btn" disabled="{{sending}}" bindtap="onSharePostCard">印记</button>
-    <input class="input" value="{{inputText}}" disabled="{{sending}}" bindinput="onInput" placeholder="输入消息..." confirm-type="send" bindconfirm="onSend" />
+    <input
+      class="input"
+      value="{{inputText}}"
+      disabled="{{sending}}"
+      adjust-position="{{true}}"
+      cursor-spacing="20"
+      confirm-type="send"
+      placeholder="说点什么…"
+      bindinput="onInput"
+      bindconfirm="onSend"
+      bindkeyboardheightchange="onKeyboardHeightChange"
+    />
     <button class="send-btn" loading="{{sending}}" disabled="{{sending || !inputText}}" bindtap="onSend">发送</button>
   </view>
 </view>
