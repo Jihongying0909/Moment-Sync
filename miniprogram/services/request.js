@@ -1,5 +1,6 @@
 // 统一网络请求与文件上传网关。
-// 同时提供底层 wx.request / wx.uploadFile 适配函数（供子模块注入）与 Promise 业务请求封装。
+// 同时支持本地/HTTPS 直连（wx.request）与微信 CloudBase 云托管（wx.cloud.callContainer），
+// 业务页面无需硬编码后端地址；全链路透传字符串 BIGINT ID 与统一 401/40302 登录联动。
 
 function createApiError(message, code, statusCode) {
   const error = new Error(message || '请求失败，请稍后重试');
@@ -24,14 +25,54 @@ function extractUploadUrl(data) {
   return String(data.url || data.imageUrl || data.mediaUrl || '').trim();
 }
 
+function appendQueryToPath(pathWithQuery, data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return pathWithQuery;
+  const pairs = [];
+  for (const [k, v] of Object.entries(data)) {
+    if (v === undefined || v === null || v === '') continue;
+    pairs.push(`${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  }
+  if (!pairs.length) return pathWithQuery;
+  return `${pathWithQuery}${pathWithQuery.includes('?') ? '&' : '?'}${pairs.join('&')}`;
+}
+
+function extractContainerPath(url, baseUrl, apiPathPrefix = '/api') {
+  const raw = String(url || '').trim();
+  if (!raw) return apiPathPrefix;
+  if (raw.startsWith('/')) return raw;
+  const cleanBase = String(baseUrl || '').replace(/\/+$/, '');
+  if (cleanBase && raw.startsWith(cleanBase)) {
+    const suffix = raw.slice(cleanBase.length);
+    return `${apiPathPrefix}${suffix.startsWith('/') || suffix.startsWith('?') || !suffix ? suffix : `/${suffix}`}`;
+  }
+  const match = raw.match(/^https?:\/\/[^/]+(\/.*)?$/i);
+  return (match && match[1]) ? match[1] : raw;
+}
+
 function createHttpClient(deps = {}) {
   let baseUrl = String(deps.baseUrl || 'http://localhost:8080/api').replace(/\/+$/, '');
+  let apiPathPrefix = String(deps.apiPathPrefix || '/api').replace(/\/+$/, '') || '/api';
+  let mode = deps.mode === 'cloud' ? 'cloud' : 'http';
+  let cloudEnv = String(deps.cloudEnv || '').trim();
+  let cloudService = String(deps.cloudService || '').trim();
   let auth = deps.auth || null;
   const getTransport = () => deps.wx || (typeof wx !== 'undefined' ? wx : null);
 
   function configure(options = {}) {
     if (options.baseUrl) {
       baseUrl = String(options.baseUrl).trim().replace(/\/+$/, '');
+    }
+    if (options.apiPathPrefix) {
+      apiPathPrefix = String(options.apiPathPrefix).trim().replace(/\/+$/, '') || '/api';
+    }
+    if (options.mode === 'cloud' || options.mode === 'http') {
+      mode = options.mode;
+    }
+    if (options.cloudEnv !== undefined) {
+      cloudEnv = String(options.cloudEnv || '').trim();
+    }
+    if (options.cloudService !== undefined) {
+      cloudService = String(options.cloudService || '').trim();
     }
     if (options.auth) {
       auth = options.auth;
@@ -42,8 +83,41 @@ function createHttpClient(deps = {}) {
     return baseUrl;
   }
 
+  function getMode() {
+    return mode;
+  }
+
+  function canUseCloudContainer(api) {
+    return mode === 'cloud'
+      && Boolean(cloudEnv && cloudService)
+      && Boolean(api && api.cloud && typeof api.cloud.callContainer === 'function');
+  }
+
   function rawRequest(options) {
     const api = getTransport();
+    if (canUseCloudContainer(api)) {
+      const method = String((options && options.method) || 'GET').toUpperCase();
+      let containerPath = extractContainerPath(options && options.url, baseUrl, apiPathPrefix);
+      const header = Object.assign({ 'X-WX-SERVICE': cloudService }, (options && options.header) || {});
+      const callOpts = {
+        config: { env: cloudEnv },
+        path: containerPath,
+        header,
+        method,
+        timeout: (options && options.timeout) || 15000,
+        success: options && options.success,
+        fail: options && options.fail
+      };
+      if (options && options.data !== undefined) {
+        if (method === 'GET') {
+          callOpts.path = appendQueryToPath(containerPath, options.data);
+        } else {
+          callOpts.data = options.data;
+        }
+      }
+      return api.cloud.callContainer(callOpts);
+    }
+
     if (!api || typeof api.request !== 'function') {
       if (options && typeof options.fail === 'function') {
         options.fail(new Error('当前环境不支持 wx.request'));
@@ -187,6 +261,7 @@ function createHttpClient(deps = {}) {
   return {
     configure,
     getBaseUrl,
+    getMode,
     rawRequest,
     rawUpload,
     request,
@@ -196,4 +271,7 @@ function createHttpClient(deps = {}) {
 
 const defaultHttp = createHttpClient();
 
-module.exports = Object.assign({ createHttpClient, createApiError, extractUploadUrl }, defaultHttp);
+module.exports = Object.assign(
+  { createHttpClient, createApiError, extractUploadUrl, extractContainerPath, appendQueryToPath },
+  defaultHttp
+);
