@@ -15,9 +15,31 @@ const postClient = require('./modules/post/services/client');
 const interactionClient = require('./modules/search-comment/services/client');
 
 let activeServices = null;
+let initializedCloudEnv = '';
+
+function initCloudBase(env, wxApi) {
+  const api = wxApi || (typeof wx !== 'undefined' ? wx : null);
+  if (!env || !env.cloudEnv || !api || !api.cloud || typeof api.cloud.init !== 'function') {
+    return false;
+  }
+  if (initializedCloudEnv === env.cloudEnv) {
+    return true;
+  }
+  try {
+    api.cloud.init({
+      env: env.cloudEnv,
+      traceUser: true
+    });
+    initializedCloudEnv = env.cloudEnv;
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 
 function bootstrapHost(overrides = {}) {
   const env = resolveEnv(overrides);
+  const cloudReady = initCloudBase(env, overrides.wx);
   const router = overrides.router || createRouter({
     wx: overrides.wx,
     getCurrentPages: overrides.getCurrentPages
@@ -28,6 +50,10 @@ function bootstrapHost(overrides = {}) {
   });
   const http = overrides.http || createHttpClient({
     baseUrl: env.apiBaseUrl,
+    apiPathPrefix: env.apiPathPrefix,
+    mode: env.mode,
+    cloudEnv: env.cloudEnv,
+    cloudService: env.cloudService,
     auth,
     wx: overrides.wx
   });
@@ -75,7 +101,14 @@ function bootstrapHost(overrides = {}) {
       unread.reset();
     }
   });
-  http.configure({ baseUrl: env.apiBaseUrl, auth });
+  http.configure({
+    baseUrl: env.apiBaseUrl,
+    apiPathPrefix: env.apiPathPrefix,
+    mode: env.mode,
+    cloudEnv: env.cloudEnv,
+    cloudService: env.cloudService,
+    auth
+  });
   config.bind({ http });
   unread.bind({ http, auth });
   scenery.bind({ http, env });
@@ -105,6 +138,7 @@ function bootstrapHost(overrides = {}) {
 
   const services = {
     env,
+    cloudReady,
     router,
     auth,
     http,
