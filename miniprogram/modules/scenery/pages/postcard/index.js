@@ -316,6 +316,16 @@ Page({
       });
   },
 
+  onPreviewRendered() {
+    if (!this.data.renderedTempPath) return;
+    if (typeof wx !== 'undefined' && typeof wx.previewImage === 'function') {
+      wx.previewImage({
+        current: this.data.renderedTempPath,
+        urls: [this.data.renderedTempPath]
+      });
+    }
+  },
+
   onSaveToAlbum() {
     if (!this.data.renderedTempPath) {
       if (typeof wx !== 'undefined' && wx.showToast) {

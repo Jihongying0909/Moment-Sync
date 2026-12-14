@@ -505,3 +505,11 @@ test('postcard workshop clears cached savedPostcard when visibility changes', ()
   assert.equal(page.data.visibility, 'PRIVATE');
   assert.equal(page.data.savedPostcard, null);
 });
+
+test('postcard workshop keeps Canvas 2D offscreen and previews renderedTempPath via image to prevent modal occlusion', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '../modules/scenery/pages/postcard/index.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(__dirname, '../modules/scenery/pages/postcard/index.wxss'), 'utf8');
+  assert.match(wxml, /<image[\s\S]*src="{{renderedTempPath}}"/, 'preview stage must display renderedTempPath via <image>');
+  assert.match(wxml, /<canvas[^>]*id="postcardCanvas"[^>]*class="offscreen-canvas"/, 'Canvas 2D must use offscreen-canvas class');
+  assert.match(wxss, /\.offscreen-canvas[\s\S]*left:\s*-9999px/, 'offscreen-canvas must be positioned off viewport');
+});
