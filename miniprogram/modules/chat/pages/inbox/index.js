@@ -254,6 +254,7 @@ Page({
               name: String(item.name || ''),
               ownerId: String(item.ownerId || ''),
               peerName: item.peer && item.peer.nickname ? String(item.peer.nickname) : '',
+              peerAvatar: item.peer && item.peer.avatarUrl ? String(item.peer.avatarUrl) : '',
               lastMessage: formatLastMessage(item),
               unreadCount: Number(item.unreadCount ?? item.unread_count ?? 0)
             }))
@@ -328,6 +329,7 @@ Page({
     if (ds.name) params.push(`name=${encodeURIComponent(ds.name)}`);
     if (ds.ownerId) params.push(`ownerId=${encodeURIComponent(ds.ownerId)}`);
     if (ds.peerName) params.push(`peerName=${encodeURIComponent(ds.peerName)}`);
+    if (ds.peerAvatar) params.push(`peerAvatar=${encodeURIComponent(ds.peerAvatar)}`);
     wx.navigateTo({ url: `/modules/chat/pages/room/index?${params.join('&')}` });
   },
 
