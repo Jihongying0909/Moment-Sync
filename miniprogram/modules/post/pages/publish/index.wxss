@@ -4,7 +4,7 @@
 .picker-value {
   padding: 18rpx 22rpx;
   margin: 8rpx 0 4rpx;
-  font-size: 27rpx;
+  font-size: 34rpx;
   color: #302d28;
 }
 .capsule-row {

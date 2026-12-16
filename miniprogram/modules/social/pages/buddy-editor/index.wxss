@@ -1,1 +1,8 @@
 @import "../../style.wxss";
+
+/* 日期/时间选择框字体加大：局部覆盖全局 .field-input，不影响其他页面的输入框。 */
+picker .field-input {
+  font-size: 34rpx;
+  height: 96rpx;
+  line-height: 96rpx;
+}

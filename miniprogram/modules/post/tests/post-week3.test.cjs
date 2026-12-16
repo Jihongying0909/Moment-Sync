@@ -550,3 +550,26 @@ test('select dialogs stay native picker; detail hides visibility and reactions u
   assert.match(wxss, /\.reaction\s*\{[^}]*background:\s*#ffffff/);
   assert.match(wxss, /\.reaction\.active\s*\{[^}]*background:\s*#f2e4ad/);
 });
+
+test('all picker display boxes use enlarged font and date bounds stay intact', () => {
+  const root = path.join(__dirname, '..', '..', '..');
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+  // 6 类选择框显示字体统一加大到 34rpx。
+  const checks = [
+    ['modules/post/pages/publish/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*34rpx/],
+    ['modules/post/pages/detail/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*34rpx/],
+    ['modules/memory/pages/timeline/index.wxss', /\.date-chip\s*\{[^}]*font-size:\s*34rpx/],
+    ['modules/search-comment/pages/search/index.wxss', /\.filter-value\s*\{[^}]*font-size:\s*34rpx/],
+    ['modules/scenery/pages/postcard/index.wxss', /\.spot-picker-name\s*\{[^}]*font-size:\s*34rpx/],
+    ['modules/social/pages/buddy-editor/index.wxss', /picker\s+\.field-input\s*\{[^}]*font-size:\s*34rpx/]
+  ];
+  for (const [file, re] of checks) {
+    assert.match(read(file), re, file + ' picker font should be 34rpx');
+  }
+
+  // 日期边界不因字体改动回退：发布页 picker 仍带 end/start，onLoad 仍注入边界。
+  const publishWxml = read('modules/post/pages/publish/index.wxml');
+  assert.match(publishWxml, /mode="date"[^>]*end="\{\{maxEventDate\}\}"[^>]*onEventDateChange/);
+  assert.match(publishWxml, /mode="date"[^>]*start="\{\{minUnlockDate\}\}"[^>]*onUnlockAtChange/);
+});

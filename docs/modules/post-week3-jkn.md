@@ -51,6 +51,7 @@
 - **取消胶囊对事件日期的强制依赖**：前端 `week2-model.js` 移除 `if (unlockAt && !eventDate)` 校验，后端 `PostService.java` 移除 `r.eventDate() == null` 约束（保留「开启时间须晚于现在」校验），契约文档 `week2-post-memory-lzh.md` 同步去掉「须填写 eventDate」。现在只填开启时间即可创建胶囊。
 - **弹框选时间报「时间无效」**：根因是日期 picker 只返回 `YYYY-MM-DD`，而后端 `Inputs.time()` 正则要求 `yyyy-MM-dd HH:mm[:ss]`，纯日期 submissions 被拒。前端 `toPayload` 新增 `fullUnlockTime()`，提交前把纯日期补齐为 `YYYY-MM-DD 00:00:00`（`HH:mm` 补 `:00`，已是完整时间原样保留）。全量测试 **126/126 通过**。
 - **首页印记卡片 A 方案收窄优化（2026-12-16）**：按选定方案只补三项——作者头像（无图用昵称首字兜底，JS 预计算 `avatarInitial`，模板不调用 JS 方法）、图标化互动数（`✦` 回响 + `✎` 评论，替换原「X 条评论」纯文字）、摘要限两行（`-webkit-line-clamp:2`）。**保持既有小图三张不变**（`deriveCovers` 取前三张、`216×168rpx` 固定尺寸），未改大图、未引入图标库。后端 `reactionCount` 原已返回但前端归一化漏接，在基础 `post-model.js` 的 `normalizePost` 补上。`post-card/index.js` 加头像兜底字符，样式写入组件局部 `index.wxss` 不影响全局。全量测试 **127/127 通过**。
+- **选择框字体加大（2026-12-16）**：6 类 picker 显示框字体统一 24–28rpx → **34rpx**：发布页 / 详情页 `picker-value`、时光轴 `date-chip`、搜索页 `filter-value`、明信片 `spot-picker-name`、搭子编辑器 `picker .field-input`（页面级覆盖全局 `.field-input`，并放宽 height/line-height 至 96rpx 防截断）。**说明**：微信原生 `<picker>` 的弹出滚轮是系统组件，字体无法通过 WXSS 修改，本次加大的是页面显示选中值的框。事件日期 `end=今天`（禁未来）、胶囊 `start=明天`（禁今天及过去）的 picker 边界 + 事件处理 + 模型层三重校验经核实全部仍在，无需改动。全量测试 **128/128 通过**。
 
 ## 3. 接口与字段约定
 

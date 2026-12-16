@@ -65,7 +65,7 @@
   background: #fffdf6;
   border: 2rpx solid #b8bdaf;
   border-radius: 12rpx;
-  font-size: 28rpx;
+  font-size: 34rpx;
   color: #302d28;
 }
 .share-picker::after {
