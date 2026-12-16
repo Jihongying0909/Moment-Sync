@@ -16,7 +16,7 @@
 2. **首次点亮盖章庆祝弹窗**：发帖响应兼容 `newlyUnlockedStamp` / `newly_unlocked_stamp` / `newlyUnlockedSpot` / `newly_unlocked_spot`；首次点亮时展示盖章弹窗，提供「去制明信片」「查看集章册」两个跳转。
 3. **详情页风物回链与转发**：关联风物时显示「🗺 校园风物 · XX」手账贴纸，点击走 `router.openScenerySpot(spotId)`；新增「转发到聊天」会话选择弹窗，按 `POST_CARD + refPostId` 发消息。
 4. **图片选择器交互重做**：缩略图右上角 × 删除、长按拾起拖动换序、一次多选且最多 9 张、超限整批拒绝并提示「最多只能选9张」。
-5. **首页展示优化**：`post-card` 新增 `coverImages`，封面取前 3 张、固定 `216×168rpx` 裁剪不拉伸；共振接口失败或空数据时保留共振条并显示「今天还没有同频的印记哦」。
+5. **首页展示优化**：`post-card` 新增 `coverImages`，封面取前 3 张、固定 `216×168rpx` 裁剪不拉伸（本次保持小图三张不变，未改大图）；meta 行补作者头像（有 `avatarUrl` 用圆图，无图用昵称首字兜底）；摘要限两行（`-webkit-line-clamp:2`）；footer 改为图标化互动数（`✦` 回响数 + `✎` 评论数）。共振接口失败或空数据时保留共振条并显示「今天还没有同频的印记哦」。
 
 ## 2. 对第一 / 二周已实现功能的修改（合入重点）
 
@@ -50,6 +50,7 @@
 - **选择弹框**：曾尝试用自定义 `tap-picker` 组件替换原生 picker 以支持点击选中，后按需求回退，全项目 15 处恢复原生 `<picker>` 滚轮交互（发布 5、详情 1、时光轴 2、明信片 1、搜索 4、搭子编辑器 2）。全量测试 **126/126 通过**。
 - **取消胶囊对事件日期的强制依赖**：前端 `week2-model.js` 移除 `if (unlockAt && !eventDate)` 校验，后端 `PostService.java` 移除 `r.eventDate() == null` 约束（保留「开启时间须晚于现在」校验），契约文档 `week2-post-memory-lzh.md` 同步去掉「须填写 eventDate」。现在只填开启时间即可创建胶囊。
 - **弹框选时间报「时间无效」**：根因是日期 picker 只返回 `YYYY-MM-DD`，而后端 `Inputs.time()` 正则要求 `yyyy-MM-dd HH:mm[:ss]`，纯日期 submissions 被拒。前端 `toPayload` 新增 `fullUnlockTime()`，提交前把纯日期补齐为 `YYYY-MM-DD 00:00:00`（`HH:mm` 补 `:00`，已是完整时间原样保留）。全量测试 **126/126 通过**。
+- **首页印记卡片 A 方案收窄优化（2026-12-16）**：按选定方案只补三项——作者头像（无图用昵称首字兜底，JS 预计算 `avatarInitial`，模板不调用 JS 方法）、图标化互动数（`✦` 回响 + `✎` 评论，替换原「X 条评论」纯文字）、摘要限两行（`-webkit-line-clamp:2`）。**保持既有小图三张不变**（`deriveCovers` 取前三张、`216×168rpx` 固定尺寸），未改大图、未引入图标库。后端 `reactionCount` 原已返回但前端归一化漏接，在基础 `post-model.js` 的 `normalizePost` 补上。`post-card/index.js` 加头像兜底字符，样式写入组件局部 `index.wxss` 不影响全局。全量测试 **127/127 通过**。
 
 ## 3. 接口与字段约定
 

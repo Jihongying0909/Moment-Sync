@@ -466,11 +466,38 @@ test('post card cover shows at most three images without stretching', () => {
   assert.equal(covers().length, 2);
   assert.equal(covers()[1], 'm2.jpg');
 
+  // 作者头像兜底：无头像用昵称首字，空昵称回落「光」；WXML 不调用 JS 方法。
+  derive({ author: { nickname: '小光', avatarUrl: '' } });
+  assert.equal(instance.data.avatarInitial, '小');
+  derive({ author: { nickname: '', avatarUrl: 'avatar.png' } });
+  assert.equal(instance.data.avatarInitial, '光');
+
   const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
   assert.match(wxml, /wx:for="{{coverImages}}"/);
   assert.doesNotMatch(wxml, /src="{{post.imageUrl}}"/);
+  assert.match(wxml, /post-avatar-img/);
+  assert.match(wxml, /post-avatar-fallback/);
   const style = fs.readFileSync(path.join(__dirname, '..', 'style.wxss'), 'utf8');
   assert.match(style, /\.post-image\s*\{[^}]*flex:\s*0 0 216rpx[^}]*width:\s*216rpx[^}]*height:\s*168rpx/);
+});
+
+test('post card shows reaction/comment icons, two-line excerpt, reactionCount normalized', () => {
+  const root = path.join(__dirname, '..');
+  // 后端 reactionCount 必须在基础归一化里保留，首页 post-card 才能显示回响数。
+  const postModel = require(path.join(root, 'services/post-model.js'));
+  const post = postModel.normalizePost({ id: '9', title: 't', reactionCount: 12, commentCount: 3 });
+  assert.equal(post.reactionCount, 12);
+  assert.equal(post.commentCount, 3);
+  const zero = postModel.normalizePost({ id: '10', title: 't', reaction_count: -1 });
+  assert.equal(zero.reactionCount, 0);
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
+  assert.match(wxml, /post\.reactionCount/);
+  assert.match(wxml, /post\.commentCount/);
+  assert.match(wxml, /post-act-icon/);
+  assert.doesNotMatch(wxml, /条评论/);
+  const wxss = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxss'), 'utf8');
+  assert.match(wxss, /-webkit-line-clamp:\s*2/);
 });
 
 // 回响按钮：active 状态必须由 JS 预计算，WXML 不能用 indexOf（模板不调用 JS 方法）。

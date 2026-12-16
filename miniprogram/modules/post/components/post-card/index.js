@@ -4,13 +4,17 @@ Component({
       type: Object,
       value: {},
       observer: function (post) {
-        this.setData({ coverImages: this.deriveCovers(post) });
+        this.setData({
+          coverImages: this.deriveCovers(post),
+          avatarInitial: this.deriveAvatarInitial(post)
+        });
       }
     },
     showExcerpt: { type: Boolean, value: true }
   },
   data: {
-    coverImages: []
+    coverImages: [],
+    avatarInitial: '光'
   },
   methods: {
     // 首页封面最多展示前三张图片：优先 imageUrls（第二周归一化），兼容 media 与旧单图 imageUrl。
@@ -27,6 +31,13 @@ Component({
         urls = [source.imageUrl];
       }
       return urls.filter(Boolean).slice(0, 3);
+    },
+    // 无头像时用昵称首字兜底，WXML 只做展示不调用 JS 方法。
+    deriveAvatarInitial: function (post) {
+      var source = post || {};
+      var author = source.author || {};
+      var nickname = typeof author.nickname === 'string' ? author.nickname.trim() : '';
+      return nickname ? nickname.charAt(0) : '光';
     },
     open: function () {
       var post = this.data.post || {};

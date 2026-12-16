@@ -3,15 +3,28 @@
     <image wx:for="{{coverImages}}" wx:key="*this" class="post-image" src="{{item}}" mode="aspectFill" aria-label="印记封面图 {{index + 1}}" />
   </view>
   <view class="post-body">
-    <view class="post-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
+    <view class="post-meta">
+      <image wx:if="{{post.author.avatarUrl}}" class="post-avatar-img" src="{{post.author.avatarUrl}}" mode="aspectFill" aria-label="作者头像" />
+      <view wx:else class="post-avatar-fallback" aria-label="作者头像">{{avatarInitial}}</view>
+      <text class="post-author">{{post.author.nickname}}</text>
+      <text class="post-dot">·</text>
+      <text class="post-time">{{post.createdAt}}</text>
+    </view>
     <view class="post-title">{{post.title}}</view>
     <view wx:if="{{showExcerpt}}" class="post-content">{{post.content}}</view>
     <view wx:if="{{post.tags.length}}" class="post-tags">
       <text wx:for="{{post.tags}}" wx:key="id" wx:for-item="tag" class="inline-tag"># {{tag.name}}</text>
     </view>
     <view class="post-footer">
-      <text>{{post.campusLocation || '校园一隅'}}{{post.mood ? ' · ' + post.mood : ''}}</text>
-      <text>{{post.commentCount}} 条评论</text>
+      <text class="post-place">{{post.campusLocation || '校园一隅'}}{{post.mood ? ' · ' + post.mood : ''}}</text>
+      <view class="post-acts">
+        <view class="post-act" aria-label="回响数 {{post.reactionCount || 0}}">
+          <text class="post-act-icon">✦</text><text class="post-act-num">{{post.reactionCount || 0}}</text>
+        </view>
+        <view class="post-act" aria-label="评论数 {{post.commentCount || 0}}">
+          <text class="post-act-icon">✎</text><text class="post-act-num">{{post.commentCount || 0}}</text>
+        </view>
+      </view>
     </view>
   </view>
 </view>

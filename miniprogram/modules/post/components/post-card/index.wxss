@@ -1,3 +1,51 @@
 @import "../../style.wxss";
 
 .card-hover { opacity: 0.88; }
+
+/* 作者头像：有图用圆图，无图用昵称首字兜底 */
+.post-meta { display: flex; align-items: center; gap: 10rpx; }
+.post-avatar-img,
+.post-avatar-fallback {
+  flex: 0 0 40rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+}
+.post-avatar-img { display: block; background: #e9e9df; }
+.post-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dce7cf;
+  color: #506346;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+.post-author { color: #4a4a42; font-weight: 700; }
+.post-dot { color: #9a9a8d; }
+.post-time { color: #6c6c61; }
+
+/* 摘要限两行 */
+.post-content {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 图标化互动数 */
+.post-acts { display: flex; align-items: center; gap: 18rpx; }
+.post-act { display: flex; align-items: center; gap: 6rpx; }
+.post-act-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30rpx;
+  height: 30rpx;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 50%;
+  color: #506346;
+  font-size: 18rpx;
+  line-height: 1;
+}
+.post-act-num { color: #6c6c61; font-size: 23rpx; }
