@@ -63,7 +63,7 @@ Page({
       { value: 'CONNECTIONS', label: '关注者/好友可见' },
       { value: 'PRIVATE', label: '仅自己可见' }
     ],
-    circleId: '', circleOptions: [],
+    circleId: '', circleIndex: 0, circleLabel: '', circleOptions: [],
     unlockAt: '', isCapsule: false,
     tags: [], moods: [], locations: [],
     tagOptions: [], moodOptions: [], locationOptions: [],
@@ -251,6 +251,7 @@ Page({
         scenerySpotId: post.scenerySpotId || '', scenerySpotName: post.scenerySpotName || ''
       });
       self.refreshOptionSelection();
+      self.syncCircleIndex();
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message });
     });
@@ -302,21 +303,43 @@ Page({
   loadConfig: function () {
     var self = this;
     var generation = this._generation;
-    return api.loadConfig().then(function (config) {
+    // 圈子列表单独兜底：即使失败也不影响标签/心情/地点配置加载。
+    var circlesPromise = (typeof api.loadCircles === 'function' ? api.loadCircles() : Promise.resolve([]))
+      .then(function (circles) { return Array.isArray(circles) ? circles : []; })
+      .catch(function () { return []; });
+    return Promise.all([api.loadConfig(), circlesPromise]).then(function (all) {
       if (generation !== self._generation) return;
+      var config = all[0] || {};
+      // 第 0 项是「不加入圈子」，保证可取消；真正圈子从索引 1 开始。
+      var options = [{ value: '', label: '不加入圈子' }].concat(
+        all[1].filter(function (item) { return item && item.value; })
+      );
       self.setData({
-        tags: config.tags, moods: config.moods, locations: config.locations
+        tags: config.tags || [], moods: config.moods || [], locations: config.locations || [],
+        circleOptions: options
       });
+      self.syncCircleIndex();
       self.refreshOptionSelection();
-      if (!config.tags.length && !config.moods.length && !config.locations.length) {
+      if (!self.data.tags.length && !self.data.moods.length && !self.data.locations.length) {
         self.setData({ configError: '标签、心情和地点配置尚未接入；可先发布不带选项的印记。' });
       }
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ configError: error.message });
     });
-    api.loadCircles().then(function (circles) {
-      if (generation === self._generation) self.setData({ circleOptions: circles });
-    });
+  },
+
+  // 由当前 circleId 反查 picker 索引（WXML 不能调用方法，需预计算）。
+  syncCircleIndex: function () {
+    var list = this.data.circleOptions || [];
+    var id = String(this.data.circleId || '');
+    var index = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      if (String(list[i].value) === id) { index = i; break; }
+    }
+    var label = id ? (list[index] && list[index].label) || '' : '';
+    if (this.data.circleIndex !== index || this.data.circleLabel !== label) {
+      this.setData({ circleIndex: index, circleLabel: label });
+    }
   },
 
   onTitleInput: function (event) {
@@ -360,7 +383,16 @@ Page({
     this.setData({ visibility: options[index].value });
   },
   onCircleChange: function (event) {
-    this.setData({ circleId: event.detail.value || '' });
+    // picker 的 detail.value 是索引；按索引取选项的真实 value（真实圈子 ID）。
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var options = this.data.circleOptions || [];
+    if (index < 0 || index >= options.length) index = 0;
+    var selected = options[index] || {};
+    this.setData({
+      circleIndex: index,
+      circleId: selected.value || '',
+      circleLabel: selected.value ? selected.label || '' : ''
+    });
   },
   onCapsuleToggle: function (event) {
     var checked = event.detail.value;

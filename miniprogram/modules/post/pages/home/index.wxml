@@ -46,7 +46,7 @@
     <view class="state-action"><button class="button primary" bindtap="onOpenPublish">写下第一条</button></view>
   </view>
 
-  <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" />
+  <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" bind:like="onLikePost" bind:comment="onCommentPost" />
 
   <button wx:if="{{hasMore && !error}}" class="button more" disabled="{{loading}}" loading="{{loading}}" bindtap="onMore">{{loading ? '翻页中…' : '再翻一页'}}</button>
   <view wx:if="{{loaded && total > 0 && !hasMore && !loading}}" class="end-note">— 这一页时光，已翻到底 —</view>

@@ -30,10 +30,18 @@
 .detail-meta { margin-bottom: 24rpx; color: #6c6c61; font-size: 24rpx; }
 .detail-image { display: block; width: 100%; margin-bottom: 24rpx; overflow: hidden; }
 .detail-paper { padding: 28rpx 24rpx; }
+.detail-paper .post-content { font-size: 30rpx; color: #3a3a33; line-height: 1.75; font-weight: 500; }
 .detail-tags { margin-top: 18rpx; }
-.detail-facts { margin-top: 22rpx; padding-top: 18rpx; border-top: 2rpx dashed #cdd2c5; }
-.fact { display: flex; justify-content: space-between; padding: 8rpx 0; font-size: 26rpx; }
-.fact-label { color: #6c6c61; }
+.detail-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 24rpx;
+  row-gap: 4rpx;
+  margin-top: 22rpx; padding-top: 18rpx; border-top: 2rpx dashed #cdd2c5;
+}
+.fact { display: flex; align-items: baseline; justify-content: space-between; gap: 8rpx; padding: 8rpx 0; font-size: 30rpx; }
+.fact-label { flex: 0 0 auto; color: #6c6c61; }
+.fact-value { flex: 1; min-width: 0; text-align: right; overflow-wrap: anywhere; }
 .comments-heading { margin: 32rpx 4rpx 16rpx; font-size: 30rpx; font-weight: 600; }
 .state-action { margin-top: 20rpx; }
 
@@ -65,7 +73,7 @@
   background: #fffdf6;
   border: 2rpx solid #b8bdaf;
   border-radius: 12rpx;
-  font-size: 34rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .share-picker::after {

@@ -18,7 +18,7 @@
   border: 2rpx dashed #77796e;
   border-radius: 12rpx;
   background: #f7f3e8;
-  font-size: 34rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .clear-link {

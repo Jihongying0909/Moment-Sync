@@ -494,10 +494,60 @@ test('post card shows reaction/comment icons, two-line excerpt, reactionCount no
   const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
   assert.match(wxml, /post\.reactionCount/);
   assert.match(wxml, /post\.commentCount/);
-  assert.match(wxml, /post-act-icon/);
+  // 图标改为爱心（点赞=收藏 FAVORITE）与气泡（留言），均为图片且可点击。
+  assert.match(wxml, /class="act-icon-img"/);
+  assert.match(wxml, /data-action="like"[^>]*catchtap="onAct"/);
+  assert.match(wxml, /data-action="comment"[^>]*catchtap="onAct"/);
+  assert.match(wxml, /src="\{\{liked \? heartFilled : heartOutline\}\}"/);
+  assert.match(wxml, /src="\{\{bubbleIcon\}\}"/);
+  // 浅灰留言框：最多两条，无留言不渲染。
+  assert.match(wxml, /wx:if="\{\{commentPreviews\.length\}\}" class="comment-peek"/);
+  assert.match(wxml, /wx:for="\{\{commentPreviews\}\}"/);
   assert.doesNotMatch(wxml, /条评论/);
   const wxss = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxss'), 'utf8');
   assert.match(wxss, /-webkit-line-clamp:\s*2/);
+  assert.match(wxss, /\.comment-peek\s*\{[^}]*background:\s*#f2f2ec/);
+});
+
+test('post card previews latest two comments and toggles FAVORITE like state', () => {
+  const root = path.join(__dirname, '..');
+  let definition;
+  const context = { Component: value => { definition = value; }, Page() {}, wx: {}, console, Promise };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'components/post-card/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data || {}));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  const events = [];
+  instance.triggerEvent = (name, detail) => events.push({ name, detail });
+
+  const post = {
+    id: '12',
+    author: { id: '9', nickname: '作者' },
+    reactions: ['FAVORITE', 'WARM'],
+    commentPreviews: [
+      { id: '1', author: { id: '9', nickname: '作者' }, content: '第一条' },
+      { id: '2', author: { id: '3', nickname: '小频' }, content: '第二条' },
+      { id: '3', author: { id: '4', nickname: '阿橙' }, content: '第三条' }
+    ]
+  };
+  instance.data.post = post;
+  definition.properties.post.observer.call(instance, post);
+  assert.equal(instance.data.liked, true);
+  assert.equal(instance.data.commentPreviews.length, 2);
+  assert.equal(instance.data.commentPreviews[0].isAuthor, true);
+  assert.equal(instance.data.commentPreviews[1].isAuthor, false);
+
+  instance.onAct({ currentTarget: { dataset: { action: 'like' } } });
+  instance.onAct({ currentTarget: { dataset: { action: 'comment' } } });
+  assert.deepEqual(events.map(e => ({ name: e.name, id: e.detail.id, active: e.detail.active })), [
+    { name: 'like', id: '12', active: true },
+    { name: 'comment', id: '12', active: undefined }
+  ]);
+
+  // 无留言时不渲染留言框；未收藏时爱心为描边。
+  definition.properties.post.observer.call(instance, { id: '13', author: {}, reactions: [] });
+  assert.equal(instance.data.liked, false);
+  assert.equal(instance.data.commentPreviews.length, 0);
 });
 
 // 回响按钮：active 状态必须由 JS 预计算，WXML 不能用 indexOf（模板不调用 JS 方法）。
@@ -555,21 +605,167 @@ test('all picker display boxes use enlarged font and date bounds stay intact', (
   const root = path.join(__dirname, '..', '..', '..');
   const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
 
-  // 6 类选择框显示字体统一加大到 34rpx。
+  // 6 类选择框显示字体统一为 30rpx（比最初大、比上一版 34rpx 小）。
   const checks = [
-    ['modules/post/pages/publish/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*34rpx/],
-    ['modules/post/pages/detail/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*34rpx/],
-    ['modules/memory/pages/timeline/index.wxss', /\.date-chip\s*\{[^}]*font-size:\s*34rpx/],
-    ['modules/search-comment/pages/search/index.wxss', /\.filter-value\s*\{[^}]*font-size:\s*34rpx/],
-    ['modules/scenery/pages/postcard/index.wxss', /\.spot-picker-name\s*\{[^}]*font-size:\s*34rpx/],
-    ['modules/social/pages/buddy-editor/index.wxss', /picker\s+\.field-input\s*\{[^}]*font-size:\s*34rpx/]
+    ['modules/post/pages/publish/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/post/pages/detail/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/memory/pages/timeline/index.wxss', /\.date-chip\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/search-comment/pages/search/index.wxss', /\.filter-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/scenery/pages/postcard/index.wxss', /\.spot-picker-name\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/social/pages/buddy-editor/index.wxss', /picker\s+\.field-input\s*\{[^}]*font-size:\s*30rpx/]
   ];
   for (const [file, re] of checks) {
-    assert.match(read(file), re, file + ' picker font should be 34rpx');
+    assert.match(read(file), re, file + ' picker font should be 30rpx');
   }
 
   // 日期边界不因字体改动回退：发布页 picker 仍带 end/start，onLoad 仍注入边界。
   const publishWxml = read('modules/post/pages/publish/index.wxml');
   assert.match(publishWxml, /mode="date"[^>]*end="\{\{maxEventDate\}\}"[^>]*onEventDateChange/);
   assert.match(publishWxml, /mode="date"[^>]*start="\{\{minUnlockDate\}\}"[^>]*onUnlockAtChange/);
+});
+
+test('home loads latest two comments per card, likes via FAVORITE and opens detail at comments', async () => {
+  const toggles = [];
+  const navigated = [];
+  const page = mount('pages/home/index.js', {
+    api: {
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false }),
+      loadResonances: () => Promise.resolve([]),
+      request: (path, method, data) => Promise.resolve({
+        items: [
+          { id: '101', author: { id: '9', nickname: '作者' }, content: '最新' },
+          { id: '102', author: { id: '3', nickname: '小频' }, content: '次新' },
+          { id: '103', author: {}, content: '更早' }
+        ]
+      }),
+      toggleReaction: (id, type, active) => { toggles.push({ id, type, active }); return Promise.resolve({}); },
+      openDetail: id => Promise.resolve(id)
+    },
+    wx: {
+      navigateTo(options) { navigated.push(options.url); options.success(); },
+      showToast() {}
+    }
+  });
+  page._generation = 0;
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page.setData({
+    items: [{ id: '12', reactions: [], commentCount: 3 }]
+  });
+  await page.loadCommentPreviews(page.data.items, page._generation);
+  assert.equal(page.data.items[0].commentPreviews.length, 2);
+  assert.equal(page.data.items[0].commentPreviews[0].content, '最新');
+
+  await page.onLikePost({ detail: { id: '12', active: false } });
+  assert.deepEqual(toggles[0], { id: '12', type: 'FAVORITE', active: false });
+  assert.equal(page.data.items[0].reactions[0], 'FAVORITE');
+
+  await page.onCommentPost({ detail: { id: '12' } });
+  assert.ok(/id=12&focus=comments/.test(navigated[0]));
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/home/index.wxml'), 'utf8');
+  assert.match(wxml, /bind:like="onLikePost"/);
+  assert.match(wxml, /bind:comment="onCommentPost"/);
+});
+
+test('detail facts are two-column with bold body; search timeline reuses home post-card', () => {
+  const root = path.join(__dirname, '..', '..', '..');
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+  // 详情页正文突出 + 详情项两列 grid。
+  const detailWxss = read('modules/post/pages/detail/index.wxss');
+  assert.match(detailWxss, /\.detail-paper \.post-content\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(detailWxss, /grid-template-columns:\s*repeat\(2,/);
+  const detailWxml = read('modules/post/pages/detail/index.wxml');
+  assert.match(detailWxml, /class="fact-value"/);
+
+  // 首页共振/tab/工具按钮统一 30rpx。
+  const homeWxss = read('modules/post/pages/home/index.wxss');
+  assert.match(homeWxss, /\.resonance-head\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(homeWxss, /\.feed-tab\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(homeWxss, /\.toolbar \.button\s*\{[^}]*font-size:\s*30rpx/);
+
+  // 发布页标签/心情/地点 chips 与风物校区统一 30rpx。
+  assert.match(read('components/picker.wxss'), /\.picker-chip\s*\{[^}]*font-size:\s*30rpx/);
+  const publishWxss = read('modules/post/pages/publish/index.wxss');
+  assert.match(publishWxss, /\.scenery-campus\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(publishWxss, /\.polish-hint\s*\{[^}]*font-size:\s*30rpx/);
+
+  // 搜索页时光索引复用首页 post-card 组件与三个事件。
+  const searchWxml = read('modules/search-comment/pages/search/index.wxml');
+  assert.match(searchWxml, /<post-card[^>]*bind:open="onOpenPost"/);
+  assert.match(searchWxml, /bind:like="onLikePost"/);
+  assert.match(searchWxml, /bind:comment="onCommentPost"/);
+  assert.doesNotMatch(searchWxml, /height:\s*310rpx|class="post-image"/);
+  const searchJson = read('modules/search-comment/pages/search/index.json');
+  assert.match(searchJson, /post-card/);
+  const searchJs = read('modules/search-comment/pages/search/index.js');
+  assert.match(searchJs, /week2\.normalizePost/);
+  assert.match(searchJs, /loadCommentPreviews/);
+});
+
+test('publish page loads circles and maps picker index to real circle id', async () => {
+  let circlesCalled = 0;
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => { circlesCalled += 1; return Promise.resolve([
+      { value: '1', label: '校园摄影圈' },
+      { value: '2', label: '编程与软工圈' }
+    ]); },
+    listScenerySpots: () => Promise.resolve([])
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({});
+  // 等待 loadConfig 的 Promise.all 链完成
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(circlesCalled, 1, 'loadCircles must actually be called');
+  // 第 0 项是「不加入圈子」，之后才是真实圈子
+  assert.equal(page.data.circleOptions.length, 3);
+  assert.equal(page.data.circleOptions[0].value, '');
+  assert.equal(page.data.circleOptions[0].label, '不加入圈子');
+  assert.equal(page.data.circleOptions[1].label, '校园摄影圈');
+
+  // 选第 2 项（索引 2）→ circleId 必须是真实 ID '2'
+  page.onCircleChange({ detail: { value: 2 } });
+  assert.equal(page.data.circleId, '2');
+  assert.equal(page.data.circleLabel, '编程与软工圈');
+  assert.equal(page.data.circleIndex, 2);
+
+  // 选回第 0 项 → 清空，可取消
+  page.onCircleChange({ detail: { value: 0 } });
+  assert.equal(page.data.circleId, '');
+  assert.equal(page.data.circleLabel, '');
+});
+
+test('edit mode restores circle selection from saved circleId', async () => {
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '88', title: '旧印记', content: '正文', circleId: '2', media: [], tags: []
+    }),
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([
+      { value: '1', label: '校园摄影圈' },
+      { value: '2', label: '编程与软工圈' }
+    ]),
+    listScenerySpots: () => Promise.resolve([])
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({ id: '88' });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(page.data.circleId, '2');
+  // 选项异步加载晚于回填时，circleIndex 仍要反查到索引 2
+  assert.equal(page.data.circleIndex, 2);
+  assert.equal(page.data.circleLabel, '编程与软工圈');
 });

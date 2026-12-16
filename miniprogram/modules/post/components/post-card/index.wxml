@@ -12,17 +12,28 @@
     </view>
     <view class="post-title">{{post.title}}</view>
     <view wx:if="{{showExcerpt}}" class="post-content">{{post.content}}</view>
+    <!-- 浅灰留言框：最多两条最新留言，无留言时不渲染 -->
+    <view wx:if="{{commentPreviews.length}}" class="comment-peek">
+      <view wx:for="{{commentPreviews}}" wx:key="id" class="peek-line">
+        <text class="peek-name">{{item.author.nickname}}</text>
+        <text wx:if="{{item.isAuthor}}" class="author-tag">作者</text>
+        <text class="peek-colon">：</text><text class="peek-text">{{item.content}}</text>
+      </view>
+    </view>
     <view wx:if="{{post.tags.length}}" class="post-tags">
       <text wx:for="{{post.tags}}" wx:key="id" wx:for-item="tag" class="inline-tag"># {{tag.name}}</text>
     </view>
     <view class="post-footer">
       <text class="post-place">{{post.campusLocation || '校园一隅'}}{{post.mood ? ' · ' + post.mood : ''}}</text>
       <view class="post-acts">
-        <view class="post-act" aria-label="回响数 {{post.reactionCount || 0}}">
-          <text class="post-act-icon">✦</text><text class="post-act-num">{{post.reactionCount || 0}}</text>
+        <!-- 爱心=点赞（收藏 FAVORITE），气泡=留言；catchtap 阻止冒泡到卡片 open -->
+        <view class="post-act post-act-btn" data-action="like" catchtap="onAct" aria-label="点赞 {{post.reactionCount || 0}}">
+          <image class="act-icon-img" src="{{liked ? heartFilled : heartOutline}}" mode="aspectFit" aria-label="{{liked ? '取消点赞' : '点赞'}}" />
+          <text class="post-act-num">{{post.reactionCount || 0}}</text>
         </view>
-        <view class="post-act" aria-label="评论数 {{post.commentCount || 0}}">
-          <text class="post-act-icon">✎</text><text class="post-act-num">{{post.commentCount || 0}}</text>
+        <view class="post-act post-act-btn" data-action="comment" catchtap="onAct" aria-label="留言 {{post.commentCount || 0}}">
+          <image class="act-icon-img" src="{{bubbleIcon}}" mode="aspectFit" aria-label="留言" />
+          <text class="post-act-num">{{post.commentCount || 0}}</text>
         </view>
       </view>
     </view>

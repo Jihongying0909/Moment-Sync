@@ -4,14 +4,14 @@
 .picker-value {
   padding: 18rpx 22rpx;
   margin: 8rpx 0 4rpx;
-  font-size: 34rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .capsule-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 27rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .form-paper { padding: 28rpx 24rpx 8rpx; }
@@ -25,7 +25,7 @@
   border: 2rpx solid #b8bdaf;
   border-radius: 14rpx 8rpx 14rpx 8rpx;
   color: #302d28;
-  font-size: 28rpx;
+  font-size: 30rpx;
 }
 .field-textarea-box {
   padding: 18rpx 22rpx;
@@ -42,8 +42,8 @@
   border: 0;
   background: transparent;
   color: #302d28;
-  font-size: 28rpx;
-  line-height: 42rpx;
+  font-size: 30rpx;
+  line-height: 44rpx;
 }
 .content-label { margin-top: 24rpx; }
 .counter { margin: 8rpx 0 4rpx; text-align: right; color: #8b8c80; font-size: 22rpx; }
@@ -58,13 +58,13 @@
   border-radius: 12rpx;
   background: #f7f3e8;
 }
-.polish-hint { flex: 1; font-size: 22rpx; }
+.polish-hint { flex: 1; font-size: 30rpx; }
 .polish-btn {
   width: auto;
-  height: 60rpx;
-  line-height: 56rpx;
+  height: 64rpx;
+  line-height: 60rpx;
   padding: 0 22rpx;
-  font-size: 24rpx;
+  font-size: 30rpx;
   background: #f2e4ad;
   flex-shrink: 0;
 }
@@ -79,9 +79,9 @@
 .scenery-campus-row { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
 .scenery-campus {
   flex: 1;
-  min-height: 64rpx;
+  min-height: 68rpx;
   padding: 0 12rpx;
-  font-size: 26rpx;
+  font-size: 30rpx;
   background: #fffdf6;
   border: 2rpx solid #b8bdaf;
   border-radius: 12rpx;
@@ -94,9 +94,9 @@
   justify-content: space-between;
   gap: 12rpx;
   margin-top: 12rpx;
-  font-size: 26rpx;
+  font-size: 30rpx;
 }
-.scenery-hint { margin-top: 10rpx; font-size: 22rpx; }
+.scenery-hint { margin-top: 10rpx; font-size: 30rpx; }
 
 /* 发布成功顶部提示条：原生 toast 固定在屏幕中央且层级最高，会盖住盖章弹窗，
    因此改为自定义提示并上移到页面顶部；z-index 高于盖章遮罩(120)保证清晰可见，

@@ -39,6 +39,7 @@ Page({
       this.setData({ loading: false, error: error.message });
       return;
     }
+    this.focusComments = options && options.focus === 'comments';
     this.load();
   },
 
@@ -69,6 +70,13 @@ Page({
         favorited: (post.reactions || []).indexOf('FAVORITE') !== -1,
         isMine: !!(currentUser && post.author && post.author.id === currentUser)
       });
+      // 首页卡片气泡跳转：加载完成后滚动到留言区。
+      if (self.focusComments) {
+        self.focusComments = false;
+        if (typeof wx.pageScrollTo === 'function') {
+          wx.pageScrollTo({ selector: '#comments-anchor', duration: 300, offset: -20, fail: function () {} });
+        }
+      }
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message, loading: false });
     });
