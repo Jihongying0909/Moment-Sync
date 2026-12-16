@@ -1,0 +1,771 @@
+// 江可妮 Week3：印记发布风物联动 / 首次盖章庆祝 / 详情风物回链与转发的纯逻辑回归。
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const model = require('../services/week2-model');
+
+function mount(relative, stubs = {}) {
+  let definition;
+  const context = {
+    require: id => {
+      const key = String(id);
+      if (key.indexOf('client') !== -1) return stubs.api || {};
+      if (key.indexOf('week2-model') !== -1) return model;
+      return stubs.model || model;
+    },
+    Page: value => { definition = value; },
+    wx: stubs.wx || { showToast() {}, setNavigationBarTitle() {}, navigateTo() {} },
+    console,
+    Promise,
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', relative), 'utf8'), context);
+  const instance = Object.assign({}, definition);
+  instance.data = JSON.parse(JSON.stringify(definition.data || {}));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  return instance;
+}
+
+test('validateDraft carries scenerySpotId and toPayload keeps BIGINT strings', () => {
+  const draft = model.validateDraft({ title: '标题', content: '正文', scenerySpotId: '9007199254740993' });
+  assert.equal(draft.scenerySpotId, '9007199254740993');
+  assert.equal(model.toPayload(draft, []).scenerySpotId, '9007199254740993');
+  const plain = model.validateDraft({ title: '标题', content: '正文' });
+  assert.equal(plain.scenerySpotId, '');
+  assert.equal(model.toPayload(plain, []).scenerySpotId, undefined);
+  assert.throws(() => model.validateDraft({ title: '标题', content: '正文', scenerySpotId: '0' }), /风物点位 ID 无效/);
+});
+
+test('unlocked stamp accepts newlyUnlockedStamp and newlyUnlockedSpot naming', () => {
+  const stamp = model.unlockedStampFromResult({ newlyUnlockedStamp: { spotId: '7', spotName: '杜鹃山落羽杉', stampLabel: '杉红' } });
+  assert.deepEqual(stamp, { spotId: '7', spotName: '杜鹃山落羽杉', stampLabel: '杉红', stampedAt: '' });
+  const alias = model.unlockedStampFromResult({ newlyUnlockedSpot: { spotId: '8', spotName: '荔湖', stamp_label: '湖绿' } });
+  assert.equal(alias.spotId, '8');
+  assert.equal(alias.stampLabel, '湖绿');
+  assert.equal(model.unlockedStampFromResult({}), null);
+});
+
+test('normalizePost keeps scenery spot fields for detail back-link', () => {
+  const post = model.normalizePost({ id: '5', title: '打卡', scenerySpotId: '12', scenerySpotName: '文科楼' });
+  assert.equal(post.scenerySpotId, '12');
+  assert.equal(post.scenerySpotName, '文科楼');
+});
+
+test('publish page prefills scenery options and shows first-unlock celebration', async () => {
+  const created = { id: '99', newlyUnlockedStamp: { spotId: '3', spotName: '杜鹃山落羽杉', stampLabel: '杉红' } };
+  let postedPayload = null;
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: () => Promise.resolve({
+      totalCount: 1, unlockedCount: 0,
+      items: [{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]
+    }),
+    uploadMedia: () => Promise.resolve({ url: 'https://cdn.test/a.jpg' }),
+    createPost: payload => { postedPayload = payload; return Promise.resolve(created); },
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({ scenerySpotId: '3', scenerySpotName: '杜鹃山落羽杉', campusLocation: '杜鹃山' });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.scenerySpotId, '3');
+  assert.equal(page.data.campusLocation, '杜鹃山');
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].value, '3');
+  assert.equal(page.data.spotIndex, 0);
+
+  // picker 返回的是选中项索引（字符串），不是点位 ID。
+  page.setData({ scenerySpotId: '', scenerySpotName: '' });
+  page.onScenerySpotChange({ detail: { value: '0' } });
+  assert.equal(page.data.scenerySpotId, '3');
+  assert.equal(page.data.scenerySpotName, '杜鹃山落羽杉');
+
+  page.setData({ title: '落日', content: '很美', media: [], status: 'idle' });
+  page.onSubmit();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(postedPayload.scenerySpotId, '3');
+  assert.equal(page.data.stampVisible, true);
+  assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
+  // 发布成功提示改为顶部自定义提示条，不应再用原生 toast 盖住盖章弹窗。
+  assert.equal(page.data.successToastVisible, true);
+});
+
+test('event date cannot be in the future and capsule unlock cannot be today or past', () => {
+  const now = Date.parse('2026-12-10T10:00:00');
+  const base = { title: '标题', content: '正文' };
+  // 模型层：今天可选，未来事件日期被拒。
+  assert.equal(model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-10', now })).eventDate, '2026-12-10');
+  assert.throws(() => model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-11', now })), /不能晚于今天/);
+  // 模型层：胶囊开启必须晚于当前时刻，今天/过去被拒。
+  assert.throws(
+    () => model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-10', now })),
+    /晚于现在/
+  );
+  assert.equal(
+    model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-11', now })).unlockAt,
+    '2026-12-11'
+  );
+  // 胶囊不再强制依赖事件日期：只填开启时间也能通过校验。
+  assert.equal(
+    model.validateDraft(Object.assign({}, base, { unlockAt: '2026-12-11', now })).unlockAt,
+    '2026-12-11'
+  );
+  // 日期 picker 只给 yyyy-MM-dd，提交载荷须补齐为后端接受的 yyyy-MM-dd HH:mm:ss。
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11' }, []).unlockAt,
+    '2026-12-11 00:00:00'
+  );
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11 08:30' }, []).unlockAt,
+    '2026-12-11 08:30:00'
+  );
+  assert.equal(
+    model.toPayload({ unlockAt: '2026-12-11T08:30:00' }, []).unlockAt,
+    '2026-12-11T08:30:00'
+  );
+
+  // 页面事件处理：即使 picker 被绕过，也拒绝越界值。
+  const page = mount('pages/publish/index.js', {});
+  page.setData({ maxEventDate: '2026-12-10', minUnlockDate: '2026-12-11' });
+  page.onEventDateChange({ detail: { value: '2026-12-12' } });
+  assert.equal(page.data.eventDate, '');
+  page.onEventDateChange({ detail: { value: '2026-12-09' } });
+  assert.equal(page.data.eventDate, '2026-12-09');
+  page.onUnlockAtChange({ detail: { value: '2026-12-10' } });
+  assert.equal(page.data.unlockAt, '');
+  page.onUnlockAtChange({ detail: { value: '2026-12-12' } });
+  assert.equal(page.data.unlockAt, '2026-12-12');
+});
+
+test('visibility picker maps option index to PUBLIC/CONNECTIONS/PRIVATE', () => {
+  const page = mount('pages/publish/index.js', {});
+  page.onVisibilityChange({ detail: { value: '0' } });
+  assert.equal(page.data.visibility, 'PUBLIC');
+  page.onVisibilityChange({ detail: { value: '1' } });
+  assert.equal(page.data.visibility, 'CONNECTIONS');
+  page.onVisibilityChange({ detail: { value: '2' } });
+  assert.equal(page.data.visibility, 'PRIVATE');
+  // 越界索引回落到第一项。
+  page.onVisibilityChange({ detail: { value: '9' } });
+  assert.equal(page.data.visibility, 'PUBLIC');
+});
+
+test('publish success uses a top toast instead of the native centered toast', () => {
+  const toastCalls = [];
+  const page = mount('pages/publish/index.js', {
+    wx: {
+      showToast: opts => toastCalls.push(opts),
+      setNavigationBarTitle() {},
+      navigateTo() {}
+    }
+  });
+  page.showSuccessToast();
+  assert.equal(page.data.successToastVisible, true);
+  // 不再使用固定在屏幕中央、会遮挡盖章弹窗的原生 toast。
+  assert.equal(toastCalls.length, 0);
+  // 卸载时清理定时器，避免页面销毁后仍触发 setData。
+  page.data.status = 'success';
+  page.onUnload();
+  assert.equal(page.data.successToastVisible, true);
+});
+
+test('campus switch reloads spot options for the selected campus', async () => {
+  const requested = [];
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: ({ campus }) => {
+      requested.push(campus);
+      return Promise.resolve({
+        items: campus === 'LIHU'
+          ? [{ id: '9', name: '丽湖湖畔', campus: 'LIHU' }]
+          : [{ id: '3', name: '杜鹃山落羽杉', campus: 'YUEHAI' }]
+      });
+    },
+    uploadMedia: () => Promise.resolve({ url: 'x' }),
+    createPost: () => Promise.resolve({ id: '1' }),
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({});
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.sceneryCampus, 'YUEHAI');
+  assert.equal(page.data.spotOptions[0].value, '3');
+
+  page.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.sceneryCampus, 'LIHU');
+  assert.deepEqual(requested, ['YUEHAI', 'LIHU']);
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].value, '9');
+});
+
+test('edit mode loads existing scenery spot and keeps it read-only', async () => {
+  let updatedPayload = null;
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '88', title: '旧印记', content: '旧正文', scenerySpotId: '12', scenerySpotName: '文科楼',
+      media: [], tags: []
+    }),
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: () => Promise.resolve([{ id: '12', name: '文科楼', campus: 'YUEHAI' }]),
+    updatePost: (id, payload) => { updatedPayload = payload; return Promise.resolve({ id: '88', scenerySpotId: '12' }); },
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({ id: '88' });
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(page.data.mode, 'edit');
+  assert.equal(page.data.scenerySpotId, '12');
+  assert.equal(page.data.scenerySpotName, '文科楼');
+
+  page.onScenerySpotChange({ detail: { value: '3' } });
+  page.onClearScenerySpot();
+  assert.equal(page.data.scenerySpotId, '12');
+
+  page.setData({ title: '改后的标题', content: '改后的正文', media: [], status: 'idle' });
+  page.onSubmit();
+  await new Promise(resolve => setImmediate(resolve));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(updatedPayload.scenerySpotId, '12');
+});
+
+test('detail page forwards a post with POST_CARD and refPostId', async () => {
+  let sent = null;
+  const api = {
+    openScenerySpot: id => { sent = id; return Promise.resolve(true); },
+    listShareConversations: () => Promise.resolve([
+      { id: '11', title: '小光', type: 'DIRECT' },
+      { id: '22', title: '同频群', type: 'GROUP' }
+    ]),
+    sharePostToConversation: (cid, pid) => { sent = { cid, pid }; return Promise.resolve({}); }
+  };
+  const page = mount('pages/detail/index.js', { api });
+  page._generation = 0;
+  page.postId = '77';
+  page.setData({ post: { id: '77', scenerySpotId: '9', scenerySpotName: '荔湖' } });
+
+  await page.onOpenScenerySpot();
+  assert.equal(sent, '9');
+
+  await page.onShareToChat();
+  // 会话按「好友 / 圈子」分组，默认选中好友分组第一个。
+  assert.equal(page.data.shareConversations.length, 2);
+  assert.equal(page.data.shareFriendOptions.length, 1);
+  assert.equal(page.data.shareCircleOptions.length, 1);
+  assert.equal(page.data.shareTab, 'FRIEND');
+  assert.equal(page.data.shareSelectedId, '11');
+
+  // 切到「圈子」标签，下拉框选项与默认选中项同步。
+  page.onShareTabChange({ currentTarget: { dataset: { tab: 'CIRCLE' } } });
+  assert.equal(page.data.shareTab, 'CIRCLE');
+  assert.equal(page.data.shareOptions[0].id, '22');
+  assert.equal(page.data.shareSelectedId, '22');
+
+  // 下拉框按索引选中并发送。
+  page.onShareConversationChange({ detail: { value: '0' } });
+  await page.onConfirmShare();
+  assert.deepEqual(sent, { cid: '22', pid: '77' });
+  assert.equal(page.data.showShare, false);
+
+  // 兼容旧的按 id 直接转发入口。
+  await page.onPickConversation({ currentTarget: { dataset: { id: '11' } } });
+  assert.deepEqual(sent, { cid: '11', pid: '77' });
+});
+
+test('share dialog keeps legacy conversations without type in the friend group', async () => {
+  const api = {
+    listShareConversations: () => Promise.resolve([{ id: '33', title: '老会话' }]),
+    sharePostToConversation: () => Promise.resolve({})
+  };
+  const page = mount('pages/detail/index.js', { api });
+  page._generation = 0;
+  page.postId = '77';
+  await page.onShareToChat();
+  assert.equal(page.data.shareFriendOptions.length, 1);
+  assert.equal(page.data.shareCircleOptions.length, 0);
+  assert.equal(page.data.shareSelectedId, '33');
+});
+
+function mountMediaPicker() {
+  let definition;
+  const events = [];
+  const rects = [
+    { left: 0, top: 0, right: 100, bottom: 100 },
+    { left: 110, top: 0, right: 210, bottom: 100 },
+    { left: 220, top: 0, right: 320, bottom: 100 }
+  ];
+  const chooseCalls = [];
+  const wx = {
+    vibrateShort() {},
+    chooseMedia(options) {
+      chooseCalls.push(options.count);
+      const files = wx._selection || [{ tempFilePath: 'single.jpg', size: 1024 }];
+      options.success({ tempFiles: files });
+    },
+    createSelectorQuery() {
+      return {
+        in() { return this; },
+        selectAll() { return this; },
+        boundingClientRect(callback) { callback(rects); return this; },
+        exec() {}
+      };
+    }
+  };
+  const context = {
+    require: id => (String(id).indexOf('week2-model') !== -1 ? model : {}),
+    Component: value => { definition = value; },
+    wx, console, Promise
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'components/media-picker/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data));
+  Object.keys(definition.properties || {}).forEach(key => {
+    if (instance.data[key] === undefined) instance.data[key] = definition.properties[key].value;
+  });
+  instance.setData = patch => Object.assign(instance.data, patch);
+  instance.triggerEvent = (name, detail) => events.push({ name, detail });
+  instance.data.multi = true;
+  definition.observers['media, path'].call(instance, [
+    { path: 'a.jpg', type: 'IMAGE' },
+    { path: 'b.jpg', type: 'IMAGE' },
+    { path: 'c.jpg', type: 'IMAGE' }
+  ], '');
+  return { instance, events, wx, chooseCalls };
+}
+
+test('media picker removes a photo with removedPath and reindexes the rest', () => {
+  const { instance, events } = mountMediaPicker();
+  instance.clear({ currentTarget: { dataset: { index: 1 } } });
+  assert.equal(instance.data.items.length, 2);
+  assert.deepEqual(instance.data.items.map(item => item.path), ['a.jpg', 'c.jpg']);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].detail.removedPath, 'b.jpg');
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1]);
+});
+
+test('media picker reorders photos by long press drag and emits only once on release', () => {
+  const { instance, events } = mountMediaPicker();
+  instance.onTouchStart({ touches: [{ clientX: 50, clientY: 50 }] });
+  instance.onLongPress({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(instance.data.draggingIndex, 0);
+  instance.onTouchMove({ touches: [{ clientX: 150, clientY: 50 }] });
+  assert.deepEqual(instance.data.items.map(item => item.path), ['b.jpg', 'a.jpg', 'c.jpg']);
+  assert.equal(events.length, 0);
+  instance.onTouchEnd();
+  assert.equal(instance.data.draggingIndex, -1);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].detail.media.map(item => item.path), ['b.jpg', 'a.jpg', 'c.jpg']);
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1, 2]);
+  instance.preview({ currentTarget: { dataset: { index: 0 } } });
+  assert.equal(events.length, 1);
+});
+
+test('media picker exposes only long press ordering, not arrow buttons', () => {
+  const { instance } = mountMediaPicker();
+  assert.equal(instance.moveUp, undefined);
+  assert.equal(instance.moveDown, undefined);
+  assert.equal(typeof instance.onLongPress, 'function');
+  assert.equal(typeof instance.clear, 'function');
+});
+
+test('media picker selects several images in one choose call', () => {
+  const { instance, events, wx, chooseCalls } = mountMediaPicker();
+  wx._selection = [
+    { tempFilePath: 'd.jpg', size: 1024 },
+    { tempFilePath: 'e.jpg', size: 2048 }
+  ];
+  instance.choose();
+  assert.equal(chooseCalls[0], 6);
+  assert.deepEqual(instance.data.items.map(item => item.path), ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0].detail.media.map(item => item.sortOrder), [0, 1, 2, 3, 4]);
+});
+
+test('media picker rejects a selection above the nine item limit', () => {
+  const { instance, events, wx } = mountMediaPicker();
+  wx._selection = Array.from({ length: 7 }, (_, i) => ({ tempFilePath: `x${i}.jpg`, size: 1024 }));
+  instance.choose();
+  assert.equal(events.length, 1);
+  assert.match(events[0].detail.message, /最多只能选9张/);
+  assert.equal(instance.data.items.length, 3);
+});
+
+test('video size limit matches backend 50MB (not 100MB)', () => {
+  assert.equal(model.LIMITS.videoMb, 50);
+  const { instance, events, wx } = mountMediaPicker();
+  assert.equal(instance.data.videoSizeMb, 50);
+  wx._selection = [
+    { tempFilePath: 'big.mp4', mediaType: 'video', size: 51 * 1024 * 1024 }
+  ];
+  instance.choose();
+  assert.equal(events.length, 1);
+  assert.match(events[0].detail.message, /视频不能超过 50MB/);
+  assert.equal(instance.data.items.length, 3);
+});
+
+test('home resonance keeps the strip and shows empty hint when loading fails', async () => {
+  const page = mount('pages/home/index.js', {
+    api: {
+      loadResonances: () => Promise.reject(new Error('offline')),
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false })
+    }
+  });
+  await page.loadResonances();
+  assert.equal(page.data.resonanceLoaded, true);
+  assert.equal(page.data.resonances.length, 0);
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/home/index.wxml'), 'utf8');
+  assert.match(wxml, /class="resonance-strip"/);
+  assert.match(wxml, /wx:if="{{resonanceLoaded && !resonances.length}}"/);
+  assert.match(wxml, /今天还没有同频的印记哦/);
+  assert.doesNotMatch(wxml, /wx:if="{{resonances.length}}" class="resonance-strip"/);
+});
+
+test('home resonance marks loaded with real data and keeps items', async () => {
+  const page = mount('pages/home/index.js', {
+    api: {
+      loadResonances: () => Promise.resolve([{ id: '1', title: '图书馆', kind: 'LOCATION', label: '图书馆', eventDay: '', count: 3 }]),
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false })
+    }
+  });
+  await page.loadResonances();
+  assert.equal(page.data.resonanceLoaded, true);
+  assert.equal(page.data.resonances.length, 1);
+});
+
+test('post card cover shows at most three images without stretching', () => {
+  let definition;
+  const context = { Component: value => { definition = value; }, Page() {}, wx: {}, console, Promise };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data || {}));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  const derive = patch => definition.properties.post.observer.call(instance, patch);
+
+  const covers = () => Array.prototype.slice.call(instance.data.coverImages);
+  derive({ imageUrls: ['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg'] });
+  assert.equal(covers().length, 3);
+  assert.equal(covers()[2], 'c.jpg');
+  derive({ imageUrls: ['a.jpg', 'b.jpg'] });
+  assert.equal(covers().length, 2);
+  derive({ imageUrl: 'single.jpg' });
+  assert.equal(covers().length, 1);
+  assert.equal(covers()[0], 'single.jpg');
+  derive({ media: [{ type: 'IMAGE', url: 'm1.jpg' }, { type: 'VIDEO', url: 'v.mp4' }, { type: 'IMAGE', url: 'm2.jpg' }] });
+  assert.equal(covers().length, 2);
+  assert.equal(covers()[1], 'm2.jpg');
+
+  // 作者头像兜底：无头像用昵称首字，空昵称回落「光」；WXML 不调用 JS 方法。
+  derive({ author: { nickname: '小光', avatarUrl: '' } });
+  assert.equal(instance.data.avatarInitial, '小');
+  derive({ author: { nickname: '', avatarUrl: 'avatar.png' } });
+  assert.equal(instance.data.avatarInitial, '光');
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
+  assert.match(wxml, /wx:for="{{coverImages}}"/);
+  assert.doesNotMatch(wxml, /src="{{post.imageUrl}}"/);
+  assert.match(wxml, /post-avatar-img/);
+  assert.match(wxml, /post-avatar-fallback/);
+  const style = fs.readFileSync(path.join(__dirname, '..', 'style.wxss'), 'utf8');
+  assert.match(style, /\.post-image\s*\{[^}]*flex:\s*0 0 216rpx[^}]*width:\s*216rpx[^}]*height:\s*168rpx/);
+});
+
+test('post card shows reaction/comment icons, two-line excerpt, reactionCount normalized', () => {
+  const root = path.join(__dirname, '..');
+  // 后端 reactionCount 必须在基础归一化里保留，首页 post-card 才能显示回响数。
+  const postModel = require(path.join(root, 'services/post-model.js'));
+  const post = postModel.normalizePost({ id: '9', title: 't', reactionCount: 12, commentCount: 3 });
+  assert.equal(post.reactionCount, 12);
+  assert.equal(post.commentCount, 3);
+  const zero = postModel.normalizePost({ id: '10', title: 't', reaction_count: -1 });
+  assert.equal(zero.reactionCount, 0);
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
+  assert.match(wxml, /post\.reactionCount/);
+  assert.match(wxml, /post\.commentCount/);
+  // 图标改为爱心（点赞=收藏 FAVORITE）与气泡（留言），均为图片且可点击。
+  assert.match(wxml, /class="act-icon-img"/);
+  assert.match(wxml, /data-action="like"[^>]*catchtap="onAct"/);
+  assert.match(wxml, /data-action="comment"[^>]*catchtap="onAct"/);
+  assert.match(wxml, /src="\{\{liked \? heartFilled : heartOutline\}\}"/);
+  assert.match(wxml, /src="\{\{bubbleIcon\}\}"/);
+  // 浅灰留言框：最多两条，无留言不渲染。
+  assert.match(wxml, /wx:if="\{\{commentPreviews\.length\}\}" class="comment-peek"/);
+  assert.match(wxml, /wx:for="\{\{commentPreviews\}\}"/);
+  assert.doesNotMatch(wxml, /条评论/);
+  const wxss = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxss'), 'utf8');
+  assert.match(wxss, /-webkit-line-clamp:\s*2/);
+  assert.match(wxss, /\.comment-peek\s*\{[^}]*background:\s*#f2f2ec/);
+});
+
+test('post card previews latest two comments and toggles FAVORITE like state', () => {
+  const root = path.join(__dirname, '..');
+  let definition;
+  const context = { Component: value => { definition = value; }, Page() {}, wx: {}, console, Promise };
+  vm.runInNewContext(fs.readFileSync(path.join(root, 'components/post-card/index.js'), 'utf8'), context);
+  const instance = Object.assign({}, definition.methods);
+  instance.data = JSON.parse(JSON.stringify(definition.data || {}));
+  instance.setData = patch => Object.assign(instance.data, patch);
+  const events = [];
+  instance.triggerEvent = (name, detail) => events.push({ name, detail });
+
+  const post = {
+    id: '12',
+    author: { id: '9', nickname: '作者' },
+    reactions: ['FAVORITE', 'WARM'],
+    commentPreviews: [
+      { id: '1', author: { id: '9', nickname: '作者' }, content: '第一条' },
+      { id: '2', author: { id: '3', nickname: '小频' }, content: '第二条' },
+      { id: '3', author: { id: '4', nickname: '阿橙' }, content: '第三条' }
+    ]
+  };
+  instance.data.post = post;
+  definition.properties.post.observer.call(instance, post);
+  assert.equal(instance.data.liked, true);
+  assert.equal(instance.data.commentPreviews.length, 2);
+  assert.equal(instance.data.commentPreviews[0].isAuthor, true);
+  assert.equal(instance.data.commentPreviews[1].isAuthor, false);
+
+  instance.onAct({ currentTarget: { dataset: { action: 'like' } } });
+  instance.onAct({ currentTarget: { dataset: { action: 'comment' } } });
+  assert.deepEqual(events.map(e => ({ name: e.name, id: e.detail.id, active: e.detail.active })), [
+    { name: 'like', id: '12', active: true },
+    { name: 'comment', id: '12', active: undefined }
+  ]);
+
+  // 无留言时不渲染留言框；未收藏时爱心为描边。
+  definition.properties.post.observer.call(instance, { id: '13', author: {}, reactions: [] });
+  assert.equal(instance.data.liked, false);
+  assert.equal(instance.data.commentPreviews.length, 0);
+});
+
+// 回响按钮：active 状态必须由 JS 预计算，WXML 不能用 indexOf（模板不调用 JS 方法）。
+test('reaction active state is precomputed in JS and toggles off on second tap', async () => {
+  let toggles = [];
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '77', title: 't', content: 'c', author: { id: 'u1', nickname: 'n' },
+      createdAt: '', reactions: ['WARM'], media: [], tags: []
+    }),
+    toggleReaction: (pid, type, active) => { toggles.push({ type, active }); return Promise.resolve({}); }
+  };
+  const page = mount('pages/detail/index.js', { api });
+  page._generation = 0;
+  page.postId = '77';
+  await page.load();
+
+  // 只有 WARM 点亮，其余三种白底。
+  const activeOf = () => page.data.reactions.map(r => r.value + ':' + (r.active ? 'on' : 'off')).join(',');
+  assert.equal(activeOf(), 'RESONATE:off,WARM:on,FUNNY:off,CHEER:off');
+
+  await page.onReaction({ currentTarget: { dataset: { type: 'WARM' } } });
+  assert.deepEqual(toggles[toggles.length - 1], { type: 'WARM', active: true });
+  assert.equal(page.data.reactions.find(r => r.value === 'WARM').active, false);
+
+  await page.onReaction({ currentTarget: { dataset: { type: 'RESONATE' } } });
+  assert.deepEqual(toggles[toggles.length - 1], { type: 'RESONATE', active: false });
+  assert.equal(page.data.reactions.find(r => r.value === 'RESONATE').active, true);
+});
+
+test('select dialogs stay native picker; detail hides visibility and reactions use boolean active', () => {
+  const root = path.join(__dirname, '..', '..', '..');
+  for (const page of [
+    'modules/post/pages/publish/index.wxml',
+    'modules/post/pages/detail/index.wxml',
+    'modules/memory/pages/timeline/index.wxml',
+    'modules/scenery/pages/postcard/index.wxml',
+    'modules/search-comment/pages/search/index.wxml',
+    'modules/social/pages/buddy-editor/index.wxml'
+  ]) {
+    const wxml = fs.readFileSync(path.join(root, page), 'utf8');
+    assert.doesNotMatch(wxml, /<tap-picker/, page + ' should use native picker');
+  }
+  const detailWxml = fs.readFileSync(path.join(root, 'modules/post/pages/detail/index.wxml'), 'utf8');
+  assert.doesNotMatch(detailWxml, /可见范围/);
+  assert.doesNotMatch(detailWxml, /indexOf/);
+  assert.match(detailWxml, /item\.active \? 'active'/);
+  const wxss = fs.readFileSync(path.join(root, 'modules/post/pages/detail/index.wxss'), 'utf8');
+  assert.match(wxss, /\.reaction::after\s*\{\s*border:\s*0;/);
+  assert.match(wxss, /\.reaction\s*\{[^}]*background:\s*#ffffff/);
+  assert.match(wxss, /\.reaction\.active\s*\{[^}]*background:\s*#f2e4ad/);
+});
+
+test('all picker display boxes use enlarged font and date bounds stay intact', () => {
+  const root = path.join(__dirname, '..', '..', '..');
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+  // 6 类选择框显示字体统一为 30rpx（比最初大、比上一版 34rpx 小）。
+  const checks = [
+    ['modules/post/pages/publish/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/post/pages/detail/index.wxss', /\.picker-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/memory/pages/timeline/index.wxss', /\.date-chip\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/search-comment/pages/search/index.wxss', /\.filter-value\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/scenery/pages/postcard/index.wxss', /\.spot-picker-name\s*\{[^}]*font-size:\s*30rpx/],
+    ['modules/social/pages/buddy-editor/index.wxss', /picker\s+\.field-input\s*\{[^}]*font-size:\s*30rpx/]
+  ];
+  for (const [file, re] of checks) {
+    assert.match(read(file), re, file + ' picker font should be 30rpx');
+  }
+
+  // 日期边界不因字体改动回退：发布页 picker 仍带 end/start，onLoad 仍注入边界。
+  const publishWxml = read('modules/post/pages/publish/index.wxml');
+  assert.match(publishWxml, /mode="date"[^>]*end="\{\{maxEventDate\}\}"[^>]*onEventDateChange/);
+  assert.match(publishWxml, /mode="date"[^>]*start="\{\{minUnlockDate\}\}"[^>]*onUnlockAtChange/);
+});
+
+test('home loads latest two comments per card, likes via FAVORITE and opens detail at comments', async () => {
+  const toggles = [];
+  const navigated = [];
+  const page = mount('pages/home/index.js', {
+    api: {
+      listFeed: () => Promise.resolve({ items: [], total: 0, page: 1, hasMore: false }),
+      loadResonances: () => Promise.resolve([]),
+      request: (path, method, data) => Promise.resolve({
+        items: [
+          { id: '101', author: { id: '9', nickname: '作者' }, content: '最新' },
+          { id: '102', author: { id: '3', nickname: '小频' }, content: '次新' },
+          { id: '103', author: {}, content: '更早' }
+        ]
+      }),
+      toggleReaction: (id, type, active) => { toggles.push({ id, type, active }); return Promise.resolve({}); },
+      openDetail: id => Promise.resolve(id)
+    },
+    wx: {
+      navigateTo(options) { navigated.push(options.url); options.success(); },
+      showToast() {}
+    }
+  });
+  page._generation = 0;
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page.setData({
+    items: [{ id: '12', reactions: [], commentCount: 3 }]
+  });
+  await page.loadCommentPreviews(page.data.items, page._generation);
+  assert.equal(page.data.items[0].commentPreviews.length, 2);
+  assert.equal(page.data.items[0].commentPreviews[0].content, '最新');
+
+  await page.onLikePost({ detail: { id: '12', active: false } });
+  assert.deepEqual(toggles[0], { id: '12', type: 'FAVORITE', active: false });
+  assert.equal(page.data.items[0].reactions[0], 'FAVORITE');
+
+  await page.onCommentPost({ detail: { id: '12' } });
+  assert.ok(/id=12&focus=comments/.test(navigated[0]));
+
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/home/index.wxml'), 'utf8');
+  assert.match(wxml, /bind:like="onLikePost"/);
+  assert.match(wxml, /bind:comment="onCommentPost"/);
+});
+
+test('detail facts are two-column with bold body; search timeline reuses home post-card', () => {
+  const root = path.join(__dirname, '..', '..', '..');
+  const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+  // 详情页正文突出 + 详情项两列 grid。
+  const detailWxss = read('modules/post/pages/detail/index.wxss');
+  assert.match(detailWxss, /\.detail-paper \.post-content\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(detailWxss, /grid-template-columns:\s*repeat\(2,/);
+  const detailWxml = read('modules/post/pages/detail/index.wxml');
+  assert.match(detailWxml, /class="fact-value"/);
+
+  // 首页共振/tab/工具按钮统一 30rpx。
+  const homeWxss = read('modules/post/pages/home/index.wxss');
+  assert.match(homeWxss, /\.resonance-head\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(homeWxss, /\.feed-tab\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(homeWxss, /\.toolbar \.button\s*\{[^}]*font-size:\s*30rpx/);
+
+  // 发布页标签/心情/地点 chips 与风物校区统一 30rpx。
+  assert.match(read('components/picker.wxss'), /\.picker-chip\s*\{[^}]*font-size:\s*30rpx/);
+  const publishWxss = read('modules/post/pages/publish/index.wxss');
+  assert.match(publishWxss, /\.scenery-campus\s*\{[^}]*font-size:\s*30rpx/);
+  assert.match(publishWxss, /\.polish-hint\s*\{[^}]*font-size:\s*30rpx/);
+
+  // 搜索页时光索引复用首页 post-card 组件与三个事件。
+  const searchWxml = read('modules/search-comment/pages/search/index.wxml');
+  assert.match(searchWxml, /<post-card[^>]*bind:open="onOpenPost"/);
+  assert.match(searchWxml, /bind:like="onLikePost"/);
+  assert.match(searchWxml, /bind:comment="onCommentPost"/);
+  assert.doesNotMatch(searchWxml, /height:\s*310rpx|class="post-image"/);
+  const searchJson = read('modules/search-comment/pages/search/index.json');
+  assert.match(searchJson, /post-card/);
+  const searchJs = read('modules/search-comment/pages/search/index.js');
+  assert.match(searchJs, /week2\.normalizePost/);
+  assert.match(searchJs, /loadCommentPreviews/);
+});
+
+test('publish page loads circles and maps picker index to real circle id', async () => {
+  let circlesCalled = 0;
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => { circlesCalled += 1; return Promise.resolve([
+      { value: '1', label: '校园摄影圈' },
+      { value: '2', label: '编程与软工圈' }
+    ]); },
+    listScenerySpots: () => Promise.resolve([])
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({});
+  // 等待 loadConfig 的 Promise.all 链完成
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(circlesCalled, 1, 'loadCircles must actually be called');
+  // 第 0 项是「不加入圈子」，之后才是真实圈子
+  assert.equal(page.data.circleOptions.length, 3);
+  assert.equal(page.data.circleOptions[0].value, '');
+  assert.equal(page.data.circleOptions[0].label, '不加入圈子');
+  assert.equal(page.data.circleOptions[1].label, '校园摄影圈');
+
+  // 选第 2 项（索引 2）→ circleId 必须是真实 ID '2'
+  page.onCircleChange({ detail: { value: 2 } });
+  assert.equal(page.data.circleId, '2');
+  assert.equal(page.data.circleLabel, '编程与软工圈');
+  assert.equal(page.data.circleIndex, 2);
+
+  // 选回第 0 项 → 清空，可取消
+  page.onCircleChange({ detail: { value: 0 } });
+  assert.equal(page.data.circleId, '');
+  assert.equal(page.data.circleLabel, '');
+});
+
+test('edit mode restores circle selection from saved circleId', async () => {
+  const api = {
+    getPostV2: () => Promise.resolve({
+      id: '88', title: '旧印记', content: '正文', circleId: '2', media: [], tags: []
+    }),
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([
+      { value: '1', label: '校园摄影圈' },
+      { value: '2', label: '编程与软工圈' }
+    ]),
+    listScenerySpots: () => Promise.resolve([])
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({ id: '88' });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(page.data.circleId, '2');
+  // 选项异步加载晚于回填时，circleIndex 仍要反查到索引 2
+  assert.equal(page.data.circleIndex, 2);
+  assert.equal(page.data.circleLabel, '编程与软工圈');
+});

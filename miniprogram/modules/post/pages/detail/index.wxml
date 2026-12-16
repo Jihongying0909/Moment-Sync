@@ -9,6 +9,9 @@
     <view class="eyebrow">拾光同频 / 印记详情</view>
     <view class="detail-title">{{post.title}}</view>
     <view class="detail-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
+    <view wx:if="{{post.scenerySpotId}}" class="scenery-sticker" bindtap="onOpenScenerySpot" aria-label="打开校园风物墙：{{post.scenerySpotName}}">
+      🗺 校园风物 · {{post.scenerySpotName || '查看风物墙'}} <text class="sticker-arrow">→</text>
+    </view>
 
     <view wx:if="{{post.videoUrl}}" class="video-wrap paper">
       <video src="{{post.videoUrl}}" />
@@ -23,12 +26,11 @@
         <text wx:for="{{post.tags}}" wx:key="id" wx:for-item="tag" class="inline-tag"># {{tag.name}}</text>
       </view>
       <view class="detail-facts">
-        <view class="fact"><text class="fact-label">心情</text><text>{{post.mood || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">地点</text><text>{{post.campusLocation || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">事件日期</text><text>{{post.eventDate || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">可见范围</text><text>{{post.visibility === 'PRIVATE' ? '仅自己' : (post.visibility === 'CONNECTIONS' ? '好友/关注者' : '公开')}}</text></view>
-        <view wx:if="{{post.unlockAt}}" class="fact"><text class="fact-label">胶囊开启</text><text>{{post.unlockAt}}</text></view>
-        <view class="fact"><text class="fact-label">留言</text><text>{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
+        <view class="fact"><text class="fact-label">心情</text><text class="fact-value">{{post.mood || '未记录'}}</text></view>
+        <view class="fact"><text class="fact-label">地点</text><text class="fact-value">{{post.campusLocation || '未记录'}}</text></view>
+        <view class="fact"><text class="fact-label">事件日期</text><text class="fact-value">{{post.eventDate || '未记录'}}</text></view>
+        <view class="fact"><text class="fact-label">留言</text><text class="fact-value">{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
+        <view wx:if="{{post.unlockAt}}" class="fact"><text class="fact-label">胶囊开启</text><text class="fact-value">{{post.unlockAt}}</text></view>
       </view>
     </view>
 
@@ -40,20 +42,24 @@
       </view>
       <view class="divider"></view>
       <view class="interaction-title">时光回响</view>
+      <view class="muted reaction-hint">点选回响表达此刻感受，作者会收到通知，也会作为同频推荐的参考；再次点击可取消。</view>
       <view class="reaction-row">
-        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{activeReactions.indexOf(item.value) !== -1 ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
+        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{item.active ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
         <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">收藏</button>
       </view>
     </view>
 
-    <view class="owner-actions" wx:if="{{isMine}}">
-      <button class="button" bindtap="onEdit">编辑</button>
-      <button class="button danger" bindtap="onDelete">删除</button>
+    <view class="detail-actions">
+      <button class="button" bindtap="onShareToChat">转发到聊天</button>
+      <view wx:if="{{isMine}}" class="owner-actions">
+        <button class="button" bindtap="onEdit">编辑</button>
+        <button class="button danger" bindtap="onDelete">删除</button>
+      </view>
+      <view wx:else class="report-link"><button class="link-button" bindtap="onReport">举报此印记</button></view>
     </view>
-    <view wx:else class="report-link"><button class="link-button" bindtap="onReport">举报此印记</button></view>
 
-    <view class="comments-heading">同频留言</view>
-    <comment-panel id="comments" post-id="{{post.id}}" current-user-id="{{currentUserId}}" bind:countchange="onCommentCountChange" bind:report="onReportComment" />
+    <view id="comments-anchor" class="comments-heading">同频留言</view>
+    <comment-panel id="comments" post-id="{{post.id}}" post-author-id="{{post.author.id}}" current-user-id="{{currentUserId}}" bind:countchange="onCommentCountChange" bind:report="onReportComment" />
 
     <view wx:if="{{showReport}}" class="report-mask" bindtap="onReportCancel">
       <view class="paper report-dialog" catchtap="onReportDialogTap">
@@ -63,6 +69,29 @@
           <button class="button" bindtap="onReportCancel">取消</button>
           <button class="button danger" bindtap="onReportSubmit">提交举报</button>
         </view>
+      </view>
+    </view>
+
+    <!-- 第三周：转发印记到聊天会话 -->
+    <view wx:if="{{showShare}}" class="report-mask" bindtap="onCloseShare">
+      <view class="paper share-dialog" catchtap="onShareDialogTap">
+        <view class="report-title">转发印记到聊天</view>
+        <view wx:if="{{shareLoading}}" class="muted">正在读取会话列表…</view>
+        <view wx:if="{{shareError}}" class="muted error">{{shareError}}</view>
+        <block wx:if="{{!shareLoading && !shareError}}">
+          <view class="share-tabs">
+            <button class="chip {{shareTab === 'FRIEND' ? 'selected' : ''}}" data-tab="FRIEND" bindtap="onShareTabChange">好友</button>
+            <button class="chip {{shareTab === 'CIRCLE' ? 'selected' : ''}}" data-tab="CIRCLE" bindtap="onShareTabChange">圈子</button>
+          </view>
+          <view wx:if="{{!shareOptions.length}}" class="muted share-empty">{{shareTab === 'CIRCLE' ? '还没有圈子会话，先去消息页建一个群吧。' : '还没有好友会话，先去消息页发起一个吧。'}}</view>
+          <picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" bindchange="onShareConversationChange">
+            <view class="picker-value share-picker">{{shareSelectedLabel || '请选择会话'}}</view>
+          </picker>
+          <view class="report-actions">
+            <button class="button" bindtap="onCloseShare">取消</button>
+            <button class="button primary" bindtap="onConfirmShare">发送</button>
+          </view>
+        </block>
       </view>
     </view>
   </block>

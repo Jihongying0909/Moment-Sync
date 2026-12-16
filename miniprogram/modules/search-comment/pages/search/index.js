@@ -1,4 +1,5 @@
 const api = require('../../services/client');
+const postApi = require('../../../post/services/client');
 const week2 = require('../../../post/services/week2-model');
 
 const SORTS = [
@@ -95,17 +96,83 @@ Page({
         ? await search(this._query, page, 20)
         : await search(Object.assign({}, this._query, { page, pageSize: 20 }));
       if (generation !== this._generation) return;
-      const items = page === 1 ? result.items : this.data.items.concat(result.items);
+      // 时光索引与首页共用 post-card，先按首页契约归一化再注入卡片。
+      const raw = Array.isArray(result.items) ? result.items : [];
+      const normalize = typeof week2.normalizePost === 'function' ? week2.normalizePost : (item => item);
+      const incoming = raw.map(item => normalize(item) || item);
+      const items = page === 1 ? incoming : this.data.items.concat(incoming);
       // 不依赖后端 hasMore，按已取条数与总数判断，兼容旧接口响应。
       const hasMore = typeof result.hasMore === 'boolean'
         ? result.hasMore
         : items.length < Number(result.total || 0);
       this.setData({ items, total: result.total, page, hasMore, searched: true });
+      this.loadCommentPreviews(items, generation);
     } catch (error) {
       if (generation === this._generation) this.setData({ error: error.message });
     } finally {
       if (generation === this._generation) this.setData({ loading: false });
     }
+  },
+  // 为时光索引卡片加载最新两条留言；单条失败不影响其余卡片。
+  loadCommentPreviews(items, generation) {
+    const source = Array.isArray(items) ? items : [];
+    const request = typeof api.request === 'function' ? api.request : null;
+    const ids = source.map(item => item && item.id).filter(Boolean);
+    if (!request || !ids.length) return Promise.resolve();
+    return Promise.all(ids.map(id =>
+      request('/posts/' + id + '/comments', 'GET', { page: 1, pageSize: 2 })
+        .then(result => {
+          const comments = result && Array.isArray(result.items) ? result.items : [];
+          return { id: String(id), comments: comments.slice(0, 2).map(item => ({
+            id: String(item.id || ''), author: item.author || {}, content: item.content || ''
+          })) };
+        }).catch(() => ({ id: String(id), comments: [] }))
+    )).then(previews => {
+      if (generation !== this._generation) return;
+      const byId = {};
+      previews.forEach(entry => { byId[entry.id] = entry.comments; });
+      const patch = {};
+      source.forEach((item, index) => {
+        const comments = item && byId[String(item.id)];
+        if (comments && comments.length) patch['items[' + index + '].commentPreviews'] = comments;
+      });
+      if (Object.keys(patch).length) this.setData(patch);
+    });
+  },
+  // 卡片爱心=点赞（收藏 FAVORITE），与首页一致。
+  onLikePost(event) {
+    const source = event.detail || {};
+    const id = String(source.id || '');
+    const active = source.active === true;
+    if (!id || typeof postApi.toggleReaction !== 'function') return;
+    const index = this.data.items.findIndex(item => String(item.id) === id);
+    if (index < 0) return;
+    return postApi.toggleReaction(id, 'FAVORITE', active).then(() => {
+      let reactions = (this.data.items[index].reactions || []).slice();
+      if (active) reactions = reactions.filter(item => item !== 'FAVORITE');
+      else if (reactions.indexOf('FAVORITE') === -1) reactions.push('FAVORITE');
+      const patch = {};
+      patch['items[' + index + '].reactions'] = reactions;
+      this.setData(patch);
+      wx.showToast({ title: active ? '已取消点赞' : '已点赞', icon: 'none' });
+    }).catch(error => wx.showToast({ title: error.message, icon: 'none' }));
+  },
+  // 卡片气泡=留言，进详情并定位留言区。
+  onCommentPost(event) {
+    const id = String((event.detail || {}).id || '');
+    if (!id) return;
+    const url = '/modules/post/pages/detail/index?id=' + encodeURIComponent(id) + '&focus=comments';
+    return new Promise(resolve => {
+      wx.navigateTo({ url, success: () => resolve(true), fail: () => {
+        Promise.resolve().then(() => api.openPost(id)).then(resolve).catch(() => resolve(false));
+      } });
+    });
+  },
+  onOpenPost(event) {
+    const id = String((event.detail || {}).id || '');
+    if (!id) return;
+    Promise.resolve().then(() => api.openPost(id))
+      .catch(error => wx.showToast({ title: error.message, icon: 'none' }));
   },
   onMore() {
     if (!this.data.loading && this.data.hasMore) return this.fetchPage(this.data.page + 1, this._generation);

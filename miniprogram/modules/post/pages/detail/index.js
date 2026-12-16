@@ -9,12 +9,26 @@ var REACTIONS = [
   { value: 'CHEER', label: '加油' }
 ];
 
+// WXML 模板不能调用 JS 方法（如 indexOf），因此把每种回响的点亮状态
+// 预计算成 reactions[].active 布尔字段，模板只做简单布尔判断。
+function withReactionActive(activeList) {
+  var active = Array.isArray(activeList) ? activeList : [];
+  return REACTIONS.map(function (item) {
+    return { value: item.value, label: item.label, active: active.indexOf(item.value) !== -1 };
+  });
+}
+
 Page({
   data: {
     post: null, loading: true, error: '', commentCount: null,
-    reactions: REACTIONS,
+    reactions: withReactionActive([]),
     myRating: 0, activeReactions: [], favorited: false,
-    isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST'
+    isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST',
+    // 第三周：风物回链与转发到聊天
+    showShare: false, shareConversations: [], shareLoading: false, shareError: '',
+    // 转发目标按「好友 / 圈子」分类，用下拉框选择。
+    shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
+    shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
   },
 
   onLoad: function (options) {
@@ -25,6 +39,7 @@ Page({
       this.setData({ loading: false, error: error.message });
       return;
     }
+    this.focusComments = options && options.focus === 'comments';
     this.load();
   },
 
@@ -51,9 +66,17 @@ Page({
         loading: false,
         myRating: post.myRating || 0,
         activeReactions: post.reactions || [],
+        reactions: withReactionActive(post.reactions || []),
         favorited: (post.reactions || []).indexOf('FAVORITE') !== -1,
         isMine: !!(currentUser && post.author && post.author.id === currentUser)
       });
+      // 首页卡片气泡跳转：加载完成后滚动到留言区。
+      if (self.focusComments) {
+        self.focusComments = false;
+        if (typeof wx.pageScrollTo === 'function') {
+          wx.pageScrollTo({ selector: '#comments-anchor', duration: 300, offset: -20, fail: function () {} });
+        }
+      }
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message, loading: false });
     });
@@ -110,7 +133,7 @@ Page({
       var list = self.data.activeReactions.slice();
       if (active) list = list.filter(function (item) { return item !== type; });
       else list.push(type);
-      self.setData({ activeReactions: list });
+      self.setData({ activeReactions: list, reactions: withReactionActive(list) });
     }).catch(function (error) {
       wx.showToast({ title: error.message, icon: 'none' });
     });
@@ -184,6 +207,115 @@ Page({
           wx.showToast({ title: error.message, icon: 'none' });
         });
       }
+    });
+  },
+
+  // 第三周：印记关联风物时，点手账贴纸跳转共享风物墙。
+  onOpenScenerySpot: function () {
+    var post = this.data.post || {};
+    var spotId = String(post.scenerySpotId || '');
+    if (!/^[1-9]\d*$/.test(spotId)) return Promise.resolve(false);
+    return Promise.resolve().then(function () { return api.openScenerySpot(spotId); })
+      .catch(function (error) {
+        wx.showToast({ title: error.message || '打开风物墙失败', icon: 'none' });
+        return false;
+      });
+  },
+
+  // 第三周：转发印记到聊天（后端 POST_CARD + refPostId）。
+  // 会话按「好友(DIRECT) / 圈子(GROUP)」分成两组，弹窗内用下拉框选择。
+  onShareToChat: function () {
+    var self = this;
+    this.setData({
+      showShare: true, shareError: '', shareConversations: [], shareLoading: true,
+      shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
+      shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
+    });
+    var generation = this._generation;
+    return api.listShareConversations().then(function (list) {
+      if (generation !== self._generation) return;
+      var conversations = list || [];
+      var friends = [], circles = [];
+      conversations.forEach(function (item) {
+        var option = { id: String(item.id || ''), title: String(item.title || '聊天会话') };
+        if (String(item.type || 'DIRECT').toUpperCase() === 'GROUP') circles.push(option);
+        else friends.push(option);
+      });
+      self.setData({
+        shareConversations: conversations,
+        shareFriendOptions: friends,
+        shareCircleOptions: circles,
+        shareOptions: friends,
+        shareIndex: 0,
+        shareSelectedId: friends.length ? friends[0].id : '',
+        shareSelectedLabel: friends.length ? friends[0].title : '',
+        shareLoading: false
+      });
+    }).catch(function (error) {
+      self.setData({ shareLoading: false, shareError: error.message || '会话列表加载失败' });
+    });
+  },
+
+  // 切换「好友 / 圈子」标签，同步下拉框选项与默认选中项。
+  onShareTabChange: function (event) {
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var tab = String((target.dataset || {}).tab || 'FRIEND').toUpperCase() === 'CIRCLE' ? 'CIRCLE' : 'FRIEND';
+    var options = tab === 'CIRCLE' ? this.data.shareCircleOptions : this.data.shareFriendOptions;
+    this.setData({
+      shareTab: tab,
+      shareOptions: options,
+      shareIndex: 0,
+      shareSelectedId: options.length ? options[0].id : '',
+      shareSelectedLabel: options.length ? options[0].title : ''
+    });
+  },
+
+  // 下拉框选中会话：event.detail.value 是选项索引。
+  onShareConversationChange: function (event) {
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var options = this.data.shareOptions || [];
+    if (!options.length) return;
+    if (index < 0 || index >= options.length) index = 0;
+    var selected = options[index];
+    this.setData({
+      shareIndex: index,
+      shareSelectedId: selected.id,
+      shareSelectedLabel: selected.title
+    });
+  },
+
+  onCloseShare: function () {
+    this.setData({ showShare: false });
+  },
+
+  onShareDialogTap: function () {},
+
+  // 保留旧的按 id 直接转发入口（兼容既有调用与测试）。
+  onPickConversation: function (event) {
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var conversationId = String((target.dataset || {}).id || '');
+    if (!/^[1-9]\d*$/.test(conversationId)) return;
+    return this.sendPostCard(conversationId);
+  },
+
+  // 下拉框选中后点「发送」转发。
+  onConfirmShare: function () {
+    var conversationId = String(this.data.shareSelectedId || '');
+    if (!/^[1-9]\d*$/.test(conversationId)) {
+      wx.showToast({ title: '请先选择一个会话', icon: 'none' });
+      return;
+    }
+    return this.sendPostCard(conversationId);
+  },
+
+  sendPostCard: function (conversationId) {
+    var self = this;
+    return api.sharePostToConversation(conversationId, this.postId).then(function () {
+      self.setData({ showShare: false });
+      wx.showToast({ title: '已转发到聊天', icon: 'success' });
+    }).catch(function (error) {
+      self.setData({ shareError: error.message || '转发失败，请重试' });
+      wx.showToast({ title: error.message || '转发失败', icon: 'none' });
     });
   },
 

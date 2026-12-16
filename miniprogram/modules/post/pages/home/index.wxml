@@ -12,11 +12,12 @@
     <search-entry url="/modules/search-comment/pages/search/index" />
   </view>
 
-  <view wx:if="{{resonances.length}}" class="resonance-strip">
+  <view class="resonance-strip">
     <view class="resonance-head">✦ 时光共振 · 此刻同频</view>
     <button wx:for="{{resonances}}" wx:key="id" class="resonance-item" data-index="{{index}}" bindtap="onResonance" aria-label="查看共振：{{item.title}}">
       {{item.title}} · {{item.eventDay}}<text class="muted"> · {{item.count}} 条</text>
     </button>
+    <view wx:if="{{resonanceLoaded && !resonances.length}}" class="resonance-empty">今天还没有同频的印记哦</view>
   </view>
 
   <view class="feed-tabs">
@@ -45,7 +46,7 @@
     <view class="state-action"><button class="button primary" bindtap="onOpenPublish">写下第一条</button></view>
   </view>
 
-  <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" />
+  <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" bind:like="onLikePost" bind:comment="onCommentPost" />
 
   <button wx:if="{{hasMore && !error}}" class="button more" disabled="{{loading}}" loading="{{loading}}" bindtap="onMore">{{loading ? '翻页中…' : '再翻一页'}}</button>
   <view wx:if="{{loaded && total > 0 && !hasMore && !loading}}" class="end-note">— 这一页时光，已翻到底 —</view>

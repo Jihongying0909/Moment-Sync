@@ -6,7 +6,7 @@ var base = require('./post-model');
 var LIMITS = {
   imageCount: 9,
   imageMb: 10,
-  videoMb: 100,
+  videoMb: 50,
   ratingMin: 1,
   ratingMax: 5,
   reportReason: 200
@@ -83,6 +83,26 @@ function normalizeDate(value) {
   return raw;
 }
 
+// 后端 Inputs.time 要求 yyyy-MM-dd HH:mm[:ss]；日期 picker 只返回 yyyy-MM-dd。
+// 提交前补齐为当天 00:00:00，避免「时间格式无效」。已是完整时间的保持原样。
+function fullUnlockTime(value) {
+  var raw = text(value);
+  if (!raw) return '';
+  var normalized = raw.replace('T', ' ');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return normalized + ' 00:00:00';
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(normalized)) return normalized + ':00';
+  return raw;
+}
+
+// 把时间戳格式化为本地 YYYY-MM-DD，用于「事件日期不能晚于今天」校验。
+function localDateStamp(now) {
+  var d = now instanceof Date ? now : new Date(typeof now === 'number' ? now : Date.now());
+  var y = d.getFullYear();
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
 // 时光胶囊开启时间必须晚于当前时刻，未到期由后端严格锁内容。
 function normalizeUnlockAt(value, now, existing) {
   var raw = text(value);
@@ -145,10 +165,17 @@ function validateDraft(draft) {
   if (videos.length > 1) throw failure('每条印记最多上传 1 个视频', 40001);
 
   var eventDate = normalizeDate(firstValue(source.eventDate, source.event_date));
+  // 事件发生日期不允许晚于今天（防草稿/脚本绕过 picker 的前端限制）。
+  if (eventDate && eventDate > localDateStamp(source.now)) {
+    throw failure('事件发生日期不能晚于今天', 40001);
+  }
   var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
-  if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
 
   var circleId = idString(source.circleId);
+  var requestedSpot = firstValue(source.scenerySpotId, source.spotId);
+  var spotId = scenerySpotId(requestedSpot);
+  // 第三周：空串表示不关联；非空但不是正整数 ID 时提前拦截，避免后端 400 后才报错。
+  if (text(requestedSpot) && !spotId) throw failure('风物点位 ID 无效', 40001);
   return {
     title: validated.title,
     content: validated.content,
@@ -159,7 +186,8 @@ function validateDraft(draft) {
     eventDate: eventDate,
     visibility: visibility(source.visibility),
     circleId: circleId,
-    unlockAt: unlockAt
+    unlockAt: unlockAt,
+    scenerySpotId: spotId
   };
 }
 
@@ -196,13 +224,52 @@ function toPayload(draft, uploadedUrls) {
   if (draft.campusLocation) payload.campusLocation = draft.campusLocation;
   if (draft.eventDate) payload.eventDate = draft.eventDate;
   if (draft.circleId) payload.circleId = draft.circleId;
-  if (draft.unlockAt) payload.unlockAt = draft.unlockAt;
+  if (draft.unlockAt) payload.unlockAt = fullUnlockTime(draft.unlockAt);
+  var spotId = scenerySpotId(firstValue(draft.scenerySpotId, draft.spotId));
+  if (spotId) payload.scenerySpotId = spotId;
   return payload;
+}
+
+// 第三周：发帖关联风物点位后，详情/列表需要回链风物墙。ID 保持 BIGINT 字符串。
+function scenerySpotId(value) {
+  return idString(firstValue(value, (rawSpot(value) || {}).spotId));
+}
+
+function rawSpot(value) {
+  return value && typeof value === 'object' ? value : null;
+}
+
+// 第三周：兼容手册 newlyUnlockedStamp 与分工文档 newlyUnlockedSpot 两种命名。
+function normalizeUnlockedStamp(raw) {
+  var source = rawSpot(raw);
+  if (!source) return null;
+  var spotId = idString(firstValue(source.spotId, source.spot_id, source.id));
+  if (!spotId) return null;
+  return {
+    spotId: spotId,
+    spotName: text(firstValue(source.spotName, source.spot_name, source.name)) || '深大风物',
+    stampLabel: text(firstValue(source.stampLabel, source.stamp_label)) || '荔园',
+    stampedAt: text(firstValue(source.stampedAt, source.stamped_at))
+  };
+}
+
+function unlockedStampFromResult(result) {
+  var source = rawSpot(result);
+  if (!source) return null;
+  return normalizeUnlockedStamp(firstValue(
+    source.newlyUnlockedStamp,
+    source.newly_unlocked_stamp,
+    source.newlyUnlockedSpot,
+    source.newly_unlocked_spot
+  ));
 }
 
 function normalizePost(raw) {
   var post = base.normalizePost(raw) || {};
   if (!post.id) return null;
+  var source = rawSpot(raw) || {};
+  post.scenerySpotId = scenerySpotId(firstValue(source.scenerySpotId, source.scenery_spot_id, source.spotId));
+  post.scenerySpotName = text(firstValue(source.scenerySpotName, source.scenery_spot_name));
   post.media = normalizeMediaForPost(raw);
   post.imageUrls = post.media.filter(function (item) { return item.type === 'IMAGE'; })
     .map(function (item) { return item.url; });
@@ -364,6 +431,9 @@ module.exports = {
   normalizeMediaForPost: normalizeMediaForPost,
   validateDraft: validateDraft,
   toPayload: toPayload,
+  scenerySpotId: scenerySpotId,
+  normalizeUnlockedStamp: normalizeUnlockedStamp,
+  unlockedStampFromResult: unlockedStampFromResult,
   normalizePost: normalizePost,
   normalizeResonances: normalizeResonances,
   buildFeedQuery: buildFeedQuery,

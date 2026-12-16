@@ -14,11 +14,40 @@
   background: #dce7cf; border-radius: 10rpx; font-size: 25rpx;
 }
 .comment { padding: 26rpx 0; border-top: 2rpx dashed #d4d8c8; }
-.comment-head { display: flex; align-items: center; justify-content: space-between; }
-.comment-tools { display: flex; gap: 12rpx; }
+.comment-head { display: flex; align-items: flex-start; gap: 16rpx; }
+.comment-tools { display: flex; gap: 12rpx; margin-top: 10rpx; }
 .comment-tools .link-button { padding: 4rpx 10rpx; font-size: 23rpx; }
 .author { font-size: 27rpx; color: #536c46; font-weight: 600; }
 .reply-to { margin-top: 8rpx; font-size: 23rpx; color: #8b8c80; }
 .comment-text { margin: 12rpx 0; font-size: 29rpx; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-time { font-size: 22rpx; color: #858675; }
 .more { display: block; margin: auto; }
+
+/* v3 结构：头像 + 昵称/时间 + 快捷气泡；皮肤沿用原手账配色 */
+.avatar {
+  flex: 0 0 60rpx; width: 60rpx; height: 60rpx; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  background: #dce7cf; color: #506346; font-size: 28rpx; font-weight: 700;
+}
+.avatar.fallback { background: #f2df96; color: #7a6424; }
+.avatar-img { width: 100%; height: 100%; display: block; }
+.avatar-sm { flex-basis: 48rpx; width: 48rpx; height: 48rpx; font-size: 22rpx; }
+.head-meta { flex: 1; min-width: 0; padding-top: 2rpx; }
+.author-line { display: flex; align-items: center; gap: 12rpx; }
+.author-tag {
+  background: #f2df96; color: #7a6424; border-radius: 8rpx;
+  padding: 0 12rpx; font-size: 20rpx; font-weight: 700;
+}
+.quick-acts { display: flex; align-items: center; padding-top: 4rpx; }
+.quick-act { padding: 8rpx; margin: -8rpx; }
+.quick-icon { width: 38rpx; height: 38rpx; display: block; }
+.comment-text-tap { margin-left: 76rpx; }
+.comment-text-tap:active { opacity: 0.7; }
+.replybox {
+  margin: 14rpx 0 0 76rpx; padding: 18rpx 20rpx;
+  background: #f2f2ec; border-radius: 14rpx;
+}
+.replybox-tap:active { opacity: 0.85; }
+.reply-head { display: flex; align-items: center; gap: 10rpx; }
+.reply-head .time { margin-left: auto; }
+.reply-text { margin: 10rpx 0 0 58rpx; font-size: 28rpx; line-height: 1.7; color: #302d28; }
