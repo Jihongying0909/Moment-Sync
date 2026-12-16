@@ -14,7 +14,19 @@ opts=(--defaults-file="$MYSQL_CNF" --default-character-set=utf8mb4)
 sql() { mysql "${opts[@]}" --batch --skip-column-names --database="$DB_NAME" "$@"; }
 # seed.sql 的 USE 在第一行，schema.sql 的 USE 在建库语句之后。
 body() { awk '/^USE moment_sync;$/ {selected=1; next} selected' "$1"; }
+# 演示库的表名必须和当前 schema 一致。仅比较数量无法发现错库或表被替换。
+expected=$(awk '/^CREATE TABLE IF NOT EXISTS / {gsub(/`/, "", $6); print $6}' "$here/../schema.sql" | LC_ALL=C sort)
+verify_tables() {
+  local actual
+  actual=$(sql -e "SELECT IF(engine='InnoDB', table_name, CONCAT('unsupported:', table_name))
+                  FROM information_schema.tables WHERE table_schema=DATABASE()" | LC_ALL=C sort)
+  if [[ -z $expected || "$actual" != "$expected" ]]; then
+    echo '所选库的 InnoDB 表与 schema.sql 不一致，请核对实例、库名、表结构和读取权限' >&2
+    exit 1
+  fi
+}
 check() {
+  verify_tables
   sql < "$here/check.sql" | awk -v mode="$1" '
     {print}
     $1=="FAIL" || ($1=="WAIT" && mode=="check") {bad=1}
@@ -44,6 +56,7 @@ case "${1:-}" in
     : "${BACKUP_DIR:?请指定仓库外已存在的私有目录}"
     dest=$(cd "$BACKUP_DIR" && pwd -P)
     case "$dest/" in "$root/"*) echo '备份须放在仓库外' >&2; exit 2;; esac
+    verify_tables
     objects=$(sql -e 'SELECT
       (SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema=DATABASE()) +
       (SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema=DATABASE()) +
@@ -52,9 +65,11 @@ case "${1:-}" in
     out=$(mktemp -d "$dest/$DB_NAME-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")
     # 不使用 --databases，不把 CREATE DATABASE 或 USE 写进备份，便于异库恢复验证。
     mysqldump "${opts[@]}" --single-transaction --quick --no-tablespaces --set-gtid-purged=OFF \
-      --hex-blob --skip-add-drop-table --skip-triggers "$DB_NAME" | gzip > "$out/data.sql.gz.part"
+      --hex-blob --quote-names --skip-add-drop-table --skip-triggers "$DB_NAME" | gzip > "$out/data.sql.gz.part"
     cd "$out"
-    gzip -t data.sql.gz.part
+    # 同时检查压缩流和实际导出的建表语句，避免部分备份被标记为成功。
+    dumped=$(gzip -dc data.sql.gz.part | awk -F'`' '/^CREATE TABLE `/ {print $2}' | LC_ALL=C sort)
+    [[ "$dumped" == "$expected" ]] || { echo '备份文件中的表清单不完整' >&2; exit 1; }
     mv data.sql.gz.part data.sql.gz
     shasum -a 256 data.sql.gz > SHA256SUMS
     echo "$out"
