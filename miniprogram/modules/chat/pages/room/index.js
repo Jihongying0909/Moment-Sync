@@ -4,6 +4,8 @@
 // 3. 发送优先走 WebSocket（sendChatMessage），未连接时自动降级为 HTTP 兜底；
 // 4. 历史分页、BIGINT 排序、断线重连补拉与已读上报沿用既有约定，避免回归；
 // 5. 第三周 POSTCARD 按手册 3.2 节解析 content JSON，支持预览、保存相册与跳转风物墙。
+// 6. 第四周界面优化：真实头像、逐条发送状态（发送中 / 已送达 / 失败可重试）、
+//    输入栏键盘避让、小屏适配、更克制的连接状态提示，以及输入框一行到三行自适应。
 
 const { getServices } = require('../../../../app');
 
@@ -33,6 +35,26 @@ function stringValue(value) {
   return String(value === undefined || value === null ? '' : value);
 }
 
+// 真实消息 ID 才是 BIGINT 字符串；本地占位 ID 只用于逐条发送状态，不能作为已读游标。
+function isRealMessageId(value) {
+  return /^[1-9]\d*$/.test(stringValue(value));
+}
+
+function formatNowForChat() {
+  const date = new Date();
+  const pad = (n) => `0${n}`.slice(-2);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} `
+    + `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
+function normalizeMemberList(payload) {
+  if (Array.isArray(payload)) return payload;
+  if (payload && Array.isArray(payload.items)) return payload.items;
+  if (payload && Array.isArray(payload.members)) return payload.members;
+  if (payload && Array.isArray(payload.list)) return payload.list;
+  return [];
+}
+
 // 明信片 content 是 JSON 字符串，严格按手册 3.2 节字段读取，ID 一律保持字符串。
 function parsePostcardContent(content) {
   if (content && typeof content === 'object' && !Array.isArray(content)) return content;
@@ -51,16 +73,27 @@ function postcardCampusLabel(campus) {
 }
 
 // 把后端消息补成可直接渲染的字段，主键与排序字段保持原样不做数字转换。
-function decorateChatMessage(message, myId, resolveAsset) {
+// avatarOptions 提供本人 / 对方 / 群成员头像映射，取不到时由 WXML 回退默认图。
+function decorateChatMessage(message, myId, resolveAsset, avatarOptions = {}) {
   const source = message && typeof message === 'object' ? message : {};
   const messageType = stringValue(source.messageType || source.message_type || 'TEXT').toUpperCase();
   const postCard = source.postCard && typeof source.postCard === 'object' ? source.postCard : null;
   const postcard = messageType === 'POSTCARD' ? parsePostcardContent(source.content) : null;
-  const isSelf = myId !== '' && stringValue(source.senderId || '') === String(myId);
+  const senderId = stringValue(source.senderId || source.sender_id || '');
+  const isSelf = myId !== '' && senderId === String(myId);
   const fallbackCardText = stringValue(source.content || '帖子暂不可用');
   const resolve = typeof resolveAsset === 'function'
     ? resolveAsset
     : (value) => stringValue(value);
+  const memberAvatars = avatarOptions.memberAvatars && typeof avatarOptions.memberAvatars === 'object'
+    ? avatarOptions.memberAvatars : {};
+  let rawAvatar = '';
+  if (isSelf) {
+    rawAvatar = stringValue(avatarOptions.myAvatar || source.senderAvatar || source.avatarUrl || '');
+  } else {
+    rawAvatar = stringValue(memberAvatars[senderId] || source.senderAvatar || source.avatarUrl || '');
+    if (!rawAvatar && !avatarOptions.isGroup) rawAvatar = stringValue(avatarOptions.peerAvatar || '');
+  }
   return Object.assign({}, source, {
     messageType,
     isSelf,
@@ -81,7 +114,11 @@ function decorateChatMessage(message, myId, resolveAsset) {
     postcardBlessing: postcard ? stringValue(postcard.blessingText) : '',
     postcardStampLabel: postcard ? stringValue(postcard.stampLabel) || '荔园' : '',
     postcardSentDate: postcard ? stringValue(postcard.sentDate) : '',
-    timeText: formatChatTime(source.createdAt || source.created_at)
+    timeText: formatChatTime(source.createdAt || source.created_at),
+    avatarUrl: rawAvatar ? resolve(rawAvatar) : '',
+    sendState: stringValue(source.sendState || ''),
+    localKey: stringValue(source.localKey || ''),
+    failedTip: stringValue(source.failedTip || '')
   });
 }
 
@@ -143,9 +180,13 @@ Page({
     groupName: '',
     peerName: '',
     ownerId: '',
+    myAvatar: '',
+    peerAvatar: '',
+    memberAvatars: {},
     messages: [],
     sending: false,
     inputText: '',
+    inputHeight: 72,
     status: 'connecting',
     myId: '',
     scrollIntoView: ''
@@ -155,6 +196,11 @@ Page({
   statusListener: null,
   historyRequestId: 0,
   latestHistoryId: '',
+  pendingSeq: 0,
+  pendingByRequest: {},
+  pendingPayloads: {},
+  pendingTimers: {},
+  membersLoaded: false,
 
   // 统一在这里做渲染字段补全，并按需把站内图片路径解析成可访问地址。
   decorateChatMessage(message) {
@@ -167,7 +213,13 @@ Page({
       }
       return raw;
     };
-    return decorateChatMessage(message, this.data.myId, resolveAsset);
+    const avatarOptions = {
+      myAvatar: this.data.myAvatar,
+      peerAvatar: this.data.peerAvatar,
+      memberAvatars: this.data.memberAvatars,
+      isGroup: this.data.isGroup
+    };
+    return decorateChatMessage(message, this.data.myId, resolveAsset, avatarOptions);
   },
 
   onLoad(options) {
@@ -188,8 +240,10 @@ Page({
       isGroup,
       groupName: isGroup ? safeDecode(opts.name) : '',
       peerName: !isGroup ? safeDecode(opts.name || opts.peerName) : '',
+      peerAvatar: !isGroup ? safeDecode(opts.peerAvatar) : '',
       ownerId: String(opts.ownerId || ''),
-      myId: String(user.id === undefined || user.id === null ? '' : user.id)
+      myId: String(user.id === undefined || user.id === null ? '' : user.id),
+      myAvatar: stringValue(user.avatarUrl || user.avatar_url || '')
     });
 
     this.initWebSocket();
@@ -200,6 +254,39 @@ Page({
     this.historyRequestId++;
     if (this.wsListener) this.wsListener();
     if (this.statusListener) this.statusListener();
+    Object.keys(this.pendingTimers).forEach((key) => clearTimeout(this.pendingTimers[key]));
+    this.pendingTimers = {};
+  },
+
+  // 名册接口单聊、群聊都可读；用发送者 ID 映射真实头像，避免每条消息写死默认图。
+  loadMemberAvatars() {
+    const { http, scenery } = getServices();
+    if (!http || typeof http.request !== 'function') return Promise.resolve();
+    return http.request({
+      path: `/chats/conversations/${this.data.conversationId}/members`,
+      method: 'GET'
+    }).then((res) => {
+      const base = scenery && typeof scenery.getApiBaseUrl === 'function' ? scenery.getApiBaseUrl() : '';
+      const resolve = (url) => (scenery && typeof scenery.resolveAssetUrl === 'function'
+        ? scenery.resolveAssetUrl(stringValue(url), base)
+        : stringValue(url));
+      const map = {};
+      normalizeMemberList(res).forEach((member) => {
+        if (!member || typeof member !== 'object') return;
+        const user = member.user && typeof member.user === 'object' ? member.user : member;
+        const id = stringValue(user.id || member.userId || '');
+        const avatar = stringValue(user.avatarUrl || user.avatar_url || member.avatarUrl || '');
+        if (id && avatar) map[id] = resolve(avatar);
+      });
+      this.setData({ memberAvatars: map }, () => this.repaintMessages());
+    }).catch(() => {});
+  },
+
+  // 头像异步到达后只重算渲染字段，不动消息顺序与本地发送状态。
+  repaintMessages() {
+    this.setData({
+      messages: this.data.messages.map(message => this.decorateChatMessage(message))
+    });
   },
 
   async loadHistory() {
@@ -231,6 +318,11 @@ Page({
       this.setData({ messages }, () => {
         this.markAsRead();
         this.scrollToBottom();
+        // 头像名册不影响消息链路，首屏加载完再取，避免占用历史分页请求顺序。
+        if (!this.membersLoaded) {
+          this.membersLoaded = true;
+          setTimeout(() => this.loadMemberAvatars(), 0);
+        }
       });
     } catch (err) {
       if (requestId !== this.historyRequestId) return;
@@ -257,8 +349,24 @@ Page({
       // ACK 是发送者的回执，MESSAGE 是投递帧；两者按消息 ID 去重，避免同一条消息插入两次。
       if (frame.type === 'MESSAGE' || frame.type === 'ACK') {
         const data = frame.data;
+        const requestId = stringValue(frame.requestId || (data && data.requestId));
+        // ACK 靠 requestId 认领本地占位消息，不依赖回执里是否带会话号。
+        if (frame.type === 'ACK' && requestId && this.pendingByRequest[requestId]) {
+          this.settlePending(requestId, data);
+          return;
+        }
         if (data && String(data.conversationId) === String(this.data.conversationId)) {
-          this.appendMessage(data);
+          const localKey = this.matchPendingByMessage(data);
+          if (localKey) {
+            this.settlePendingByLocalKey(localKey, data);
+          } else {
+            this.appendMessage(data);
+          }
+        }
+      } else if (frame.type === 'ERROR') {
+        const requestId = stringValue(frame.requestId || (frame.data && frame.data.requestId));
+        if (requestId && this.pendingByRequest[requestId]) {
+          this.failPending(requestId, '发送失败，请重试');
         }
       } else if (frame.type === 'AUTH_OK') {
         this.markAsRead();
@@ -285,14 +393,35 @@ Page({
     this.setData({ inputText: e.detail.value });
   },
 
-  // 统一发送出口：优先 WebSocket 实时发送，未连接时退回 HTTP 兜底。
+  // 输入行高随内容增长：默认一行、最多三行；超过三行高度固定，由 textarea 自身内部滚动查看上下文。
+  // lineCount 由 textarea 按实际渲染宽度计算，自动换行与手动换行都算，比按字数估算准确。
+  onInputLineChange(e) {
+    const detail = e && e.detail ? e.detail : {};
+    const rawLineCount = Math.max(1, Number(detail.lineCount) || 1);
+    const lineCount = Math.min(3, rawLineCount);
+    const inputHeight = 32 + lineCount * 40;
+    if (inputHeight !== this.data.inputHeight) {
+      this.setData({ inputHeight });
+    }
+  },
+
+  // 统一发送出口：先落一条本地占位消息显示「发送中」，再优先 WebSocket 实时发送，
+  // 未连接时退回 HTTP 兜底；ACK / 服务端消息 / HTTP 返回都会把同一条占位消息改成「已送达」。
   dispatchSend(payload) {
     const { ws, http } = getServices();
+    const localKey = `local-${Date.now()}-${++this.pendingSeq}`;
+    this.pendingPayloads[localKey] = Object.assign({}, payload);
+    this.insertPendingMessage(localKey, payload);
+    // 8 秒还没收到回执就标记失败，避免出现永远「发送中」的气泡。
+    this.pendingTimers[localKey] = setTimeout(() => {
+      this.failPendingByLocalKey(localKey, '发送超时，请重试');
+    }, 8000);
+
     const requestId = ws && typeof ws.sendChatMessage === 'function'
       ? ws.sendChatMessage(Object.assign({ conversationId: this.data.conversationId }, payload))
       : '';
     if (requestId) {
-      // 已交给实时通道，等待 ACK/MESSAGE 帧回填，避免本地重复插入。
+      this.pendingByRequest[requestId] = localKey;
       return Promise.resolve(true);
     }
     return http.request({
@@ -300,12 +429,105 @@ Page({
       method: 'POST',
       data: payload
     }).then((message) => {
-      this.appendMessage(message);
+      this.settlePendingByLocalKey(localKey, message);
       return true;
-    }).catch((err) => {
-      wx.showToast({ title: (err && err.message) || '发送失败', icon: 'none' });
-      return false;
+    }).catch(() => false);
+  },
+
+  insertPendingMessage(localKey, payload) {
+    const local = {
+      id: localKey,
+      localKey,
+      conversationId: this.data.conversationId,
+      senderId: this.data.myId,
+      messageType: stringValue(payload.messageType || 'TEXT').toUpperCase(),
+      content: stringValue(payload.content || ''),
+      refPostId: stringValue(payload.refPostId || ''),
+      createdAt: formatNowForChat(),
+      sendState: 'sending'
+    };
+    this.setData({ messages: [...this.data.messages, this.decorateChatMessage(local)] }, () => {
+      this.scrollToBottom();
     });
+  },
+
+  matchPendingByMessage(data) {
+    if (!data) return '';
+    const senderId = stringValue(data.senderId || '');
+    if (this.data.myId && senderId !== String(this.data.myId)) return '';
+    const messageType = stringValue(data.messageType || data.message_type || 'TEXT').toUpperCase();
+    const content = stringValue(data.content);
+    const refPostId = stringValue(data.refPostId);
+    const keys = Object.keys(this.pendingPayloads);
+    for (const localKey of keys) {
+      const payload = this.pendingPayloads[localKey];
+      if (stringValue(payload.messageType || 'TEXT').toUpperCase() !== messageType) continue;
+      if (stringValue(payload.content || '') !== content) continue;
+      if (stringValue(payload.refPostId || '') !== refPostId) continue;
+      return localKey;
+    }
+    return '';
+  },
+
+  settlePending(requestId, data) {
+    const localKey = this.pendingByRequest[requestId];
+    if (!localKey) return;
+    this.settlePendingByLocalKey(localKey, data);
+  },
+
+  settlePendingByLocalKey(localKey, data) {
+    if (!localKey || !data || data.id === undefined || data.id === null) return;
+    if (this.pendingTimers[localKey]) {
+      clearTimeout(this.pendingTimers[localKey]);
+      delete this.pendingTimers[localKey];
+    }
+    const serverMessage = this.decorateChatMessage(Object.assign({}, data, {
+      localKey,
+      sendState: 'sent'
+    }));
+    const messages = this.data.messages.map(msg => (msg.localKey === localKey ? serverMessage : msg));
+    const exists = messages.some(msg => String(msg.id) === String(data.id) && msg.localKey !== localKey);
+    const nextMessages = exists ? messages.filter(msg => msg.localKey !== localKey) : messages;
+    Object.keys(this.pendingByRequest).forEach((requestId) => {
+      if (this.pendingByRequest[requestId] === localKey) delete this.pendingByRequest[requestId];
+    });
+    delete this.pendingPayloads[localKey];
+    this.setData({ messages: nextMessages }, () => {
+      this.scrollToBottom();
+      this.markAsRead();
+    });
+  },
+
+  failPending(requestId, tip) {
+    const localKey = this.pendingByRequest[requestId];
+    if (!localKey) return;
+    this.failPendingByLocalKey(localKey, tip);
+  },
+
+  failPendingByLocalKey(localKey, tip) {
+    if (!localKey) return;
+    if (this.pendingTimers[localKey]) {
+      clearTimeout(this.pendingTimers[localKey]);
+      delete this.pendingTimers[localKey];
+    }
+    const messages = this.data.messages.map(msg => (
+      msg.localKey === localKey ? Object.assign({}, msg, { sendState: 'failed', failedTip: stringValue(tip) }) : msg
+    ));
+    this.setData({ messages });
+  },
+
+  onRetrySend(e) {
+    const localKey = stringValue((e.currentTarget && e.currentTarget.dataset) ? e.currentTarget.dataset.localKey : '');
+    const payload = this.pendingPayloads[localKey];
+    if (!localKey || !payload) return;
+    const messages = this.data.messages.filter(msg => msg.localKey !== localKey);
+    this.setData({ messages });
+    delete this.pendingPayloads[localKey];
+    return this.dispatchSend(payload);
+  },
+
+  onRetryMessage(e) {
+    return this.onRetrySend(e);
   },
 
   async onSend() {
@@ -315,7 +537,7 @@ Page({
     this.setData({ sending: true });
     try {
       const ok = await this.dispatchSend({ messageType: 'TEXT', content });
-      if (ok) this.setData({ inputText: '' });
+      if (ok) this.setData({ inputText: '', inputHeight: 72 });
     } finally {
       this.setData({ sending: false });
     }
@@ -428,8 +650,10 @@ Page({
 
   markAsRead() {
     const msgs = this.data.messages;
-    if (msgs.length === 0) return;
-    const lastMsg = msgs[msgs.length - 1];
+    // 本地占位消息还没有服务端 ID，不能作为已读游标上报。
+    const realMessages = msgs.filter(msg => isRealMessageId(msg.id));
+    if (realMessages.length === 0) return;
+    const lastMsg = realMessages[realMessages.length - 1];
     const { ws } = getServices();
     ws.sendRead({
       conversationId: this.data.conversationId,
