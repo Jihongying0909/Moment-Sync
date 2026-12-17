@@ -1,12 +1,14 @@
 <view class="page" wx:if="{{profileStatus === 'ready'}}">
-  <view class="avatar-section" bindtap="chooseAvatar">
-    <image class="avatar" src="{{avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
-    <text class="hint">点击更换头像</text>
+  <view class="avatar-section">
+    <image class="avatar" src="{{avatarPreview || avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+    <view class="avatar-actions"><button size="mini" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading || submitting}}">选择头像</button><button size="mini" bindtap="chooseAvatar" disabled="{{avatarUploading || submitting}}">从相册上传</button></view>
+    <text class="hint">{{avatarUploading ? '正在上传，请稍候…' : '选择头像后，点击保存资料同步到账号'}}</text>
+    <view wx:if="{{avatarError}}" class="avatar-error"><text>{{avatarError}}</text><button size="mini" bindtap="retryAvatar" disabled="{{avatarUploading}}">重试上传</button></view>
   </view>
 
   <view class="form-item">
     <text>昵称</text>
-    <input value="{{nickname}}" data-field="nickname" bindinput="onInput" placeholder="输入新昵称" />
+    <input value="{{nickname}}" data-field="nickname" bindinput="onInput" placeholder="输入新昵称" maxlength="50" />
   </view>
 
   <view class="form-item">
@@ -21,7 +23,7 @@
     </view>
   </view>
 
-  <button class="btn" bindtap="onSubmit" loading="{{submitting}}">保存资料</button>
+  <button class="btn" bindtap="onSubmit" loading="{{submitting}}" disabled="{{submitting || avatarUploading}}">保存资料</button>
 </view>
 <view class="page" wx:elif="{{profileStatus === 'error'}}">
   <text>加载资料失败</text>

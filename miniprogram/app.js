@@ -134,7 +134,7 @@ function bootstrapHost(overrides = {}) {
     openScenerySpot: (id) => router.openScenerySpot(id)
   }));
 
-  interactionClient.configure(sharedAdapters);
+  interactionClient.configure(Object.assign({}, sharedAdapters, { uploadImage: path => http.uploadImage(path, 'file', 'POST') }));
 
   const services = {
     env,

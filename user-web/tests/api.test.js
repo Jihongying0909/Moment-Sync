@@ -1,0 +1,6 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {createApi,items} from '../src/api.js'
+test('共享后端请求携带 JWT，字符串 ID 保持精度',async()=>{let sent;const api=createApi({token:()=> 'test-token',fetcher:async(url,options)=>{sent={url,options};return {ok:true,status:200,json:async()=>({code:0,data:{id:'9223372036854775806'}})}}});assert.equal((await api('/posts',{method:'POST',data:{scenerySpotId:'9223372036854775806'}})).id,'9223372036854775806');assert.equal(sent.options.headers.Authorization,'Bearer test-token');assert.match(sent.options.body,/9223372036854775806/);assert.equal(sent.url,'/api/posts')})
+test('登录过期通知与业务错误保留',async()=>{let expired=false;const api=createApi({token:()=>'',expired:()=>{expired=true},fetcher:async()=>({ok:false,status:401,json:async()=>({code:40101,message:'请先登录'})})});await assert.rejects(api('/users/me'),/请先登录/);assert.equal(expired,true)})
+test('上传保留 multipart boundary 由浏览器设置',async()=>{let headers;const api=createApi({token:()=>'',fetcher:async(_,o)=>{headers=o.headers;return{ok:true,status:200,json:async()=>({code:0,data:'image'})}}});await api('/files/images',{method:'POST',data:new FormData()});assert.equal(headers['Content-Type'],undefined);assert.deepEqual(items({items:[{id:'1'}]}),[{id:'1'}])})

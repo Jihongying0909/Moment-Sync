@@ -1,0 +1,27 @@
+// 以真实三维顶点作透视投影，Canvas 2D 绘制排序后的可见面；不加载 WebView 或模型库。
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const position=(x,z,y=0)=>[(x/100-.5)*9,y,(z/100-.5)*12];
+function project(v,camera,width,height){const yaw=camera.yaw,pitch=camera.pitch,c=Math.cos(yaw),s=Math.sin(yaw),x=v[0]*c-v[2]*s,z=v[0]*s+v[2]*c,depth=z*Math.cos(pitch)+v[1]*Math.sin(pitch),f=22/(22-depth),scale=Math.min(width/16,height/16)*camera.zoom;return{x:width/2+x*f*scale,y:height*.48+(z*Math.sin(pitch)-v[1]*Math.cos(pitch))*f*scale,depth};}
+function buildCampus(campus){const faces=[];const add=(points,color)=>faces.push({points,color});
+ function box(x,z,w,d,h,color='#f6edda',base=.08){const [a,,b]=position(x,z),p=[[a-w/2,base,b-d/2],[a+w/2,base,b-d/2],[a+w/2,base,b+d/2],[a-w/2,base,b+d/2]];const q=p.map(v=>[v[0],base+h,v[2]]);add(q,'#c4cbae');for(let i=0;i<4;i++)add([p[i],p[(i+1)%4],q[(i+1)%4],q[i]],i%2?color:'#d5cbb2');if(h>.3){const yy=base+h*.68;add([[a-w/2,yy,b+d/2+.002],[a+w/2,yy,b+d/2+.002],[a+w/2,yy+.035,b+d/2+.002],[a-w/2,yy+.035,b+d/2+.002]],'#8ca99a');}}
+ function layer(poly,h,color,base=0){const top=poly.map(p=>position(p[0],p[1],base+h));add(top,color);poly.forEach((p,i)=>{const n=poly[(i+1)%poly.length];add([position(...p,base),position(...n,base),top[(i+1)%poly.length],top[i]],'#c4bc99');});}
+ const lihu=campus==='LIHU';layer([[4,25],[62,3],[72,20],[69,39],[85,40],[96,49],[90,68],[94,87],[65,97],[36,98],[25,80],[24,58]],.12,'#bccb9e',-.12);
+ function lake(poly){layer(poly,.10,'#e3d5b3',.03);const cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cz=poly.reduce((a,p)=>a+p[1],0)/poly.length;layer(poly.map(([x,z])=>[cx+(x-cx)*.91,cz+(z-cz)*.93]),.015,'#9bc5c4',.14);}
+ lake([[47,58],[48,61],[44,67],[39,70],[36,68],[36,65],[41,62]]);lake([[32,71],[36,71],[35,75],[31,81],[30,77]]);
+ if(lihu){layer([[10,31],[16,21],[34,12],[60,3],[72,8],[88,20],[92,25],[70,29],[45,34],[25,37]],.30,'#a2b78c',.07);lake([[42,40],[48,41],[53,46],[63,46],[73,43],[71,50],[63,54],[53,54],[47,51],[43,46],[39,46]]);lake([[51,32],[55,33],[54,37],[51,40],[49,38]]);}
+ function road(points){for(let i=1;i<points.length;i++){const a=position(...points[i-1],.09),b=position(...points[i],.09),dx=b[0]-a[0],dz=b[2]-a[2],n=Math.hypot(dx,dz),w=.06;add([[a[0]-dz/n*w,.09,a[2]+dx/n*w],[b[0]-dz/n*w,.09,b[2]+dx/n*w],[b[0]+dz/n*w,.09,b[2]-dx/n*w],[a[0]+dz/n*w,.09,a[2]-dx/n*w]],'#f7efd9');}}
+ road([[65,8],[67,35],[65,58],[61,82],[66,94]]);road([[46,15],[55,32],[42,46],[30,55],[30,69],[40,85],[49,94]]);road([[26,54],[41,48],[54,54],[72,61],[86,65]]);
+ for(let r=0;r<5;r++)for(let c=0;c<5;c++)box(38+c*4.5,74+r*3.7,.29,.37,.3+((r+c)%4)*.12,(r+c)%3?'#eee9d8':'#c6967f');
+ for(let r=0;r<5;r++)for(let c=0;c<3;c++)box(78+c*4,47+r*8,.34,.53,.35+((r+c)%3)*.18);
+ [[34,44],[43,46],[52,45],[36,57],[60,55]].forEach(([x,z],i)=>box(x,z,.6,.46,.55+i*.05));
+ if(!lihu){[[30,23],[37,18],[45,16],[48,25]].forEach(([x,z])=>box(x,z,.6,.4,.65));box(45,34,.65,.60,1.3);box(72,46,.55,1.3,.8);box(26,46,.7,.55,.55);
+  const oval=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2;oval.push([64+Math.cos(a)*7,20+Math.sin(a)*9]);}layer(oval,.04,'#c69173',.1);layer(oval.map(([x,z])=>[64+(x-64)*.7,20+(z-20)*.76]),.02,'#b2c798',.15);
+ }else{box(68,36,1,.7,1.15);box(78,54,.35,.9,.85);box(84,54,.35,.9,.85);box(81,54,.5,.22,.13,'#e4dac0',.68);for(let r=0;r<4;r++)for(let c=0;c<3;c++)box(23+c*4,36+r*4,.27,.4,.48,'#c5967f');}
+ let seed=lihu?77:31;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ function tree(x,z,i,base=.1){const v=position(x,z,base),h=.45+(i%3)*.10,r=.16,tip=[v[0],base+h,v[2]],color=['#91ac7e','#b6c89b','#9eb9a1','#c3cda1'][i%4];const ring=[];for(let j=0;j<5;j++){const a=j/5*Math.PI*2;ring.push([v[0]+Math.cos(a)*r,base+.1,v[2]+Math.sin(a)*r]);}for(let j=0;j<5;j++)add([ring[j],ring[(j+1)%5],tip],j%2?color:'#8ea57a');}
+ const zones=lihu?[[18,79,15,28,70],[48,59,59,68,22],[34,58,91,95,18]]:[[11,20,26,40,22],[23,36,33,40,22],[50,60,59,68,24],[35,56,91,95,18]];
+ zones.forEach(([a,b,c,d,count])=>{for(let i=0;i<count;i++)tree(a+random()*(b-a),c+random()*(d-c),i,lihu&&d<30?.38:.1);});
+ box(42,64,.25,1.1,.1,'#decba6',.22);return faces;
+}
+function projectedScene(faces,camera,width,height){return faces.map(f=>{const points=f.points.map(p=>project(p,camera,width,height));return{color:f.color,points,depth:points.reduce((a,p)=>a+p.depth,0)/points.length};}).sort((a,b)=>a.depth-b.depth);}
+module.exports={buildCampus,project,projectedScene,position,clamp};

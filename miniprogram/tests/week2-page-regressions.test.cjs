@@ -21,6 +21,21 @@ function loadPage(path, services, wx = {}) {
   return page;
 }
 
+test('avatar upload blocks saving and only persists the remote URL after success',async()=>{
+ let finish;let writes=0;let cached;
+ const remote='https://example.test/api/files/images/avatar.png';
+ const page=loadPage('pages/edit-profile/index.js',{http:{uploadImage(path,field,purpose){assert.equal(path,'wxfile://avatar');assert.equal(field,'file');assert.equal(purpose,'GENERAL');return new Promise(resolve=>finish=resolve)},async request({method,data}){if(method==='PUT'){writes++;assert.equal(data.avatarUrl,remote)}return {id:'9007199254740993',nickname:'同学',avatarUrl:remote}}},auth:{setUser(u){cached=u}}});
+ page.setData({profileStatus:'ready',nickname:'同学',avatarUrl:'/old.png'});
+ const upload=page.onChooseAvatar({detail:{avatarUrl:'wxfile://avatar'}});
+ assert.equal(page.data.avatarUploading,true);await page.onSubmit();assert.equal(writes,0);
+ finish(remote);await upload;assert.equal(page.data.avatarUrl,remote);assert.equal(page.data.avatarUploading,false);await page.onSubmit();assert.equal(writes,1);assert.equal(cached.avatarUrl,remote);
+});
+test('failed avatar upload preserves the previous saved avatar and can be retried',async()=>{
+ let attempt=0;const page=loadPage('pages/edit-profile/index.js',{http:{async uploadImage(){if(++attempt===1)throw Error('网络异常');return '/api/files/images/new.png'}}});page.setData({profileStatus:'ready',avatarUrl:'/old.png'});
+ await page.uploadAvatar('temp.png');assert.equal(page.data.avatarUrl,'/old.png');assert.equal(page.data.avatarUploading,false);assert.match(page.data.avatarError,/网络异常/);
+ await page.retryAvatar();assert.equal(page.data.avatarUrl,'/api/files/images/new.png');assert.equal(page.data.avatarError,'');
+});
+
 test('registration reaches the public endpoint without a token', async () => {
   const auth = {
     getToken: () => '',

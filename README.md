@@ -27,6 +27,7 @@ Agent 驱动的校园多媒体记录与兴趣社交平台。
 Moment-Sync/
 ├─ miniprogram/     微信小程序
 ├─ admin-web/       Vue 3 管理后台
+├─ user-web/        Vue 3 用户网页版（与小程序共用后端和账号）
 ├─ backend/         Spring Boot 后端
 ├─ database/        建表与演示数据脚本
 └─ docs/            需求、接口、任务、测试与演示文档
@@ -61,3 +62,10 @@ Moment-Sync/
 - [缺陷记录](docs/bugs.md)
 - [演示脚本](docs/demo-script.md)
 
+
+## 用户网页版与本次小程序优化
+
+- [用户网页版启动与部署说明](user-web/README.md)：本地默认地址 `http://localhost:5174`。
+- [网页版功能对齐与验证范围](docs/网页版功能对齐检查.md)。
+- 小程序在「校园风物集章册」切换立体纸艺地图，在「编辑资料」选择或上传头像。
+- 已有数据库启用图片评论前，执行 `database/week4_comment_images.sql` 一次并重启后端；全新库使用更新后的 `schema.sql`。

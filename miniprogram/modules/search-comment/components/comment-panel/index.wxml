@@ -8,7 +8,8 @@
     <view class="comment-input-box">
       <textarea class="comment-input" value="{{content}}" maxlength="500" placeholder="{{replyingTo ? '写下你的回复…' : '写下你的感受…'}}" placeholder-style="color:#95988b;font-size:28rpx;line-height:42rpx;" disabled="{{sending}}" bindinput="onInput" aria-label="评论内容，最多500个字符" />
     </view>
-    <view class="compose-footer"><text class="muted">{{content.length}} / 500</text><button class="button primary" loading="{{sending}}" disabled="{{sending || !postId}}" bindtap="onSubmit">{{sending ? '发送中…' : (replyingTo ? '发送回复' : '留下评论')}}</button></view>
+    <view class="comment-images"><view wx:for="{{imageUrls}}" wx:key="*this" class="comment-image-wrap"><image class="comment-image" src="{{item}}" mode="aspectFill" data-url="{{item}}" bindtap="previewImage"/><button class="image-remove" data-index="{{index}}" bindtap="removeImage">×</button></view></view>
+    <view class="compose-footer"><button class="link-button" loading="{{uploading}}" disabled="{{sending || uploading || imageUrls.length >= 3}}" bindtap="chooseImages">添加图片 {{imageUrls.length}}/3</button><text class="muted">{{content.length}} / 500</text><button class="button primary" loading="{{sending}}" disabled="{{sending || uploading || !postId}}" bindtap="onSubmit">{{sending ? '发送中…' : (replyingTo ? '发送回复' : '留下评论')}}</button></view>
     <view wx:if="{{submitError}}" class="error feedback">{{submitError}}</view>
   </view>
   <view wx:if="{{error}}" class="error feedback"><text>{{error}}</text><button class="link-button" bindtap="onRetry">重试加载</button></view>
@@ -25,6 +26,7 @@
     </view>
     <view wx:if="{{item.replyToName}}" class="reply-to">回复 @{{item.replyToName}}</view>
     <view class="comment-text">{{item.content}}</view>
+    <view class="comment-images"><image wx:for="{{item.imageUrls}}" wx:for-item="url" wx:key="*this" class="comment-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" bindtap="previewImage"/></view>
     <view class="comment-time">{{item.createdAt}}</view>
   </view>
   <button wx:if="{{hasMore && !error}}" class="link-button more" disabled="{{loading}}" bindtap="onMore">{{loading ? '加载中…' : '再看看留言'}}</button>
