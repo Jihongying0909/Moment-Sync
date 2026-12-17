@@ -1,41 +1,71 @@
-.chat-container { display: flex; flex-direction: column; height: 100vh; background: #f7f3e8; }
+.chat-container { display: flex; flex-direction: column; height: 100vh; overflow: hidden; background: #f7f3e8; }
 .chat-header { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 24rpx; background: #fffdf6; border-bottom: 2rpx solid #4d5146; }
 .chat-title { display: flex; flex-direction: column; }
 .chat-name { font-size: 30rpx; font-weight: 700; color: #302d28; }
 .chat-kind { font-size: 22rpx; color: #6c6c61; margin-top: 4rpx; }
 .chat-manage { width: auto; height: 56rpx; line-height: 52rpx; padding: 0 20rpx; font-size: 24rpx; margin: 0; background: #dce7cf; color: #26301f; border: 2rpx solid #4d5146; }
-.status-bar { background: #ff9800; color: #fff; text-align: center; font-size: 24rpx; padding: 10rpx 0; }
-.message-list { flex: 1; padding: 20rpx; box-sizing: border-box; }
+/* 断线提示：米白底棕字，清晰但不刺眼。 */
+.status-bar { background: #f3eee1; color: #6c6c61; text-align: center; font-size: 22rpx; padding: 8rpx 20rpx; border-bottom: 2rpx solid #d8decf; }
+/* min-height:0 + overflow:hidden 让消息列表只在自身内部滚动，不撑高容器，
+   输入栏才能始终固定在底部（翻到任何位置都能直接输入）。 */
+.message-list { flex: 1; min-height: 0; height: 0; overflow: hidden; padding: 20rpx; box-sizing: border-box; }
 .message-row { display: flex; margin-bottom: 30rpx; align-items: flex-start; }
 .message-row.self { flex-direction: row-reverse; }
 .avatar { width: 80rpx; height: 80rpx; border-radius: 50%; background: #eee; flex-shrink: 0; }
 .message-row:not(.self) .avatar { margin-right: 20rpx; }
 .message-row.self .avatar { margin-left: 20rpx; }
-.bubble-wrap { max-width: 70%; display: flex; flex-direction: column; }
+.bubble-wrap { max-width: 70%; min-width: 0; display: flex; flex-direction: column; }
 .message-row.self .bubble-wrap { align-items: flex-end; }
-.bubble { padding: 20rpx; border-radius: 16rpx; background: #fff; word-break: break-all; font-size: 30rpx; color: #333; box-shadow: 3rpx 3rpx 0 #d8decf; }
+.bubble { max-width: 100%; box-sizing: border-box; padding: 20rpx; border-radius: 16rpx; background: #fffdf6; word-break: break-all; overflow-wrap: anywhere; font-size: 30rpx; color: #333; box-shadow: 3rpx 3rpx 0 #d8decf; }
 .message-row.self .bubble { background: #dce7cf; }
-.text { font-size: 30rpx; color: #302d28; }
-.img { max-width: 100%; border-radius: 8rpx; }
-.post-card { display: flex; flex-direction: column; border: 2rpx solid #4d5146; border-radius: 12rpx; overflow: hidden; background: #fffdf6; }
+.text { font-size: 30rpx; color: #302d28; white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; }
+.img { max-width: 100%; border-radius: 8rpx; display: block; }
+.post-card { display: flex; flex-direction: column; border: 2rpx solid #4d5146; border-radius: 12rpx; overflow: hidden; background: #fffdf6; max-width: 100%; }
 .post-card.unavailable { opacity: 0.7; }
-.post-card-img { width: 320rpx; height: 200rpx; background: #f3eee1; }
-.post-card-body { padding: 14rpx 16rpx; display: flex; flex-direction: column; }
+.post-card-img { width: 320rpx; height: 200rpx; max-width: 100%; background: #f3eee1; }
+.post-card-body { padding: 14rpx 16rpx; display: flex; flex-direction: column; min-width: 0; }
 .post-card-label { font-size: 20rpx; color: #8c3b28; letter-spacing: 2rpx; }
-.post-card-title { font-size: 26rpx; font-weight: 600; color: #302d28; margin-top: 6rpx; }
-.postcard-bubble { width: 420rpx; max-width: 100%; padding: 16rpx; border: 2rpx solid #4d5146; border-radius: 12rpx; background: #fffdf6; box-shadow: 4rpx 5rpx 0 #d8decf; }
+.post-card-title { font-size: 26rpx; font-weight: 600; color: #302d28; margin-top: 6rpx; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.postcard-bubble { width: 420rpx; max-width: 100%; box-sizing: border-box; padding: 16rpx; border: 2rpx solid #4d5146; border-radius: 12rpx; background: #fffdf6; box-shadow: 4rpx 5rpx 0 #d8decf; }
 .postcard-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .postcard-stamp { font-size: 22rpx; font-weight: 700; color: #8c3b28; border: 2rpx solid #8c3b28; border-radius: 20rpx; padding: 2rpx 14rpx; }
 .postcard-campus { font-size: 20rpx; color: #95988b; }
 .postcard-image { width: 100%; border-radius: 8rpx; background: #f3eee1; }
-.postcard-blessing { font-size: 26rpx; color: #302d28; line-height: 1.5; margin-top: 14rpx; }
-.postcard-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; }
+.postcard-blessing { font-size: 26rpx; color: #302d28; line-height: 1.5; margin-top: 14rpx; max-height: 6em; overflow: hidden; word-break: break-all; }
+.postcard-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 12rpx; flex-wrap: wrap; gap: 8rpx; }
 .postcard-date { font-size: 20rpx; color: #95988b; }
 .postcard-link { font-size: 22rpx; color: #2f6b4f; }
 .postcard-save { margin: 14rpx 0 0; padding: 0 16rpx; height: 52rpx; line-height: 48rpx; font-size: 22rpx; background: #f3eee1; color: #302d28; border: 2rpx solid #4d5146; border-radius: 10rpx; }
-.bubble-time { margin-top: 8rpx; font-size: 20rpx; color: #95988b; }
+.bubble-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10rpx; margin-top: 8rpx; }
+.bubble-time { font-size: 20rpx; color: #95988b; }
+.bubble-state { font-size: 20rpx; color: #95988b; }
+.bubble-state.failed { color: #8c3b28; text-decoration: underline; }
 .muted { color: #95988b; font-size: 26rpx; }
-.input-bar { display: flex; padding: 20rpx; background: #fff; align-items: center; border-top: 2rpx solid #eee; padding-bottom: env(safe-area-inset-bottom); }
+/* 输入栏固定在底部：flex-shrink:0 防止被消息区挤压；
+   padding-bottom 叠加安全区，键盘弹起时输入框与按钮浮于键盘上方。 */
+.input-bar { display: flex; flex-shrink: 0; padding: 20rpx; background: #fffdf6; align-items: flex-end; border-top: 2rpx solid #d8decf; padding-bottom: calc(20rpx + env(safe-area-inset-bottom)); }
 .tool-btn { width: auto; height: 64rpx; line-height: 60rpx; padding: 0 16rpx; margin: 0 12rpx 0 0; font-size: 24rpx; background: #f3eee1; color: #302d28; border: 2rpx solid #4d5146; border-radius: 12rpx; }
-.input { flex: 1; background: #f5f5f5; border-radius: 40rpx; padding: 16rpx 30rpx; font-size: 30rpx; }
+/* 输入框高度由 JS 按行数动态设置（默认一行、最多三行），内联 style 生效；
+   超过三行后高度不再增长，由 textarea 自身原生滚动条（可拖动、自动显隐）查看上下文。 */
+.input { flex: 1; min-width: 0; line-height: 40rpx; background: #f5f5f5; border-radius: 20rpx; padding: 16rpx 24rpx; font-size: 30rpx; box-sizing: border-box; }
 .send-btn { margin-left: 20rpx; background: #4d5146; color: #fff; font-size: 30rpx; border-radius: 40rpx; padding: 0 40rpx; margin-top: 0; }
+
+/* 小屏（iPhone SE 等，约 375px）压缩头像、间距与明信片卡，避免拥挤。 */
+@media (max-width: 375px) {
+  .chat-header { padding: 14rpx 16rpx; }
+  .message-list { padding: 14rpx; }
+  .message-row { margin-bottom: 22rpx; }
+  .avatar { width: 68rpx; height: 68rpx; }
+  .message-row:not(.self) .avatar { margin-right: 14rpx; }
+  .message-row.self .avatar { margin-left: 14rpx; }
+  .bubble-wrap { max-width: 78%; }
+  .bubble { padding: 16rpx; font-size: 28rpx; }
+  .text { font-size: 28rpx; }
+  .post-card-img { width: 260rpx; height: 160rpx; }
+  .postcard-bubble { width: 340rpx; padding: 12rpx; }
+  .postcard-foot { flex-wrap: wrap; gap: 8rpx; }
+  .input-bar { padding: 14rpx; }
+  .tool-btn { height: 58rpx; line-height: 54rpx; padding: 0 10rpx; margin-right: 8rpx; font-size: 22rpx; }
+  .input { line-height: 36rpx; padding: 12rpx 20rpx; font-size: 28rpx; }
+  .send-btn { margin-left: 10rpx; padding: 0 24rpx; font-size: 28rpx; }
+}
