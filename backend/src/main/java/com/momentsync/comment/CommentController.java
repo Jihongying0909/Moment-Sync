@@ -29,7 +29,7 @@ class CommentController {
 
     @PostMapping("/api/posts/{id}/comments")
     ApiResponse<CommentResponse> publish(@PathVariable long id, @RequestBody CreateComment request) {
-        return ApiResponse.success(comments.publish(id, users.requireUserId(), request.content(), request.parentId()));
+        return ApiResponse.success(comments.publish(id, users.requireUserId(), request.content(), request.parentId(), request.imageUrls()));
     }
 
     @DeleteMapping("/api/comments/{commentId}")
@@ -38,5 +38,5 @@ class CommentController {
         return ApiResponse.success(null);
     }
 
-    record CreateComment(String content, Long parentId) {}
+    record CreateComment(String content, Long parentId, java.util.List<String> imageUrls) {}
 }
