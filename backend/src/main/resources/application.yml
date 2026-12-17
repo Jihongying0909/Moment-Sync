@@ -1,4 +1,10 @@
 spring:
+  config:
+    # 本地开发从仓库根目录的 .env 读取配置（无扩展名，按 properties 解析）。
+    # 两条路径分别对应从仓库根启动和从 backend/ 启动（mvn spring-boot:run、IDE）。
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   jackson:
     deserialization:
       fail-on-trailing-tokens: true

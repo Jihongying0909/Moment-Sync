@@ -28,7 +28,7 @@ function sanitizeWsUrl(baseUrl) {
 }
 
 function createWsClient(deps = {}) {
-  let wsBaseUrl = sanitizeWsUrl(deps.wsBaseUrl || 'ws://localhost:8080/ws/chat');
+  let wsBaseUrl = deps.wsBaseUrl === '' ? '' : sanitizeWsUrl(deps.wsBaseUrl || 'ws://localhost:8080/ws/chat');
   let auth = deps.auth || null;
   let onPoll = typeof deps.onPoll === 'function' ? deps.onPoll : null;
   let onAuthFailure = typeof deps.onAuthFailure === 'function' ? deps.onAuthFailure : null;
@@ -69,7 +69,7 @@ function createWsClient(deps = {}) {
   }
 
   function configure(options = {}) {
-    if (options.wsBaseUrl) wsBaseUrl = sanitizeWsUrl(options.wsBaseUrl);
+    if (options.wsBaseUrl !== undefined) wsBaseUrl = sanitizeWsUrl(options.wsBaseUrl);
     if (options.auth) auth = options.auth;
     if (typeof options.onPoll === 'function') onPoll = options.onPoll;
     if (typeof options.onAuthFailure === 'function') onAuthFailure = options.onAuthFailure;
@@ -245,7 +245,7 @@ function createWsClient(deps = {}) {
     }
 
     const api = getWx();
-    if (!api || typeof api.connectSocket !== 'function') {
+    if (!wsBaseUrl || !api || typeof api.connectSocket !== 'function') {
       enterPollingFallback();
       return false;
     }

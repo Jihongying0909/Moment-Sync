@@ -37,7 +37,7 @@ backend/
 
 ## 本地启动
 
-准备 JDK 17 或 21、Maven 3.9+ 和 MySQL 8。在仓库根目录执行 `database/schema.sql`、`database/seed.sql` 后，参照 `.env.example` 导出本机环境变量。后端需要 `DB_PASSWORD` 和至少 32 字节的随机 `JWT_SECRET`，数据库主机、端口、名称和用户名可用 `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USERNAME` 设置。终端可用 `openssl rand -hex 32` 生成开发用密钥。
+准备 JDK 17 或 21、Maven 3.9+ 和 MySQL 8。在仓库根目录执行 `database/schema.sql`、`database/seed.sql` 后，复制 `.env.example` 为仓库根目录的 `.env` 并填入本机配置。后端启动时会自动导入 `.env`（从仓库根或 `backend/` 启动均可），已 `export` 的 shell 环境变量优先级更高。后端需要 `DB_PASSWORD` 和至少 32 字节的随机 `JWT_SECRET`，数据库主机、端口、名称和用户名可用 `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USERNAME` 设置。终端可用 `openssl rand -hex 32` 生成开发用密钥。
 
 ```bash
 mvn -f backend/pom.xml clean package

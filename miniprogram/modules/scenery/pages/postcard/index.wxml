@@ -74,14 +74,25 @@
       </view>
     </view>
 
-    <!-- 2. Canvas 2D 3:4 合成预览台 -->
+    <!-- 2. 3:4 手账明信片预览台（使用普通 image 展示已合成图，Canvas 移至屏外离屏绘制，彻底避免原生层级遮挡弹窗） -->
     <view class="paper canvas-stage">
       <view class="stage-head">
         <text class="stage-title">3:4 手账明信片预览</text>
-        <text class="muted">{{renderedTempPath ? '已合成高清 JPG' : '点击下方按钮生成'}}</text>
+        <text class="muted">{{renderedTempPath ? '已合成高清 JPG · 点击大图预览' : '点击下方按钮生成'}}</text>
       </view>
       <view class="canvas-wrap">
-        <canvas type="2d" id="postcardCanvas" class="postcard-canvas" style="width: 300px; height: 400px;"></canvas>
+        <image
+          wx:if="{{renderedTempPath}}"
+          class="postcard-preview-img"
+          src="{{renderedTempPath}}"
+          mode="aspectFit"
+          bindtap="onPreviewRendered"
+        />
+        <view wx:else class="postcard-placeholder">
+          <view class="placeholder-icon">{{rendering ? '🖌' : '🎨'}}</view>
+          <view class="placeholder-title">{{rendering ? '正在绘制钢笔淡彩与复古日戳…' : '3:4 手账明信片待合成'}}</view>
+          <view class="muted placeholder-sub">选择照片、风格与寄语后，点击下方按钮即可生成高清明信片</view>
+        </view>
       </view>
       <button
         class="button primary render-btn"
@@ -112,8 +123,11 @@
     </view>
   </block>
 
+  <!-- 离屏 Canvas 2D 画布：仅负责绘制与导出高清 JPG，避免微信小程序原生组件层级覆盖弹窗与抽屉 -->
+  <canvas type="2d" id="postcardCanvas" class="offscreen-canvas" style="width: 300px; height: 400px;"></canvas>
+
   <!-- 首次点亮复古邮政日戳弹窗 -->
-  <view wx:if="{{newlyUnlockedStamp}}" class="modal-mask" bindtap="onCloseStampModal">
+  <view wx:if="{{newlyUnlockedStamp}}" class="modal-mask" bindtap="onCloseStampModal" catchtouchmove="noop">
     <view class="paper stamp-modal" catchtap="onCloseStampModal">
       <view class="big-red-stamp">{{newlyUnlockedStamp.stampLabel || (spot && spot.stampLabel) || '荔园'}}</view>
       <view class="stamp-modal-title">🎉 成功点亮复古邮政日戳！</view>
@@ -125,7 +139,7 @@
   </view>
 
   <!-- 选择好友/群聊寄出明信片抽屉 -->
-  <view wx:if="{{sharePanelOpen}}" class="modal-mask" bindtap="onCloseSharePanel">
+  <view wx:if="{{sharePanelOpen}}" class="modal-mask" bindtap="onCloseSharePanel" catchtouchmove="noop">
     <view class="paper share-sheet" catchtap="noop">
       <view class="share-head">
         <text class="share-title">选择要寄送的好友或群聊</text>
