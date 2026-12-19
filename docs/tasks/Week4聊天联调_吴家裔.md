@@ -29,19 +29,19 @@
 ```sh
 mvn -f backend/pom.xml -Dtest='Chat*Test,RelationshipNotificationIntegrationTest,AuthIntegrationTest,AccountIntegrationTest' test
 mvn -f backend/pom.xml test
-node --test miniprogram/tests/*.test.cjs
+node --test miniprogram/tests/*.test.cjs miniprogram/modules/post/tests/*.test.cjs miniprogram/modules/search-comment/tests/*.test.cjs admin-web/tests/*.test.js
 ```
 
 - JDK 21.0.8、Maven 3.9.16。可切换的测试组使用 MySQL 8.0.44，固定使用 H2 的测试保留原配置。全新空库运行 `clean verify`，275 项通过，0 跳过，其中聊天 67 项。本次新增 9 项。
 - 全量 MySQL 测试使用 `SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0` 和 `-Dspring.test.context.cache.maxSize=8`，避免多个 Spring 测试上下文占满本地连接。复用旧测试库时，胶囊通知和风物大编号用例会与上次数据冲突。
 - 在核对一致的临时源码副本上运行默认 H2 测试，261 项通过，14 项 MySQL 专项跳过。这 14 项在独立 MySQL 中均已通过。
-- Node 24.4.1，小程序现有自动化测试 55 项通过。另用模拟计时器检查了持续轮询，发现下述正文刷新问题。
+- 小程序接入后，Node 24.4.1 运行小程序和管理后台测试，117 项通过。其中 [聊天同步测试](../../miniprogram/tests/week4-chat-sync.test.cjs) 新增 7 项，使用真实页面和通信模块，模拟微信网络、计时器与渲染。后端聊天专项在 H2 下复跑，56 项通过，11 项 MySQL 专项跳过。
 
-## 前端配合
+## 小程序联调结果
 
-**W4-WJY-01 · 发送超时后重试**。原版本重复同一帧会写入两次，WebSocket 发送成功后切换 HTTP 重试也会写入两次。在 Node 中加载当前聊天室和通信模块，模拟 8 秒无回执后点击重试，观察到请求号由 `send-2` 变为 `send-3`，两帧均无稳定消息标识。后端已支持 [可选字段 clientMessageId](../api.md#聊天-http已实现)。请郑凯柔在聊天室首次发送时生成标识，超时重发和 HTTP 兜底沿用原值。请段晨鸣在 `services/ws.js` 的 SEND 帧中透传该字段。每次主动发送新消息都要生成新标识。
+**W4-WJY-01 · 发送超时后重试**。聊天室首次发送时生成 [clientMessageId](../api.md#聊天-http已实现)，超时重试或在 WebSocket 与 HTTP 之间切换时沿用原值。主动再发同一段文字会生成新标识。回执和实时推送先后到达时，第一条消息不会再覆盖第二条同文消息。
 
-**W4-WJY-02 · 持续轮询时的消息正文**。本地模拟 `wsBaseUrl` 为空，B 停留在会话 7。首次进入会请求历史。触发下一轮 15 秒定时器后，仅请求了 `/chats/conversations` 和 `/notifications/unread-count`，没有请求 `/chats/conversations/7/messages`。请郑凯柔和段晨鸣核对轮询时当前会话的历史刷新，页面离开或恢复实时连接后停止补拉。
+**W4-WJY-02 · 持续轮询时的消息正文**。聊天室复用通信层的 15 秒轮询，补拉当前会话的消息并通过 HTTP 上报已读。页面隐藏时暂停补拉，返回时补齐，恢复实时连接后停止轮询。本地已模拟多页消息、已读上报失败和请求延迟。
 
 ## 云端与真机验收
 
@@ -53,6 +53,6 @@ node --test miniprogram/tests/*.test.cjs
 | --- | --- | --- |
 | 账号与好友 | 两人登录，修改资料、改密后重新登录，互看主页、关注并处理好友申请，核对通知和已读 | 待真机 |
 | 实时收发 | A、B 互发文字和图片，核对双方消息 ID、会话摘要及未读数 | 待真机 |
-| 断线与重试 | B 断网，A 连发两条，B 恢复网络后检查顺序及未读数。另测发送回执丢失后重试只出现一条 | 待前端接入、真机复测 |
-| 轮询 | 保持 B 在聊天室，临时禁用实时连接。A 发消息后，B 无需退出页面即可看到正文 | 待前端修复、真机复测 |
+| 断线与重试 | B 断网，A 连发两条，B 恢复网络后检查顺序及未读数。另测发送回执丢失后重试只出现一条 | 待真机 |
+| 轮询 | 保持 B 在聊天室，临时禁用实时连接。A 发消息后，B 无需退出页面即可看到正文 | 待真机 |
 | 群聊与卡片 | 邀请成员，分享印记和明信片并点开核对。移人、退群后检查历史及新消息权限 | 待真机 |

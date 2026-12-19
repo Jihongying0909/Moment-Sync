@@ -250,8 +250,21 @@ Page({
     return this.loadHistory();
   },
 
-  onUnload() {
+  onHide() {
+    this.hidden = true;
     this.historyRequestId++;
+    this.loadingHistory = false;
+  },
+
+  onShow() {
+    if (!this.hidden) return;
+    this.hidden = false;
+    return this.loadHistory();
+  },
+
+  onUnload() {
+    this.onHide();
+    if (this.pollListener) this.pollListener();
     if (this.wsListener) this.wsListener();
     if (this.statusListener) this.statusListener();
     Object.keys(this.pendingTimers).forEach((key) => clearTimeout(this.pendingTimers[key]));
@@ -289,7 +302,9 @@ Page({
     });
   },
 
-  async loadHistory() {
+  async loadHistory({ polling = false } = {}) {
+    if (this.hidden || (polling && this.loadingHistory)) return;
+    this.loadingHistory = true;
     const { http } = getServices();
     const requestId = ++this.historyRequestId;
     const previousHistoryId = this.latestHistoryId;
@@ -308,7 +323,12 @@ Page({
         beforeId = String(res.nextBeforeId);
       } while (compareMessageIds(beforeId, previousHistoryId) > 0);
 
-      if (history.length) this.latestHistoryId = String(history[0].id);
+      // 首次打开空会话后也要补齐下一次轮询前的多页消息。
+      this.latestHistoryId = history.length ? String(history[0].id) : '0';
+      if (polling && this.latestHistoryId === previousHistoryId) {
+        this.markAsRead();
+        return;
+      }
       const messagesById = new Map(this.data.messages.map(msg => [String(msg.id), msg]));
       for (const message of history) {
         messagesById.set(String(message.id), this.decorateChatMessage(message));
@@ -325,8 +345,10 @@ Page({
         }
       });
     } catch (err) {
-      if (requestId !== this.historyRequestId) return;
+      if (requestId !== this.historyRequestId || polling) return;
       wx.showToast({ title: '加载历史失败', icon: 'none' });
+    } finally {
+      if (requestId === this.historyRequestId) this.loadingHistory = false;
     }
   },
 
@@ -356,6 +378,8 @@ Page({
           return;
         }
         if (data && String(data.conversationId) === String(this.data.conversationId)) {
+          // 同一条消息的 ACK 和推送可能交错，已显示的消息不能再认领另一条同文气泡。
+          if (this.data.messages.some(msg => String(msg.id) === String(data.id))) return;
           const localKey = this.matchPendingByMessage(data);
           if (localKey) {
             this.settlePendingByLocalKey(localKey, data);
@@ -374,6 +398,9 @@ Page({
     });
 
     ws.connect();
+    if (typeof ws.onPoll === 'function') {
+      this.pollListener = ws.onPoll(() => this.loadHistory({ polling: true }));
+    }
   },
 
   appendMessage(msg) {
@@ -407,10 +434,13 @@ Page({
 
   // 统一发送出口：先落一条本地占位消息显示「发送中」，再优先 WebSocket 实时发送，
   // 未连接时退回 HTTP 兜底；ACK / 服务端消息 / HTTP 返回都会把同一条占位消息改成「已送达」。
-  dispatchSend(payload) {
+  dispatchSend(input) {
     const { ws, http } = getServices();
     const localKey = `local-${Date.now()}-${++this.pendingSeq}`;
-    this.pendingPayloads[localKey] = Object.assign({}, payload);
+    // localKey 标识一次界面尝试，clientMessageId 标识跨传输方式的同一条消息。
+    const clientMessageId = input.clientMessageId || `${localKey}-${Math.random().toString(36).slice(2)}`;
+    const payload = { ...input, clientMessageId };
+    this.pendingPayloads[localKey] = payload;
     this.insertPendingMessage(localKey, payload);
     // 8 秒还没收到回执就标记失败，避免出现永远「发送中」的气泡。
     this.pendingTimers[localKey] = setTimeout(() => {
@@ -431,7 +461,10 @@ Page({
     }).then((message) => {
       this.settlePendingByLocalKey(localKey, message);
       return true;
-    }).catch(() => false);
+    }).catch(() => {
+      this.failPendingByLocalKey(localKey, '发送失败，请重试');
+      return false;
+    });
   },
 
   insertPendingMessage(localKey, payload) {
@@ -476,7 +509,7 @@ Page({
   },
 
   settlePendingByLocalKey(localKey, data) {
-    if (!localKey || !data || data.id === undefined || data.id === null) return;
+    if (!this.pendingPayloads[localKey] || !data || data.id === undefined || data.id === null) return;
     if (this.pendingTimers[localKey]) {
       clearTimeout(this.pendingTimers[localKey]);
       delete this.pendingTimers[localKey];
@@ -488,14 +521,18 @@ Page({
     const messages = this.data.messages.map(msg => (msg.localKey === localKey ? serverMessage : msg));
     const exists = messages.some(msg => String(msg.id) === String(data.id) && msg.localKey !== localKey);
     const nextMessages = exists ? messages.filter(msg => msg.localKey !== localKey) : messages;
-    Object.keys(this.pendingByRequest).forEach((requestId) => {
-      if (this.pendingByRequest[requestId] === localKey) delete this.pendingByRequest[requestId];
-    });
-    delete this.pendingPayloads[localKey];
+    this.clearPending(localKey);
     this.setData({ messages: nextMessages }, () => {
       this.scrollToBottom();
       this.markAsRead();
     });
+  },
+
+  clearPending(localKey) {
+    Object.keys(this.pendingByRequest).forEach((requestId) => {
+      if (this.pendingByRequest[requestId] === localKey) delete this.pendingByRequest[requestId];
+    });
+    delete this.pendingPayloads[localKey];
   },
 
   failPending(requestId, tip) {
@@ -505,7 +542,7 @@ Page({
   },
 
   failPendingByLocalKey(localKey, tip) {
-    if (!localKey) return;
+    if (!this.pendingPayloads[localKey]) return;
     if (this.pendingTimers[localKey]) {
       clearTimeout(this.pendingTimers[localKey]);
       delete this.pendingTimers[localKey];
@@ -522,7 +559,7 @@ Page({
     if (!localKey || !payload) return;
     const messages = this.data.messages.filter(msg => msg.localKey !== localKey);
     this.setData({ messages });
-    delete this.pendingPayloads[localKey];
+    this.clearPending(localKey);
     return this.dispatchSend(payload);
   },
 
@@ -649,15 +686,32 @@ Page({
   },
 
   markAsRead() {
+    if (this.hidden) return;
     const msgs = this.data.messages;
     // 本地占位消息还没有服务端 ID，不能作为已读游标上报。
     const realMessages = msgs.filter(msg => isRealMessageId(msg.id));
     if (realMessages.length === 0) return;
     const lastMsg = realMessages[realMessages.length - 1];
-    const { ws } = getServices();
-    ws.sendRead({
-      conversationId: this.data.conversationId,
-      lastReadMessageId: lastMsg.id
+    const { ws, http, unread } = getServices();
+    const conversationId = this.data.conversationId;
+    const lastReadMessageId = String(lastMsg.id);
+    if (ws.getStatus().state !== 'polling') {
+      ws.sendRead({ conversationId, lastReadMessageId });
+      return;
+    }
+    if (this.httpReadId && compareMessageIds(lastReadMessageId, this.httpReadId) <= 0) return;
+    this.httpReadId = lastReadMessageId;
+    http.request({
+      path: `/chats/conversations/${conversationId}/messages`,
+      method: 'PUT',
+      data: { lastReadMessageId }
+    }).then(() => {
+      if (unread && ws.getStatus().state === 'polling') {
+        unread.refresh().catch(() => {}); // 刷新失败时由下一轮全局轮询恢复
+      }
+    }, () => {
+      // 下轮重试失败的已读上报，不覆盖更新的游标。
+      if (this.httpReadId === lastReadMessageId) this.httpReadId = '';
     });
   },
 
