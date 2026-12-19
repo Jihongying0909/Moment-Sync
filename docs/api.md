@@ -958,6 +958,18 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | POST `/{id}/messages` | `{"messageType":"POST_CARD","refPostId":"12"}` | 分享当前账号可读的印记。无权分享时返回 `403/40301`，不写消息 |
 | PUT `/{id}/messages` | `{"lastReadMessageId":"123"}` | `{lastReadMessageId,unreadCount}`；必须为本会话、本轮成员期间的真实消息，单调递增 |
 
+**发送超时与重试**
+
+HTTP 发送消息与 WebSocket `SEND` 共用可选字段 `clientMessageId`（1–64 位英文字母、数字、短横线或下划线）。客户端在首次发送时生成，例如 UUID。重发、重连或切换传输方式时沿用原值。用户再次主动发送，即使正文相同，也要生成新值。
+
+```json
+{"messageType":"TEXT","content":"你好","clientMessageId":"a9080d0a-93ca-42c1-b35f-ad184396d81a"}
+```
+
+- 同一发送人在同一会话中重试，后端重新校验权限。命中原记录时返回原消息 ID，不再写入、推送或增加未读数。对同一标识发送不同的有效内容，或试图重放上次入群期间的消息，返回 `409/40901`。收到冲突后先核对历史记录。
+- 未提供该字段的旧客户端，只有同一 WebSocket 连接中带相同 `requestId` 的重复发送能识别。重连后请求序号可重新开始。无标识的 HTTP 请求按新消息处理。
+- 单实例在内存中保存最近 8192 条带标识的发送记录，仅保存标识和消息 ID。实例重启、记录淘汰或请求被路由到其他实例后，先核对历史记录再决定是否重发。
+
 会话对象示例：
 
 ```json
@@ -1009,7 +1021,7 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 
 ```json
 {"type":"AUTH","requestId":"auth-1","token":"<登录返回的 JWT>"}
-{"type":"SEND","requestId":"send-1","conversationId":"42","messageType":"TEXT","content":"你好"}
+{"type":"SEND","requestId":"send-1","conversationId":"42","messageType":"TEXT","content":"你好","clientMessageId":"a9080d0a-93ca-42c1-b35f-ad184396d81a"}
 {"type":"SEND","requestId":"send-2","conversationId":"42","messageType":"IMAGE","content":"http://localhost:8080/api/files/images/<已上传文件>"}
 {"type":"SEND","requestId":"send-3","conversationId":"42","messageType":"POST_CARD","refPostId":"12"}
 {"type":"READ","requestId":"read-1","conversationId":"42","lastReadMessageId":"101"}
@@ -1032,7 +1044,7 @@ ChatMessage message = messages.send(currentUserId, Long.parseLong(conversation.i
 
 SEND、READ 复用 HTTP 的同一业务与事务。HTTP 兜底发消息也触发 MESSAGE；只有事务提交后才进入有界异步推送队列，回滚无消息或通知推送。每位接收者在投递前分别重新读取当前权限和加入边界、分别渲染帖子卡片；不会把发送者的卡片预览广播给其他人。排队后被踢、退群、解除好友或重新加入的用户，不会收到已失去权限或旧成员期间的 MESSAGE。成员变化向受影响用户发送通用 CONVERSATIONS_CHANGED（含被移除者），不携带原群名册和私有详情；客户端刷新自己的会话列表。被移除者仍能用该连接参与其他会话。解除好友后的私聊历史仍可通过 HTTP 读取并标已读。
 
-AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重新查询聊天未读数，通知写入及一键已读重新查询通知未读数，不累计客户端本地估值。计数与消息帧可交错。推送是在线提示；连接断开、队列满或慢客户端失败时不回滚已提交操作。重连先 AUTH，再用 HTTP 补历史、会话列表与未读数；仅在确认发送结果后重试业务发送（当前没有客户端幂等键）。多实例部署需另行加入跨实例事件分发，当前推送注册表仅在单应用实例内。
+AUTH 后推送实际聊天和通知未读数；消息、已读和成员变化重新查询聊天未读数，通知写入及一键已读重新查询通知未读数，不累计客户端本地估值。计数与消息帧可交错。推送是在线提示；连接断开、队列满或慢客户端失败时不回滚已提交操作。重连先 AUTH，再用 HTTP 补历史、会话列表与未读数；重试发送时沿用首次发送的 `clientMessageId`，详见上文“发送超时与重试”。多实例部署需另行加入跨实例事件分发，当前推送注册表仅在单应用实例内。
 
 资源上限默认：全局 1000 连接、每用户 5 连接、文本完整消息 16 KiB（含 UTF-8 字节检查；分片不能绕过）、单连接发送缓冲 64 KiB、发送超时 5 秒。超额连接关闭 1008；每用户认证超额先返回 `42901`。过大消息关闭 1009，二进制关闭 1003；不支持 STOMP/SockJS。格式错误、数组、错误字段类型或枚举返回 `40001`；未认证时还会关闭 1008，已认证时可修正后继续。后台推送固定 2 个工作线程、队列最多 256 个任务；队列满丢弃实时提示，HTTP/历史可恢复。部署配置和可复现测试见 backend/README.md。
 

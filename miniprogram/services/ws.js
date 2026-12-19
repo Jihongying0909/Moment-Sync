@@ -49,6 +49,7 @@ function createWsClient(deps = {}) {
 
   const messageListeners = new Set();
   const statusListeners = new Set();
+  const pollListeners = new Set();
 
   let socketTask = null;
   let state = 'idle'; // idle | connecting | authenticating | connected | reconnecting | polling | closed
@@ -157,13 +158,22 @@ function createWsClient(deps = {}) {
   }
 
   function triggerPoll() {
-    if (typeof onPoll !== 'function') return;
+    if (state !== 'polling') return;
     if (auth && typeof auth.getToken === 'function' && !auth.getToken()) return;
-    try {
-      Promise.resolve(onPoll()).catch(() => {});
-    } catch (_) {
-      // 轮询回调异常不影响定时循环
+    // 聊天室与宿主角标共用同一轮询时钟，任一请求失败不影响其他监听者。
+    for (const listener of [onPoll, ...pollListeners]) {
+      if (!listener) continue;
+      try {
+        Promise.resolve(listener()).catch(() => {});
+      } catch (_) {
+        // 下轮继续同步
+      }
     }
+  }
+
+  function subscribePoll(listener) {
+    pollListeners.add(listener);
+    return () => pollListeners.delete(listener);
   }
 
   function enterPollingFallback() {
@@ -408,13 +418,14 @@ function createWsClient(deps = {}) {
     return sendRaw(socketTask, payload);
   }
 
-  function sendChatMessage({ conversationId, messageType = 'TEXT', content, refPostId, requestId } = {}) {
+  function sendChatMessage({ conversationId, messageType = 'TEXT', content, refPostId, requestId, clientMessageId } = {}) {
     const frame = {
       type: 'SEND',
       requestId: requestId || nextRequestId('send'),
       conversationId: String(conversationId || ''),
       messageType: String(messageType || 'TEXT')
     };
+    if (clientMessageId) frame.clientMessageId = clientMessageId;
     if (content !== undefined && content !== null) frame.content = String(content);
     if (refPostId !== undefined && refPostId !== null && refPostId !== '') frame.refPostId = String(refPostId);
     return send(frame) ? frame.requestId : '';
@@ -451,6 +462,7 @@ function createWsClient(deps = {}) {
     sendRead,
     onMessage,
     onStatus,
+    onPoll: subscribePoll,
     getStatus,
     computeBackoffDelay
   };
