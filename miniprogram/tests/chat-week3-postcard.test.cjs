@@ -9,8 +9,10 @@ const { runInNewContext } = require('node:vm');
 function loadPage(path, services, wx = {}) {
   const source = readFileSync(join(__dirname, '..', path), 'utf8');
   let page;
+  const images = { exports: {} };
+  runInNewContext(readFileSync(join(__dirname, '..', 'services/cloud-images.js'), 'utf8'), { module: images, wx });
   runInNewContext(source, {
-    require: () => ({ getServices: () => services }),
+    require: (name) => name.endsWith('/cloud-images') ? images.exports : { getServices: () => services },
     Page: (definition) => { page = definition; },
     setTimeout: () => {},
     wx: {

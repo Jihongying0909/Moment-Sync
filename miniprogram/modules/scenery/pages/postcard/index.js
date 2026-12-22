@@ -319,7 +319,7 @@ Page({
   onPreviewRendered() {
     if (!this.data.renderedTempPath) return;
     if (typeof wx !== 'undefined' && typeof wx.previewImage === 'function') {
-      wx.previewImage({
+      require('../../../../services/cloud-images').preview({
         current: this.data.renderedTempPath,
         urls: [this.data.renderedTempPath]
       });

@@ -251,6 +251,7 @@ Page({
   },
 
   onHide() {
+    clearTimeout(this.photoTimer);
     this.hidden = true;
     this.historyRequestId++;
     this.loadingHistory = false;
@@ -361,7 +362,7 @@ Page({
       this.setData({ status: res.state });
       if (res.state === 'connected' && previousState !== 'connected') {
         this.loadHistory();
-      } else if (res.state === 'closed') {
+      } else if (res.state === 'closed' && !this.hidden) {
         wx.showToast({ title: '无法连接聊天服务器', icon: 'none' });
       }
     });
@@ -641,7 +642,7 @@ Page({
   onPreviewImage(e) {
     const url = e.currentTarget.dataset.url;
     if (!url || typeof wx === 'undefined' || typeof wx.previewImage !== 'function') return;
-    wx.previewImage({ current: url, urls: [url] });
+    require('../../../../services/cloud-images').preview({ current: url, urls: [url] });
   },
 
   // 明信片底部「查看风物墙」：跨分包导航统一走主包路由。
@@ -662,7 +663,7 @@ Page({
     const url = stringValue(e.currentTarget.dataset.url);
     if (!url) return;
     wx.showLoading({ title: '保存中...' });
-    return saveImageToAlbum(url).then(() => {
+    return require('../../../../services/cloud-images').resolve(url).then(saveImageToAlbum).then(() => {
       wx.hideLoading();
       wx.showToast({ title: '已保存到相册', icon: 'success' });
     }).catch((err) => {
@@ -713,6 +714,16 @@ Page({
       // 下轮重试失败的已读上报，不覆盖更新的游标。
       if (this.httpReadId === lastReadMessageId) this.httpReadId = '';
     });
+  },
+
+  onPhotoReady(e) {
+    const msgs = this.data.messages;
+    if (!this.hidden && msgs.length && String(e.currentTarget.dataset.message) === String(msgs[msgs.length-1].id)) {
+      clearTimeout(this.photoTimer);
+      this.photoTimer = setTimeout(() => {
+        if (!this.hidden) this.setData({scrollIntoView:'chat-end'});
+      }, 220);
+    }
   },
 
   scrollToBottom() {

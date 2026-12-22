@@ -113,7 +113,7 @@
     <!-- 选中图钉的底部快览卡 -->
     <view wx:if="{{selectedSpot}}" class="paper spot-preview-card">
       <view class="preview-top" data-id="{{selectedSpot.id}}" bindtap="onOpenSpotDetail">
-        <image wx:if="{{selectedSpot.coverUrl}}" class="preview-thumb" src="{{selectedSpot.coverUrl}}" mode="aspectFill" />
+        <cloud-image wx:if="{{selectedSpot.coverUrl}}" class="preview-thumb" src="{{selectedSpot.coverUrl}}" mode="aspectFill" />
         <view wx:else class="preview-thumb preview-thumb-fallback">{{selectedSpot.stampLabel}}</view>
         <view class="preview-info">
           <view class="preview-title-row">
@@ -153,7 +153,7 @@
         bindtap="onOpenSpotDetail"
       >
         <view class="spot-cover-wrap">
-          <image wx:if="{{item.coverUrl}}" class="spot-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <cloud-image wx:if="{{item.coverUrl}}" class="spot-cover" src="{{item.coverUrl}}" mode="aspectFill" />
           <view wx:else class="spot-cover spot-cover-empty">{{item.stampLabel}}</view>
           <view wx:if="{{item.inSeason}}" class="spot-season-pill">当季</view>
           <view class="spot-stamp-circle {{item.stamped ? 'lit' : 'unlit'}}">{{item.stampLabel}}</view>
@@ -184,7 +184,7 @@
 
     <view wx:else class="postcard-grid">
       <view wx:for="{{myPostcards}}" wx:key="id" class="paper postcard-item">
-        <image
+        <cloud-image
           class="postcard-img"
           src="{{item.imageUrl}}"
           mode="aspectFill"

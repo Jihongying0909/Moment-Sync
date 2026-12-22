@@ -5,7 +5,7 @@
 
   <view wx:if="{{authenticated}}" class="paper profile-card">
     <view class="profile-head">
-      <image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill" aria-label="用户头像" />
+      <cloud-image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill" aria-label="用户头像" />
       <view wx:else class="avatar avatar-fallback">{{avatarInitial}}</view>
       <view class="profile-meta">
         <view class="nickname">{{(user && user.nickname) || '校园同学'}}</view>

@@ -1,0 +1,2 @@
+<view wx:if="{{error}}" class="retry" catchtap="retry">重试</view>
+<image wx:elif="{{local}}" src="{{local}}" mode="{{mode}}" class="{{mode==='widthFix'?'adaptive':''}}" bindload="loaded" binderror="failed" />

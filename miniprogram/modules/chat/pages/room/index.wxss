@@ -69,3 +69,5 @@
   .input { line-height: 36rpx; padding: 12rpx 20rpx; font-size: 28rpx; }
   .send-btn { margin-left: 10rpx; padding: 0 24rpx; font-size: 28rpx; }
 }
+
+.img { width: 360rpx; max-width: 100%; }

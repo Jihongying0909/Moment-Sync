@@ -157,11 +157,11 @@ function createWsClient(deps = {}) {
     }, heartbeatMs);
   }
 
-  function triggerPoll() {
+  function triggerPoll(roomOnly=false) {
     if (state !== 'polling') return;
     if (auth && typeof auth.getToken === 'function' && !auth.getToken()) return;
     // 聊天室与宿主角标共用同一轮询时钟，任一请求失败不影响其他监听者。
-    for (const listener of [onPoll, ...pollListeners]) {
+    for (const listener of (roomOnly ? pollListeners : [onPoll, ...pollListeners])) {
       if (!listener) continue;
       try {
         Promise.resolve(listener()).catch(() => {});
@@ -186,7 +186,13 @@ function createWsClient(deps = {}) {
     authenticated = false;
     setState('polling');
     triggerPoll();
-    pollTimer = scheduleInterval(triggerPoll, pollIntervalMs);
+    // Keep the inbox at 15s. Update a visible room every 3s while the socket is unavailable.
+    if (deps.container && !deps.pollIntervalMs) {
+      let tick = 0;
+      pollTimer = scheduleInterval(() => triggerPoll(++tick % 5 !== 0), 3000);
+    } else {
+      pollTimer = scheduleInterval(triggerPoll, pollIntervalMs);
+    }
   }
 
   function computeBackoffDelay(attempt) {
@@ -255,7 +261,11 @@ function createWsClient(deps = {}) {
     }
 
     const api = getWx();
-    if (!wsBaseUrl || !api || typeof api.connectSocket !== 'function') {
+    const container = deps.container;
+    const supported = api && (container
+      ? api.cloud && typeof api.cloud.connectContainer === 'function'
+      : typeof api.connectSocket === 'function');
+    if (!wsBaseUrl || !supported) {
       enterPollingFallback();
       return false;
     }
@@ -264,17 +274,45 @@ function createWsClient(deps = {}) {
     authenticated = false;
     setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
 
-    let task = null;
+    if (container) {
+      // 云托管异步返回 socketTask，退出或切换账号后丢弃过期连接。
+      const pending = {};
+      socketTask = pending;
+      function failed() {
+        if (socketTask !== pending) return;
+        socketTask = null;
+        clearAuthTimer();
+        scheduleReconnect();
+      }
+      authTimer = scheduleTimeout(failed, 20000);
+      try {
+        api.cloud.connectContainer({
+          config: { env: container.env }, service: container.service, path: '/ws/chat'
+        }).then(result => {
+          const task = result && result.socketTask;
+          if (socketTask !== pending || manualClose) {
+            closeTaskSilently(task, 1000, 'cancelled');
+            return;
+          }
+          clearAuthTimer();
+          socketTask = null;
+          attachSocket(task, token);
+        }, failed);
+        return true;
+      } catch (_) {
+        failed();
+        return false;
+      }
+    }
     try {
-      // 按后端契约：握手仅建立连接，不在 URL 或 Header 中携带 JWT，首帧发送 AUTH
-      task = api.connectSocket({
-        url: sanitizeWsUrl(wsBaseUrl)
-      });
+      return attachSocket(api.connectSocket({ url: sanitizeWsUrl(wsBaseUrl) }), token);
     } catch (_) {
       scheduleReconnect();
       return false;
     }
+  }
 
+  function attachSocket(task, token) {
     if (!task || typeof task.onOpen !== 'function') {
       enterPollingFallback();
       return false;

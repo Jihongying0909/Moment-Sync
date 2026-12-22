@@ -8,42 +8,42 @@
   </view>
 
   <view wx:if="{{status !== 'connected'}}" class="status-bar">
-    {{status === 'connecting' ? '正在连接服务器...' : (status === 'authenticationRequired' ? '请重新登录' : '连接已断开，已切换为轮询同步')}}
+    {{status === 'polling' ? '正在通过轮询同步消息' : (status === 'authenticationRequired' ? '请重新登录' : '正在连接聊天服务…')}}
   </view>
 
-  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" scroll-with-animation>
+  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}">
     <view
       wx:for="{{messages}}"
       wx:key="id"
       id="msg-{{item.id}}"
       class="message-row {{item.isSelf ? 'self' : ''}}"
     >
-      <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <cloud-image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <view class="bubble-wrap">
         <view class="bubble">
           <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.text}}</view>
-          <image
+          <cloud-image
             wx:elif="{{item.messageType === 'IMAGE'}}"
             class="img"
             src="{{item.imageUrl}}"
-            mode="widthFix"
+            mode="widthFix" bind:loaded="onPhotoReady" data-message="{{item.id}}"
             data-url="{{item.imageUrl}}"
             bindtap="onPreviewImage"
-          ></image>
+          ></cloud-image>
           <view wx:elif="{{item.isPostcard}}" class="postcard-bubble">
             <view class="postcard-head">
               <text class="postcard-stamp">{{item.postcardStampLabel}}</text>
               <text class="postcard-campus">{{item.postcardCampusLabel}}</text>
             </view>
-            <image
+            <cloud-image
               wx:if="{{item.postcardImageUrl}}"
               class="postcard-image"
               src="{{item.postcardImageUrl}}"
-              mode="widthFix"
+              mode="widthFix" bind:loaded="onPhotoReady" data-message="{{item.id}}"
               data-url="{{item.postcardImageUrl}}"
               bindtap="onPreviewImage"
               bindlongpress="onSavePostcard"
-            ></image>
+            ></cloud-image>
             <view wx:if="{{item.postcardBlessing}}" class="postcard-blessing">{{item.postcardBlessing}}</view>
             <view class="postcard-foot">
               <text wx:if="{{item.postcardSentDate}}" class="postcard-date">{{item.postcardSentDate}}</text>
@@ -62,7 +62,7 @@
             data-post-id="{{item.cardPostId}}"
             bindtap="onOpenPostCard"
           >
-            <image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></image>
+            <cloud-image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></cloud-image>
             <view class="post-card-body">
               <text class="post-card-label">拾光印记</text>
               <text class="post-card-title">{{item.cardTitle}}</text>
@@ -83,6 +83,7 @@
         </view>
       </view>
     </view>
+    <view id="chat-end" style="height:2px"></view>
   </scroll-view>
 
   <view class="input-bar">
