@@ -332,6 +332,7 @@ function normalizeComments(raw) {
     result.push({
       id: id,
       content: text(item.content),
+        imageUrls: Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === 'string') : [],
       author: base.normalizeAuthor(item.author || item.user),
       createdAt: text(firstValue(item.createdAt, item.created_at)),
       parentCommentId: idString(firstValue(item.parentId, item.parentCommentId, item.parent_id)),

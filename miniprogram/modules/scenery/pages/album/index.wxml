@@ -76,7 +76,7 @@
   <!-- 视图一：双校区 3:4 手账地图 + 交互图钉 -->
   <block wx:elif="{{viewMode === 'map'}}">
     <view class="paper map-frame">
-      <view class="map-canvas-box">
+      <view class="map-style-switch"><button class="{{mapStyle === '3d' ? 'chosen' : ''}}" data-style="3d" disabled="{{!map3dAvailable}}" bindtap="onMapStyle">立体纸艺</button><button class="{{mapStyle === 'flat' ? 'chosen' : ''}}" data-style="flat" bindtap="onMapStyle">手绘平面</button></view><campus-3d wx:if="{{mapStyle === '3d'}}" campus="{{campus}}" spots="{{spots}}" selected-id="{{selectedSpot.id}}" bindselect="on3dSelect" bindunavailable="on3dUnavailable"/><view wx:else class="map-canvas-box">
         <image
           wx:if="{{!mapLoadError && mapUrl}}"
           class="map-bg"

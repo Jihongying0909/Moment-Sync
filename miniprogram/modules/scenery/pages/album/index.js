@@ -5,6 +5,7 @@ const MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 Page({
   data: {
+    mapStyle: '3d', map3dAvailable: true,
     viewMode: 'map', // map | grid | postcards
     campus: 'YUEHAI',
     campuses: sceneryModel.CAMPUSES,
@@ -104,6 +105,10 @@ Page({
     });
     this.loadSpots();
   },
+
+  onMapStyle(event) {const style=event.currentTarget.dataset.style;if(style==='flat'||(style==='3d'&&this.data.map3dAvailable))this.setData({mapStyle:style});},
+  on3dUnavailable(){this.setData({map3dAvailable:false,mapStyle:'flat'});wx.showToast({title:'当前设备使用平面地图',icon:'none'});},
+  on3dSelect(event){return this.onSelectPin({currentTarget:{dataset:{id:event.detail.id}}});},
 
   onMapError() {
     this.setData({ mapLoadError: true });

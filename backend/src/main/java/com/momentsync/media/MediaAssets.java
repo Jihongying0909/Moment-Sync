@@ -281,6 +281,7 @@ public class MediaAssets {
             p.put("id", id);
             p.put("url", asset.url());
             p.put("now", LocalDateTime.now(clock));
+            p.put("commentImage", "%\"" + asset.url() + "\"%");
             boolean allowed =
                     switch (values[3]) {
                         case "P" ->
@@ -298,6 +299,9 @@ public class MediaAssets {
                                                         + StoryVisibility.READABLE,
                                                 p)
                                         > 0;
+                        case "C" -> count("SELECT COUNT(*) FROM comment c JOIN post p ON p.id=c.post_id"
+                                + " WHERE c.id=:id AND c.status='PUBLISHED' AND c.image_urls LIKE :commentImage AND "
+                                + PostVisibility.FOR_VIEWER,p) > 0;
                         case "U" -> asset.owner() == viewer && previewReadable(asset, p);
                         default -> false;
                     };

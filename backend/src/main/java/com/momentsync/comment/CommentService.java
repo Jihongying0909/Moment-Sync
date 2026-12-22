@@ -20,8 +20,10 @@ class CommentService {
 
     private final JdbcTemplate jdbc;
     private final NotificationService notifications;
+    private final com.momentsync.media.MediaAssets media;
 
-    CommentService(PostRepository posts, CommentRepository comments, ActiveAccounts accounts, ContentPolicy policy, JdbcTemplate jdbc, NotificationService notifications) {
+    CommentService(PostRepository posts, CommentRepository comments, ActiveAccounts accounts, ContentPolicy policy, JdbcTemplate jdbc, NotificationService notifications, com.momentsync.media.MediaAssets media) {
+        this.media = media;
         this.jdbc = jdbc;
         this.notifications = notifications;
         this.posts = posts;
@@ -35,15 +37,19 @@ class CommentService {
         validatePostId(postId);
         var pagination = new PageRequest(page, pageSize);
         posts.visibleAuthor(postId,userId,false);
-        return comments.list(postId, pagination);
+        return comments.list(postId, userId, pagination);
     }
 
     @Transactional
-    CommentResponse publish(long postId, long userId, String content, Long parentId) {
+    CommentResponse publish(long postId, long userId, String content, Long parentId, java.util.List<String> imageUrls) {
         validatePostId(postId);
         String cleaned = content == null ? "" : content.strip();
-        if (cleaned.replaceAll("[\\p{Z}\\s\\p{Cf}]+", "").isEmpty() || cleaned.length() > 500) {
-            throw ApiException.invalid("评论须为 1–500 个字符，不能只有空白");
+        var images = imageUrls == null ? java.util.List.<String>of() : imageUrls;
+        if (images.size() > 3 || images.stream().anyMatch(url -> url == null || url.isBlank() || url.length() > 2000)) {
+            throw ApiException.invalid("评论最多附带 3 张本站上传的图片");
+        }
+        if ((cleaned.replaceAll("[\\p{Z}\\s\\p{Cf}]+", "").isEmpty() && images.isEmpty()) || cleaned.length() > 500) {
+            throw ApiException.invalid("请填写 1–500 个字符或添加图片");
         }
         policy.check(cleaned);
         accounts.requireActive(userId);
@@ -55,7 +61,9 @@ class CommentService {
             if (parent.isEmpty()) throw ApiException.invalid("只能回复同一印记的有效一级评论");
             recipient = parent.get(0);
         }
-        var result = comments.insert(postId,userId,cleaned,parentId);
+        if (!images.isEmpty()) comments.requireImageColumn();
+        var sources = images.stream().distinct().map(url -> media.authorizeReference(url,userId,"IMAGE",true,null)).toList();
+        var result = comments.insert(postId,userId,cleaned,parentId,sources);
         notifications.send(new NotificationCommand(recipient,userId,parentId == null ? NotificationType.COMMENT : NotificationType.REPLY,
                 "COMMENT",Long.parseLong(result.id()),parentId == null ? "印记收到评论" : "评论收到回复"));
         return result;

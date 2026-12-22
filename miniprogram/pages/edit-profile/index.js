@@ -2,13 +2,15 @@ const { getServices } = require('../../app');
 
 Page({
   data: {
-    nickname: '', bio: '', avatarUrl: '',
+    nickname: '', bio: '', avatarUrl: '', avatarPreview: '', avatarUploading: false, avatarError: '',
     tagList: [], selectedTagIds: [], submitting: false, profileStatus: 'idle'
   },
 
   onLoad() {
     return this.loadProfile();
   },
+
+  onUnload(){this._disposed=true;},
 
   async loadProfile() {
     if (this.data.profileStatus === 'loading') return;
@@ -59,49 +61,35 @@ Page({
     this.setData({ selectedTagIds: selected, tagList });
   },
 
-  async chooseAvatar() {
-    const { http, auth } = getServices();
-    wx.chooseMedia({
-      count: 1, mediaType: ['image'],
-      success: async (res) => {
-        const tempFilePath = res.tempFiles[0].tempFilePath;
-        wx.showLoading({ title: '上传中...' });
-        try {
-          if (http.uploadImage) {
-            const imageUrl = await http.uploadImage(tempFilePath);
-            this.setData({ avatarUrl: imageUrl });
-          } else {
-            // 兜底：如果 http.js 没封装 uploadImage，使用原生上传
-            const baseUrl = (http.getBaseUrl && http.getBaseUrl()) || 'http://localhost:8080';
-            const token = auth.getToken();
-            const uploadRes = await new Promise((resolve, reject) => {
-              wx.uploadFile({
-                url: `${String(baseUrl).replace(/\/+$/, '')}/api/files/images`,
-                filePath: tempFilePath,
-                name: 'file',
-                header: token ? { Authorization: `Bearer ${token}` } : {},
-                success: resolve, fail: reject
-              });
-            });
-            const body = JSON.parse(uploadRes.data);
-            if (body.code === 0 && body.data) {
-              this.setData({ avatarUrl: body.data.imageUrl || body.data.url });
-            } else {
-              throw new Error(body.message || '上传失败');
-            }
-          }
-          wx.showToast({ title: '上传成功', icon: 'success' });
-        } catch (err) {
-          wx.showToast({ title: err.message || '上传失败', icon: 'none' });
-        } finally { wx.hideLoading(); }
-      }
-    });
+  onChooseAvatar(event){const path=event.detail&&event.detail.avatarUrl;if(path)return this.uploadAvatar(path);},
+
+  chooseAvatar() {
+    if(this.data.avatarUploading||this.data.submitting)return;
+    wx.chooseMedia({count:1,mediaType:['image'],sizeType:['compressed'],success:res=>{const file=res.tempFiles&&res.tempFiles[0];if(!file)return;if(file.size>5*1024*1024){this.setData({avatarError:'头像图片最大 5MB，请先压缩后再选'});return;}this.uploadAvatar(file.tempFilePath);},fail:err=>{if(!/cancel/i.test(err.errMsg||''))this.setData({avatarError:'无法打开相册，请检查微信相册权限'});}});
   },
 
+  async uploadAvatar(path){
+    if(this.data.avatarUploading||this.data.submitting||this.data.profileStatus!=='ready')return;
+    this._avatarPath=path;
+    this.setData({avatarPreview:path,avatarUploading:true,avatarError:''});
+    try{
+      const {http}=getServices();
+      if(typeof http.uploadImage!=='function')throw new Error('公共上传服务暂不可用');
+      const url=await http.uploadImage(path,'file','GENERAL');
+      if(!url||typeof url!=='string'||!/^(https?:\/\/|\/(?!\/))/.test(url))throw new Error('上传未返回有效的头像地址');
+      if(this._disposed)return;
+      this.setData({avatarUrl:url,avatarPreview:''});
+      wx.showToast({title:'上传完成，请保存资料',icon:'none'});
+    }catch(err){if(!this._disposed)this.setData({avatarPreview:'',avatarError:err.message||'头像上传失败，可以重试'});}
+    finally{if(!this._disposed)this.setData({avatarUploading:false});}
+  },
+  retryAvatar(){if(this._avatarPath)return this.uploadAvatar(this._avatarPath);},
+  onAvatarError(){this.setData({avatarPreview:''});},
+
   async onSubmit() {
-    if (this.data.profileStatus !== 'ready' || this.data.submitting) return;
+    if (this.data.profileStatus !== 'ready' || this.data.submitting || this.data.avatarUploading) return;
     const { nickname, bio, avatarUrl, selectedTagIds } = this.data;
-    if (!nickname) return wx.showToast({ title: '昵称不能为空', icon: 'none' });
+    if (!nickname.trim()) return wx.showToast({ title: '昵称不能为空', icon: 'none' });
 
     this.setData({ submitting: true });
     const { http, auth } = getServices();
@@ -110,7 +98,7 @@ Page({
       await http.request({
         path: '/users/me/profile',
         method: 'PUT',
-        data: { nickname, bio: bio || null, avatarUrl: avatarUrl || null, tagIds: selectedTagIds }
+        data: { nickname:nickname.trim(), bio: bio || null, avatarUrl: avatarUrl || null, tagIds: selectedTagIds }
       });
       
       const updatedUser = await http.request({ path: '/users/me', method: 'GET' });

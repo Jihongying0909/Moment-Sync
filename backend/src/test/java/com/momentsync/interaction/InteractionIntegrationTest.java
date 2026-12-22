@@ -52,6 +52,7 @@ class InteractionIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired ContentPolicy policy;
+    @Autowired com.momentsync.media.MediaAssets media;
     @BeforeEach void initialize() throws Exception {
         String schema = Files.readString(Path.of("../database/schema.sql"));
         // 复用仓库真实表结构，仅剔除建库/USE，防止写入团队数据库。
@@ -152,6 +153,54 @@ class InteractionIntegrationTest {
     @Test void bigintIdsAreSerializedAsStrings() throws Exception {
         jdbc.update("INSERT INTO post(id,user_id,title,content) VALUES (9007199254740993,2,'大 ID','内容')");
         search("大 ID", null).andExpect(jsonPath("$.data.items[0].id").value("9007199254740993"));
+    }
+    @Test void oldSchemaKeepsTextCommentsAndRejectsAttachmentsUntilMigrated() throws Exception {
+        jdbc.execute("ALTER TABLE comment RENAME COLUMN image_urls TO pre_migration_images");
+        try {
+            publish(1, "文字兼容").andExpect(status().isOk()).andExpect(jsonPath("$.data.imageUrls").isEmpty());
+            mvc.perform(get("/api/posts/1/comments").header("Authorization", "Bearer test-user-2"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].imageUrls").isEmpty());
+            mvc.perform(post("/api/posts/1/comments").header("Authorization", "Bearer test-user-2")
+                    .contentType("application/json").content("""
+                            {"content":"不要丢图","imageUrls":["/api/files/images/example.jpg"]}
+                            """))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM comment WHERE content='不要丢图'", Integer.class)).isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE comment RENAME COLUMN pre_migration_images TO image_urls");
+        }
+    }
+
+    @Test void imageCommentIsSharedAndCannotBorrowAnotherUsersUpload() throws Exception {
+        String url="http://localhost:8080/api/files/images/12345678-1234-1234-1234-123456789abc.jpg";
+        jdbc.update("DELETE FROM media_asset WHERE asset_key=?","12345678-1234-1234-1234-123456789abc.jpg");
+        jdbc.update("INSERT INTO media_asset(asset_key,owner_id,media_type,source_url,purpose) VALUES(?,2,'IMAGE',?,'POST')",
+                "12345678-1234-1234-1234-123456789abc.jpg",url);
+        String body=new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Map.of("content","","imageUrls",java.util.List.of(url)));
+        mvc.perform(post("/api/posts/1/comments").header("Authorization","Bearer test-user-3").contentType("application/json").content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/posts/1/comments").header("Authorization","Bearer test-user-2").contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.imageUrls.length()").value(1))
+                .andExpect(jsonPath("$.data.imageUrls[0]").value(org.hamcrest.Matchers.containsString("ticket=")));
+        String response=mvc.perform(get("/api/posts/1/comments").header("Authorization","Bearer test-user-3"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].imageUrls.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        String image=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).at("/data/items/0/imageUrls/0").asText();
+        String ticket=image.substring(image.indexOf("ticket=")+7);
+        assertThat(media.verify("12345678-1234-1234-1234-123456789abc.jpg",ticket).owner()).isEqualTo(2);
+        jdbc.update("UPDATE post SET visibility='PRIVATE' WHERE id=1");
+        assertThatThrownBy(()->media.verify("12345678-1234-1234-1234-123456789abc.jpg",ticket)).isInstanceOf(ApiException.class);
+        jdbc.update("UPDATE post SET visibility='PUBLIC' WHERE id=1");
+        jdbc.update("UPDATE comment SET status='DELETED' WHERE content='' AND post_id=1");
+        assertThatThrownBy(()->media.verify("12345678-1234-1234-1234-123456789abc.jpg",ticket)).isInstanceOf(ApiException.class);
+        assertThat(jdbc.queryForObject("SELECT image_urls FROM comment WHERE content='' AND post_id=1",String.class)).contains(url);
+    }
+    @Test void rejectsExternalAndTooManyCommentImages() throws Exception {
+        var json=new com.fasterxml.jackson.databind.ObjectMapper();
+        for(var images:java.util.List.of(java.util.List.of("https://example.com/other.jpg"),java.util.Collections.nCopies(4,"https://example.com/image.jpg"))) {
+            mvc.perform(post("/api/posts/1/comments").header("Authorization","Bearer test-user-2").contentType("application/json")
+                    .content(json.writeValueAsString(Map.of("content","图片","imageUrls",images)))).andExpect(status().isBadRequest());
+        }
     }
     private org.springframework.test.web.servlet.ResultActions search(String keyword, String tag) throws Exception {
         var request = get("/api/posts/search").param("keyword", keyword).header("Authorization", "Bearer test-user-2");
