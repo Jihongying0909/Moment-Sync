@@ -15,9 +15,22 @@ sql() { mysql "${opts[@]}" --batch --skip-column-names --database="$DB_NAME" "$@
 # seed.sql 的 USE 在第一行，schema.sql 的 USE 在建库语句之后。
 body() { awk '/^USE moment_sync;$/ {selected=1; next} selected' "$1"; }
 # 演示库的表名必须和当前 schema 一致。仅比较数量无法发现错库或表被替换。
-expected=$(awk '/^CREATE TABLE IF NOT EXISTS / {gsub(/`/, "", $6); print $6}' "$here/../schema.sql" | LC_ALL=C sort)
+base_tables=$(awk '/^CREATE TABLE IF NOT EXISTS / {gsub(/`/, "", $6); print $6}' "$here/../schema.sql" | LC_ALL=C sort)
 verify_tables() {
-  local actual
+  local actual image_columns
+  expected=$base_tables
+  # CloudImageStore 仅在开启云图片时建表。对其他附加表仍严格拒绝。
+  image_columns=$(sql -e "SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='moment_image_bytes' AND is_nullable='NO'
+      AND ((column_name='asset_key' AND column_type='varchar(64)' AND character_set_name='ascii' AND column_key='PRI')
+        OR (column_name='body' AND data_type='mediumblob')
+        OR (column_name='created_at' AND data_type='timestamp'))")
+  if [[ $image_columns == 3 ]]; then
+    expected=$(printf '%s\n' "$base_tables" moment_image_bytes | LC_ALL=C sort)
+  elif [[ ${REQUIRE_CLOUD_IMAGES:-0} == 1 ]]; then
+    echo '云图片表不存在、不可见或结构不匹配，停止' >&2
+    exit 1
+  fi
   actual=$(sql -e "SELECT IF(engine='InnoDB', table_name, CONCAT('unsupported:', table_name))
                   FROM information_schema.tables WHERE table_schema=DATABASE()" | LC_ALL=C sort)
   if [[ -z $expected || "$actual" != "$expected" ]]; then

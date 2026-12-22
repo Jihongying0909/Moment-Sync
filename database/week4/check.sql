@@ -3,12 +3,13 @@ START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
 SELECT 'INFO', DATABASE(), VERSION(), @@character_set_database, @@collation_database;
 
 WITH checks AS (
-  SELECT 'schema_33' AS item, COUNT(*) AS actual, 33 AS expected
-  FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB'
+  SELECT 'base_tables' AS item, COUNT(*) AS actual, 33 AS expected
+  FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name<>'moment_image_bytes'
   UNION ALL SELECT 'foreign_keys', COUNT(*), 53 FROM information_schema.referential_constraints
     WHERE constraint_schema=DATABASE()
   UNION ALL SELECT 'non_utf8mb4', COUNT(*) + (@@character_set_database <> 'utf8mb4'), 0
     FROM information_schema.columns WHERE table_schema=DATABASE() AND character_set_name <> 'utf8mb4'
+      AND NOT (table_name='moment_image_bytes' AND column_name='asset_key' AND character_set_name='ascii')
   UNION ALL SELECT 'upgraded_columns', COUNT(*), 7 FROM information_schema.columns
     WHERE table_schema=DATABASE() AND (table_name,column_name) IN (
       ('user','credential_version'),('chat_member','joined_after_message_id'),
