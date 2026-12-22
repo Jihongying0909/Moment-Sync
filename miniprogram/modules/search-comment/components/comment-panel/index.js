@@ -20,7 +20,7 @@ Component({
     onPostChange() {
       if (!this._ready) return;
       this._submitToken = (this._submitToken || 0) + 1;
-      this.setData({ content: '', imageUrls: [], sending: false, submitError: '' });
+      this.setData({ content: '', imageUrls: [], uploading: false, sending: false, submitError: '' });
       return this.refresh();
     },
     refresh() {
@@ -55,15 +55,17 @@ Component({
       if(this.data.uploading || this.data.sending || this.data.imageUrls.length>=3)return;
       const postId=this.data.postId;
       const generation=this._generation;
-      wx.chooseMedia({count:3-this.data.imageUrls.length,mediaType:['image'],success:async res=>{
+      const active = () => this._ready && this.data.postId === postId && generation === this._generation;
+      wx.chooseMedia({count:3-this.data.imageUrls.length,mediaType:['image'],sizeType:['compressed'],success:async res=>{
+        if (!active() || this.data.uploading || this.data.sending) return;
         this.setData({uploading:true,submitError:''});
         try { for(const file of res.tempFiles){if(file.size>5*1024*1024)throw new Error('每张图片最大 5MB');const url=await api.uploadImage(file.tempFilePath);if(!this._ready||this.data.postId!==postId||generation!==this._generation)return;this.setData({imageUrls:this.data.imageUrls.concat(url)});} }
-        catch(error){if(this._ready)this.setData({submitError:error.message});}
-        finally{if(this._ready)this.setData({uploading:false});}
+        catch(error){if(active())this.setData({submitError:error.message});}
+        finally{if(active())this.setData({uploading:false});}
       }});
     },
     removeImage(event){if(this.data.sending||this.data.uploading)return;const index=Number(event.currentTarget.dataset.index);this.setData({imageUrls:this.data.imageUrls.filter((_,i)=>i!==index)});},
-    previewImage(event){const url=event.currentTarget.dataset.url;if(url)wx.previewImage({current:url,urls:[url]});},
+    previewImage(event){const url=event.currentTarget.dataset.url;if(url)return require('../../../../services/cloud-images').preview({current:url,urls:[url]});},
     onMore() {
       if (!this.data.loading && this.data.hasMore) return this.fetchPage(this.data.page + 1, this._generation);
     },
