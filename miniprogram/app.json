@@ -94,5 +94,8 @@
       }
     ]
   },
-  "sitemapLocation": "sitemap.json"
+  "sitemapLocation": "sitemap.json",
+  "usingComponents": {
+    "cloud-image": "/components/cloud-image/index"
+  }
 }

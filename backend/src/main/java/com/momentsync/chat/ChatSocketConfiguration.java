@@ -18,9 +18,11 @@ class ChatSocketConfiguration implements WebSocketConfigurer {
     private final ChatSocketHandler handler;
     private final List<String> origins;
 
-    ChatSocketConfiguration(ChatSocketHandler handler, @Value("${moment.cors.allowed-origins}") List<String> origins) {
+    ChatSocketConfiguration(ChatSocketHandler handler, @Value("${moment.cors.allowed-origins}") List<String> origins,
+            @Value("${moment.chat.cloud-origin:}") String cloudOrigin) {
         this.handler = handler;
-        this.origins = origins;
+        this.origins = new java.util.ArrayList<>(origins);
+        if (!cloudOrigin.isBlank()) this.origins.add(cloudOrigin);
     }
 
     @Override

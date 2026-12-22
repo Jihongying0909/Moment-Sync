@@ -1,0 +1,9 @@
+{
+  "name": "moment-sync-wechat-deploy",
+  "private": true,
+  "dependencies": {
+    "@wxcloud/cli": "2.3.3",
+    "@wxcloud/core": "2.3.3",
+    "miniprogram-ci": "2.1.31"
+  }
+}

@@ -64,7 +64,7 @@
           </view>
           <view class="capsule-title">{{item.title}}</view>
           <view wx:if="{{item.excerpt}}" class="muted capsule-excerpt">{{item.excerpt}}</view>
-          <image wx:if="{{item.imageUrl}}" class="capsule-cover" src="{{item.imageUrl}}" mode="aspectFill" />
+          <cloud-image wx:if="{{item.imageUrl}}" class="capsule-cover" src="{{item.imageUrl}}" mode="aspectFill" />
           <view class="capsule-foot muted">
             <text wx:if="{{item.campusLocation}}">📍 {{item.campusLocation}}</text>
             <text class="open-link">点击拆阅完整印记 →</text>

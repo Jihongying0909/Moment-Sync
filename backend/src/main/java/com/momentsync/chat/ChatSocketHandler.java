@@ -70,7 +70,7 @@ class ChatSocketHandler extends TextWebSocketHandler {
                 sessions.reject(connection, requestId, ApiException.invalid("连接已认证，请重新建立连接"));
                 return;
             }
-            ChatSocketFrame response = command(user, type, body, requestId);
+            ChatSocketFrame response = command(user, type, body, requestId, session.getId());
             sessions.sendAuthenticated(connection, () -> response);
         } catch (JsonProcessingException exception) {
             error(connection, requestId, ApiException.invalid("消息须为有效的 JSON 对象"));
@@ -95,10 +95,14 @@ class ChatSocketHandler extends TextWebSocketHandler {
         pushes.initialCounts(connection, identity.userId());
     }
 
-    private ChatSocketFrame command(long user, String type, JsonNode body, String requestId) {
+    private ChatSocketFrame command(long user, String type, JsonNode body, String requestId, String sessionId) {
         return switch (type) {
-            case "SEND" -> ChatSocketFrame.success("ACK", requestId, messages.send(user,
-                    ChatInput.id(ChatInput.text(body, "conversationId", true)), ChatInput.message(body)));
+            case "SEND" -> {
+                // Legacy clients restart their counters on launch. Scope requestId to this socket.
+                String frameKey = requestId == null ? null : "ws:" + sessionId + ":" + requestId;
+                long conversation = ChatInput.id(ChatInput.text(body, "conversationId", true));
+                yield ChatSocketFrame.success("ACK", requestId, messages.send(user, conversation, ChatInput.message(body, frameKey)));
+            }
             case "READ" -> ChatSocketFrame.success("READ_OK", requestId, messages.markRead(user,
                     ChatInput.id(ChatInput.text(body, "conversationId", true)),
                     ChatInput.id(ChatInput.text(body, "lastReadMessageId", true))));

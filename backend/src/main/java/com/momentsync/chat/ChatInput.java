@@ -8,10 +8,14 @@ import com.momentsync.web.ApiException;
 final class ChatInput {
     private ChatInput() {}
 
-    static SendChatMessage message(JsonNode body) {
+    static SendChatMessage message(JsonNode body, String frameKey) {
+        String clientId = text(body, "clientMessageId", false);
+        if (clientId != null && !clientId.matches("[a-zA-Z0-9_-]{1,64}")) {
+            throw ApiException.invalid("clientMessageId 须为 1–64 位字母、数字、下划线或短横线");
+        }
         String postId = text(body, "refPostId", false);
         return new SendChatMessage(text(body, "messageType", true), text(body, "content", false),
-                postId == null ? null : id(postId));
+                postId == null ? null : id(postId), clientId == null ? frameKey : "client:" + clientId);
     }
 
     static void object(JsonNode body) {

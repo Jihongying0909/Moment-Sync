@@ -8,7 +8,7 @@
 
   <block wx:elif="{{story}}">
     <view class="paper story-hero">
-      <image wx:if="{{story.coverUrl}}" class="hero-cover" src="{{story.coverUrl}}" mode="aspectFill" />
+      <cloud-image wx:if="{{story.coverUrl}}" class="hero-cover" src="{{story.coverUrl}}" mode="aspectFill" />
       <view class="hero-body">
         <view class="hero-top">
           <text class="badge">{{story.visibilityLabel}}</text>
@@ -114,7 +114,7 @@
             <text class="post-title">{{item.title}}</text>
           </view>
           <view wx:if="{{item.excerpt}}" class="muted post-excerpt">{{item.excerpt}}</view>
-          <image wx:if="{{item.imageUrl}}" class="post-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
+          <cloud-image wx:if="{{item.imageUrl}}" class="post-thumb" src="{{item.imageUrl}}" mode="aspectFill" />
           <view class="post-meta muted">
             <text>{{item.displayDate}}</text>
             <text wx:if="{{item.campusLocation}}"> · 📍 {{item.campusLocation}}</text>

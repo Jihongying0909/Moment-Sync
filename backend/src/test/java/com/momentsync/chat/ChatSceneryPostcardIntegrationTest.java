@@ -55,6 +55,20 @@ class ChatSceneryPostcardIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
+    void retryReturnsOriginalPostcardSnapshotEvenAfterAnEdit() throws Exception {
+        String path = CHATS + "/" + direct() + "/messages";
+        String body = json.writeValueAsString(Map.of("messageType", "POSTCARD",
+                "content", CONTENT, "clientMessageId", "card-1"));
+        var first = request("POST", path, 3001, body);
+        assertThat(first.statusCode()).isEqualTo(200);
+        jdbc.update("UPDATE scenery_postcard SET blessing_text='修改后' WHERE id=8101");
+        var retry = request("POST", path, 3001, body);
+        assertThat(retry.statusCode()).isEqualTo(200);
+        assertThat(json.readTree(retry.body()).required("data")).isEqualTo(json.readTree(first.body()).required("data"));
+        assertThat(messages.unreadCount(3002)).isOne();
+    }
+
+    @Test
     void rejectsDuplicateOuterContentOverHttpAndWebSocket() throws Exception {
         long id = direct();
         String duplicate = """

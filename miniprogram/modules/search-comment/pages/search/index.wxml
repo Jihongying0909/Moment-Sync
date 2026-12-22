@@ -56,7 +56,7 @@
     <view class="muted">换个关键词，或试试其他标签。</view><button class="button" bindtap="onClear">清空筛选</button>
   </view>
   <button wx:for="{{items}}" wx:key="id" class="paper post-card" data-id="{{item.id}}" bindtap="onOpen" aria-label="查看印记：{{item.title}}">
-    <image wx:if="{{item.imageUrl}}" class="post-image" src="{{item.imageUrl}}" mode="aspectFill" />
+    <cloud-image wx:if="{{item.imageUrl}}" class="post-image" src="{{item.imageUrl}}" mode="aspectFill" />
     <view class="post-body">
       <view class="post-meta">{{item.author.nickname}} · {{item.createdAt}}</view>
       <view class="post-title">{{item.title}}</view><view class="post-content">{{item.content}}</view>

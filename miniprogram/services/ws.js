@@ -49,6 +49,7 @@ function createWsClient(deps = {}) {
 
   const messageListeners = new Set();
   const statusListeners = new Set();
+  const pollListeners = new Set();
 
   let socketTask = null;
   let state = 'idle'; // idle | connecting | authenticating | connected | reconnecting | polling | closed
@@ -156,14 +157,23 @@ function createWsClient(deps = {}) {
     }, heartbeatMs);
   }
 
-  function triggerPoll() {
-    if (typeof onPoll !== 'function') return;
+  function triggerPoll(roomOnly=false) {
+    if (state !== 'polling') return;
     if (auth && typeof auth.getToken === 'function' && !auth.getToken()) return;
-    try {
-      Promise.resolve(onPoll()).catch(() => {});
-    } catch (_) {
-      // 轮询回调异常不影响定时循环
+    // 聊天室与宿主角标共用同一轮询时钟，任一请求失败不影响其他监听者。
+    for (const listener of (roomOnly ? pollListeners : [onPoll, ...pollListeners])) {
+      if (!listener) continue;
+      try {
+        Promise.resolve(listener()).catch(() => {});
+      } catch (_) {
+        // 下轮继续同步
+      }
     }
+  }
+
+  function subscribePoll(listener) {
+    pollListeners.add(listener);
+    return () => pollListeners.delete(listener);
   }
 
   function enterPollingFallback() {
@@ -176,7 +186,13 @@ function createWsClient(deps = {}) {
     authenticated = false;
     setState('polling');
     triggerPoll();
-    pollTimer = scheduleInterval(triggerPoll, pollIntervalMs);
+    // Keep the inbox at 15s. Update a visible room every 3s while the socket is unavailable.
+    if (deps.container && !deps.pollIntervalMs) {
+      let tick = 0;
+      pollTimer = scheduleInterval(() => triggerPoll(++tick % 5 !== 0), 3000);
+    } else {
+      pollTimer = scheduleInterval(triggerPoll, pollIntervalMs);
+    }
   }
 
   function computeBackoffDelay(attempt) {
@@ -245,7 +261,11 @@ function createWsClient(deps = {}) {
     }
 
     const api = getWx();
-    if (!wsBaseUrl || !api || typeof api.connectSocket !== 'function') {
+    const container = deps.container;
+    const supported = api && (container
+      ? api.cloud && typeof api.cloud.connectContainer === 'function'
+      : typeof api.connectSocket === 'function');
+    if (!wsBaseUrl || !supported) {
       enterPollingFallback();
       return false;
     }
@@ -254,17 +274,45 @@ function createWsClient(deps = {}) {
     authenticated = false;
     setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
 
-    let task = null;
+    if (container) {
+      // 云托管异步返回 socketTask，退出或切换账号后丢弃过期连接。
+      const pending = {};
+      socketTask = pending;
+      function failed() {
+        if (socketTask !== pending) return;
+        socketTask = null;
+        clearAuthTimer();
+        scheduleReconnect();
+      }
+      authTimer = scheduleTimeout(failed, 20000);
+      try {
+        api.cloud.connectContainer({
+          config: { env: container.env }, service: container.service, path: '/ws/chat'
+        }).then(result => {
+          const task = result && result.socketTask;
+          if (socketTask !== pending || manualClose) {
+            closeTaskSilently(task, 1000, 'cancelled');
+            return;
+          }
+          clearAuthTimer();
+          socketTask = null;
+          attachSocket(task, token);
+        }, failed);
+        return true;
+      } catch (_) {
+        failed();
+        return false;
+      }
+    }
     try {
-      // 按后端契约：握手仅建立连接，不在 URL 或 Header 中携带 JWT，首帧发送 AUTH
-      task = api.connectSocket({
-        url: sanitizeWsUrl(wsBaseUrl)
-      });
+      return attachSocket(api.connectSocket({ url: sanitizeWsUrl(wsBaseUrl) }), token);
     } catch (_) {
       scheduleReconnect();
       return false;
     }
+  }
 
+  function attachSocket(task, token) {
     if (!task || typeof task.onOpen !== 'function') {
       enterPollingFallback();
       return false;
@@ -408,13 +456,14 @@ function createWsClient(deps = {}) {
     return sendRaw(socketTask, payload);
   }
 
-  function sendChatMessage({ conversationId, messageType = 'TEXT', content, refPostId, requestId } = {}) {
+  function sendChatMessage({ conversationId, messageType = 'TEXT', content, refPostId, requestId, clientMessageId } = {}) {
     const frame = {
       type: 'SEND',
       requestId: requestId || nextRequestId('send'),
       conversationId: String(conversationId || ''),
       messageType: String(messageType || 'TEXT')
     };
+    if (clientMessageId) frame.clientMessageId = clientMessageId;
     if (content !== undefined && content !== null) frame.content = String(content);
     if (refPostId !== undefined && refPostId !== null && refPostId !== '') frame.refPostId = String(refPostId);
     return send(frame) ? frame.requestId : '';
@@ -451,6 +500,7 @@ function createWsClient(deps = {}) {
     sendRead,
     onMessage,
     onStatus,
+    onPoll: subscribePoll,
     getStatus,
     computeBackoffDelay
   };

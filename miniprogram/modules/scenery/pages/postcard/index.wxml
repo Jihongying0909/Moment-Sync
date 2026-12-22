@@ -81,7 +81,7 @@
         <text class="muted">{{renderedTempPath ? '已合成高清 JPG · 点击大图预览' : '点击下方按钮生成'}}</text>
       </view>
       <view class="canvas-wrap">
-        <image
+        <cloud-image
           wx:if="{{renderedTempPath}}"
           class="postcard-preview-img"
           src="{{renderedTempPath}}"

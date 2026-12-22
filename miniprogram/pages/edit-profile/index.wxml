@@ -1,6 +1,6 @@
 <view class="page" wx:if="{{profileStatus === 'ready'}}">
   <view class="avatar-section" bindtap="chooseAvatar">
-    <image class="avatar" src="{{avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+    <cloud-image class="avatar" src="{{avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
     <text class="hint">点击更换头像</text>
   </view>
 
