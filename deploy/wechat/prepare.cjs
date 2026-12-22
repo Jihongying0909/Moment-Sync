@@ -50,12 +50,17 @@ function prepareMiniapp(out, config) {
   return mini;
 }
 
-function prepareService(out, config) {
+function validateOrigin(config) {
   const origin = config.WX_ORIGIN || '';
-  if (!/^https:\/\/[a-z0-9-]+\.ap-shanghai\.run\.wxcloudrun\.com$/.test(origin) ||
-      !origin.startsWith('https://' + config.WX_SERVICE + '-' + config.WX_ENV_ID + '-')) {
-    throw Error('Expected the exact Shanghai service HTTPS origin without a trailing slash');
+  const prefix = 'https://' + config.WX_SERVICE + '-' + config.WX_ENV_ID + '-';
+  if (!origin.startsWith(prefix) || !/^\d+\.ap-shanghai\.run\.wxcloudrun\.com$/.test(origin.slice(prefix.length))) {
+    throw Error('Expected the exact Shanghai miniapp gateway HTTPS origin without a trailing slash');
   }
+  return origin;
+}
+
+function prepareService(out, config) {
+  const origin = validateOrigin(config);
   const target = path.join(root, 'backend/target');
   const jars = fs.readdirSync(target).filter(f => /^moment-sync-backend-.*\.jar$/.test(f));
   if (jars.length !== 1) throw Error('Run mvn clean package first');
@@ -76,4 +81,4 @@ if (require.main === module) {
   prepareMiniapp(out, process.env);
   prepareService(out, process.env);
 }
-module.exports = {prepareMiniapp, prepareService};
+module.exports = {prepareMiniapp, prepareService, validateOrigin};

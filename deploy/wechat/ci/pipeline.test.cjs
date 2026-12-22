@@ -4,7 +4,7 @@ const {checkTarget, serving} = require('./cloud.cjs');
 const {run} = require('./miniapp.cjs');
 
 const target = {envId:'test-env', serverName:'test-service'};
-const config = {...target, maxNum:1, openAccessTypes:['MINIAPP','PUBLIC']};
+const config = {...target, minNum:0, maxNum:1, openAccessTypes:['MINIAPP','PUBLIC']};
 
 test('miniapp access works with or without public access, in either order', () => {
   for (const openAccessTypes of [['MINIAPP'], ['MINIAPP','PUBLIC'], ['PUBLIC','MINIAPP']]) {
@@ -20,7 +20,8 @@ test('missing miniapp access, malformed lists and extra access types block deplo
 });
 
 test('public access keeps the single-instance, environment and service checks', () => {
-  for (const patch of [{maxNum:2}, {envId:'other'}, {serverName:'other'}]) {
+  for (const patch of [{minNum:1}, {minNum:undefined}, {minNum:'0'}, {maxNum:0}, {maxNum:2},
+    {envId:'other'}, {serverName:'other'}]) {
     assert.throws(() => checkTarget({...config,...patch}, target));
   }
 });
@@ -43,4 +44,22 @@ test('preflight never uploads, upload keeps robot 1 and identifies the commit', 
   assert.deepEqual(calls.map(([mode,o])=>[mode,o.version,o.robot,o.desc]), [
     ['compile','0.5.7',1,'develop abcdef1234'], ['upload','0.5.7',1,'develop abcdef1234']
   ]);
+});
+
+test('rollout may reorder access types but must preserve the public switch', () => {
+  checkTarget(config, target, ['PUBLIC', 'MINIAPP']);
+  assert.throws(() => checkTarget(config, target, ['MINIAPP']), /Public access changed/);
+  assert.throws(() => checkTarget({...config, openAccessTypes:['MINIAPP']}, target, config.openAccessTypes),
+    /Public access changed/);
+});
+
+test('only the matching miniapp gateway can be used as the chat origin', () => {
+  const {validateOrigin} = require('../prepare.cjs');
+  const options = {WX_ENV_ID:target.envId, WX_SERVICE:target.serverName};
+  const gateway = 'https://test-service-test-env-123.ap-shanghai.run.wxcloudrun.com';
+  assert.equal(validateOrigin({...options, WX_ORIGIN:gateway}), gateway);
+  for (const WX_ORIGIN of ['https://test-service-123.sh.run.tcloudbase.com', gateway + '/',
+    gateway.replace('test-env', 'other-env'), gateway.replace('123', 'other-123'), '']) {
+    assert.throws(() => validateOrigin({...options, WX_ORIGIN}), /HTTPS origin/);
+  }
 });

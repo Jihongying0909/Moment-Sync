@@ -3,13 +3,16 @@ const {execFileSync} = require('node:child_process');
 const path = require('node:path');
 const {setTimeout: sleep} = require('node:timers/promises');
 
-function checkTarget(config, target) {
+function checkTarget(config, target, previousAccess) {
   const access = config.openAccessTypes;
   const validAccess = Array.isArray(access) && access.includes('MINIAPP') &&
     (access.length === 1 || (access.length === 2 && access.includes('PUBLIC')));
   if (config.envId !== target.envId || config.serverName !== target.serverName ||
-      config.maxNum !== 1 || !validAccess) {
+      config.minNum !== 0 || config.maxNum !== 1 || !validAccess) {
     throw Error('Unexpected service or access settings');
+  }
+  if (previousAccess && previousAccess.includes('PUBLIC') !== access.includes('PUBLIC')) {
+    throw Error('Public access changed during rollout');
   }
 }
 
@@ -40,7 +43,11 @@ async function deploy() {
     checkTarget(serviceBaseConfig, target);
     const ready = async () => {
       const {versionItems} = await CloudAPI.tcbDescribeCloudBaseRunServer({...target, offset:0, limit:10});
-      return serving(versionItems, remark);
+      if (!serving(versionItems, remark)) return false;
+      // Do not upload the miniapp if access or scaling changed during rollout.
+      const current = await CloudAPI.tcbDescribeServiceBaseConfig(target);
+      checkTarget(current.serviceBaseConfig, target, serviceBaseConfig.openAccessTypes);
+      return true;
     };
     // Re-running after an upload failure should reuse the already active backend.
     if (await ready()) return;
