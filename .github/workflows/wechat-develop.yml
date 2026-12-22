@@ -1,0 +1,102 @@
+name: WeChat integration
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'backend/**'
+      - 'miniprogram/**'
+      - 'uploads/scenery/**'
+      - 'deploy/wechat/**'
+      - '.github/workflows/wechat-develop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wechat-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'Jihongying0909/Moment-Sync' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test miniprogram/tests/*.cjs miniprogram/modules/*/tests/*.cjs deploy/wechat/ci/*.test.cjs
+      - run: mvn -B -ntp -f backend/pom.xml package
+      - name: Check both release directories without credentials
+        env:
+          WX_APP_ID: wx0123456789abcdef
+          WX_ENV_ID: test-env
+          WX_SERVICE: moment-sync
+          WX_ORIGIN: https://moment-sync-test-env-123.ap-shanghai.run.wxcloudrun.com
+        run: node deploy/wechat/prepare.cjs "$RUNNER_TEMP/check"
+
+  deploy:
+    needs: verify
+    if: vars.WECHAT_DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/develop'
+    environment: wechat-develop
+    runs-on: ${{ vars.WECHAT_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      WX_APP_ID: ${{ vars.WX_APP_ID }}
+      WX_ENV_ID: ${{ vars.WX_ENV_ID }}
+      WX_SERVICE: ${{ vars.WX_SERVICE || 'moment-sync' }}
+      WX_ORIGIN: ${{ vars.WX_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare isolated build
+        run: |
+          mvn -B -ntp -f backend/pom.xml -DskipTests package
+          npm ci --prefix deploy/wechat/ci --ignore-scripts --no-audit --no-fund
+          echo "OUT=$RUNNER_TEMP/release" >> "$GITHUB_ENV"
+          node deploy/wechat/prepare.cjs "$RUNNER_TEMP/release"
+      - name: Check app compilation and WeChat upload credentials
+        env:
+          WX_UPLOAD_KEY: ${{ secrets.WX_UPLOAD_KEY }}
+        run: |
+          node deploy/wechat/ci/miniapp.cjs compile >/dev/null 2>&1 || {
+            echo "::error::Check app build, upload key and runner IP allowlist."
+            exit 1
+          }
+      - name: Check latest revision and roll out backend
+        env:
+          WX_CLOUD_KEY: ${{ secrets.WX_CLOUD_KEY }}
+        run: |
+          test "$(git ls-remote origin refs/heads/develop | cut -f1)" = "$GITHUB_SHA" || {
+            echo "::error::develop has advanced. Run the latest revision."
+            exit 1
+          }
+          node deploy/wechat/ci/cloud.cjs >/dev/null 2>&1 || {
+            echo "::error::Check cloud login, service configuration and rollout status."
+            exit 1
+          }
+      - name: Upload with robot 1
+        env:
+          WX_UPLOAD_KEY: ${{ secrets.WX_UPLOAD_KEY }}
+        run: |
+          node deploy/wechat/ci/miniapp.cjs upload >/dev/null 2>&1 || {
+            echo "::error::Backend deployed but miniapp upload failed. Inspect the WeChat console."
+            exit 1
+          }
+          echo "Robot 1 uploaded 0.5.$GITHUB_RUN_NUMBER for $GITHUB_SHA. Verify the trial version in WeChat." >> "$GITHUB_STEP_SUMMARY"
