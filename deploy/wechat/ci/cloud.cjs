@@ -4,8 +4,11 @@ const path = require('node:path');
 const {setTimeout: sleep} = require('node:timers/promises');
 
 function checkTarget(config, target) {
+  const access = config.openAccessTypes;
+  const validAccess = Array.isArray(access) && access.includes('MINIAPP') &&
+    (access.length === 1 || (access.length === 2 && access.includes('PUBLIC')));
   if (config.envId !== target.envId || config.serverName !== target.serverName ||
-      config.maxNum !== 1 || config.openAccessTypes?.length !== 1 || config.openAccessTypes[0] !== 'MINIAPP') {
+      config.maxNum !== 1 || !validAccess) {
     throw Error('Unexpected service or access settings');
   }
 }

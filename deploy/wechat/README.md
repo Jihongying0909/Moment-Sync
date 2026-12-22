@@ -17,10 +17,12 @@
 | Secret | WX_UPLOAD_KEY | 微信公众平台下载的小程序代码上传私钥，完整 PEM |
 | Variable | WX_APP_ID | 小程序 AppID |
 | Variable | WX_ENV_ID | 云托管环境 ID |
-| Variable | WX_ORIGIN | 现有服务的完整 HTTPS 默认域名，含 https://，末尾不带斜杠或路径 |
+| Variable | WX_ORIGIN | 沿用小程序聊天握手的云网关来源 `https://<服务名>-<环境ID>-<账号ID>.ap-shanghai.run.wxcloudrun.com`，末尾不带斜杠或路径。不要换成网页联调用的 `*.sh.run.tcloudbase.com` 公网域名。 |
 | Variable | WX_SERVICE | 可省略，默认 moment-sync |
 
-数据库连接、JWT 等继续用云托管已有配置，不填到 GitHub。只适用于当前小程序专用、最多一个实例的服务。图片分片在内存中拼接，完整图片保存到 MySQL 的 `moment_image_bytes` 表。不要调高实例数。
+部署前要求服务保留小程序访问（`MINIAPP`）。网页联调时可以同时开启公网访问（`PUBLIC`），联调结束后可以关掉公网。脚本只检查这两种组合，不修改访问开关。网页跨域直连时，在云托管的 `CORS_ALLOWED_ORIGINS` 中列出实际网页来源，多个来源用逗号分隔。
+
+数据库连接、JWT 等继续用云托管已有配置，不填到 GitHub。MySQL 保持外网关闭。图片分片在内存中拼接，完整图片保存到 MySQL 的 `moment_image_bytes` 表。最大实例数保持为 1。
 
 上传失败时，先看 Actions 失败在哪一步。如果云端已经更新，修复上传配置后重跑最新任务即可，同一次运行会复用已上线的后端。需要恢复旧版时，分别在云托管回退服务、在微信后台重新选择可用版本或重新上传旧代码。
 
