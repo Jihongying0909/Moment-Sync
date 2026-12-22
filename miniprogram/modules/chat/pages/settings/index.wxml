@@ -21,7 +21,7 @@
   </view>
   <view wx:else class="msg-list">
     <view wx:for="{{members}}" wx:key="userId" class="paper member-card">
-      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <view class="member-meta">
         <text class="member-name">{{item.nickname}}{{item.isSelf ? '（我）' : ''}}</text>
         <text class="muted member-role">{{item.role === 'OWNER' ? '群主' : '成员'}}{{item.active ? '' : ' · 已停用'}}</text>
@@ -43,7 +43,7 @@
       data-id="{{item.id}}"
       bindtap="toggleCandidate"
     >
-      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <text class="member-name">{{item.nickname}}</text>
       <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
     </view>

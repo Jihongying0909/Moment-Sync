@@ -143,6 +143,12 @@ Page({
         this.loadAll();
       }
     }) : null;
+    // 轮询时角标和会话摘要各有数据源。只刷新用户正在查看的列表。
+    this._unsubPoll = ws && typeof ws.onPoll === 'function' ? ws.onPoll(() => {
+      if (this._visible && this.data.authenticated && !this.data.loading && !this._pollingList) {
+        return this.loadActiveList(true);
+      }
+    }) : null;
     this._unsubUnread = unread ? unread.subscribe((snapshot) => {
       this.setData({
         chatUnread: snapshot.chatUnread,
@@ -160,6 +166,8 @@ Page({
     if (this._unsubWs) this._unsubWs();
     if (this._unsubWsMsg) this._unsubWsMsg();
     if (this._unsubUnread) this._unsubUnread();
+    if (this._unsubPoll) this._unsubPoll();
+    this._listRequest = null;
   },
 
   onShow() {
@@ -219,11 +227,14 @@ Page({
     }
   },
 
-  loadActiveList() {
+  loadActiveList(background = false) {
     const { auth, http } = getServices();
     if (!auth.isAuthenticated()) return Promise.resolve();
 
-    this.setData({ loading: true, error: '' });
+    const request = {};
+    this._listRequest = request;
+    if (background) this._pollingList = true;
+    else this.setData({ loading: true, error: '' });
     const reqPath = this.data.activeTab === 'notifications'
       ? (this.data.notificationCategory
         ? `/notifications?page=1&pageSize=20&category=${this.data.notificationCategory}`
@@ -232,6 +243,8 @@ Page({
 
     return http.request({ path: reqPath, method: 'GET', authRequired: true })
       .then((res) => {
+        if (request !== this._listRequest || (background && !this._visible)) return;
+        if (background && this.data.error) this.setData({ error: '' });
         const list = normalizeList(res);
         if (this.data.activeTab === 'notifications') {
           this.setData({
@@ -254,6 +267,7 @@ Page({
               name: String(item.name || ''),
               ownerId: String(item.ownerId || ''),
               peerName: item.peer && item.peer.nickname ? String(item.peer.nickname) : '',
+              peerAvatar: item.peer && item.peer.avatarUrl ? String(item.peer.avatarUrl) : '',
               lastMessage: formatLastMessage(item),
               unreadCount: Number(item.unreadCount ?? item.unread_count ?? 0)
             }))
@@ -261,10 +275,13 @@ Page({
         }
       })
       .catch((err) => {
-        this.setData({ error: (err && err.message) || '消息接口暂未就绪，请稍后重试' });
+        if (request === this._listRequest && !background) {
+          this.setData({ error: (err && err.message) || '消息接口暂未就绪，请稍后重试' });
+        }
       })
       .finally(() => {
-        this.setData({ loading: false });
+        if (background) this._pollingList = false;
+        else if (request === this._listRequest) this.setData({ loading: false });
       });
   },
 
@@ -328,6 +345,7 @@ Page({
     if (ds.name) params.push(`name=${encodeURIComponent(ds.name)}`);
     if (ds.ownerId) params.push(`ownerId=${encodeURIComponent(ds.ownerId)}`);
     if (ds.peerName) params.push(`peerName=${encodeURIComponent(ds.peerName)}`);
+    if (ds.peerAvatar) params.push(`peerAvatar=${encodeURIComponent(ds.peerAvatar)}`);
     wx.navigateTo({ url: `/modules/chat/pages/room/index?${params.join('&')}` });
   },
 

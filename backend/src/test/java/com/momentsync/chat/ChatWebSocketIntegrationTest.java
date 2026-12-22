@@ -1,6 +1,8 @@
 package com.momentsync.chat;
 
 import java.net.URI;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.nio.ByteBuffer;
@@ -13,9 +15,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import static org.assertj.core.api.Assertions.*;
 
+@TestPropertySource(properties = {
+        "CORS_ALLOWED_ORIGINS=http://localhost:5173,https://web.example.org,https://admin.example.org",
+        "moment.chat.cloud-origin=https://gateway.example.org"
+})
 class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     @Test
     void authenticatesOnlyFirstFrameAndEmitsFreshCounts() throws Exception {
@@ -179,6 +186,44 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
             client.await("AUTH_OK");
             assertThat(client.closed.get(4, TimeUnit.SECONDS)).isEqualTo(1008);
         }
+    }
+
+    @Test
+    void webAndMiniappCanAuthenticateAtTheSameTime() throws Exception {
+        long user = 3001;
+        for (String origin : List.of("https://web.example.org", "https://gateway.example.org")) {
+            Client client = new Client();
+            client.socket = http.newWebSocketBuilder().header("Origin", origin)
+                    .buildAsync(URI.create(wsUrl()), client).join();
+            clients.add(client);
+            client.send(Map.of("type", "AUTH", "token", tokens.issue(user++)));
+            client.await("AUTH_OK");
+        }
+    }
+
+    @Test
+    void browserCorsAllowsBothSitesButStillRequiresBearerForProfile() throws Exception {
+        URI api = URI.create("http://127.0.0.1:" + port + "/api/");
+        for (String origin : List.of("https://web.example.org", "https://admin.example.org")) {
+            String login = origin.contains("admin.") ? "admin/auth/login" : "auth/login";
+            var preflight = HttpRequest.newBuilder(api.resolve(login))
+                    .method("OPTIONS", HttpRequest.BodyPublishers.noBody())
+                    .header("Origin", origin)
+                    .header("Access-Control-Request-Method", "POST")
+                    .header("Access-Control-Request-Headers", "authorization,content-type").build();
+            var result = http.send(preflight, HttpResponse.BodyHandlers.discarding());
+            assertThat(result.statusCode()).isEqualTo(200);
+            assertThat(result.headers().firstValue("Access-Control-Allow-Origin")).contains(origin);
+            assertThat(result.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
+                    .containsIgnoringCase("authorization").containsIgnoringCase("content-type");
+        }
+        var profile = HttpRequest.newBuilder(api.resolve("users/me")).header("Origin", "https://web.example.org");
+        assertThat(http.send(profile.build(), HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(401);
+        profile.header("Authorization", "Bearer " + tokens.issue(3001));
+        assertThat(http.send(profile.build(), HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+        // The extra miniapp origin is for WebSocket only.
+        profile.setHeader("Origin", "https://gateway.example.org");
+        assertThat(http.send(profile.build(), HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(403);
     }
 
     @Test

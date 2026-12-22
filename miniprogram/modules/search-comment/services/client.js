@@ -2,7 +2,7 @@
 const week2 = require('../../post/services/week2-model');
 let config = null;
 function configure(options) {
-  if (!options || !/^https?:\/\//.test(options.baseUrl || '') || typeof options.getToken !== 'function') {
+  if (!options || (!/^https?:\/\//.test(options.baseUrl || '') && !(options.baseUrl === '/api' && typeof options.request === 'function')) || typeof options.getToken !== 'function') {
     throw new Error('请配置 API 基础地址和登录令牌获取方法');
   }
   config = Object.assign({}, options, { baseUrl: options.baseUrl.replace(/\/$/, '') });

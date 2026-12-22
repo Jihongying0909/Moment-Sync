@@ -171,7 +171,7 @@ Page({
     if (item.itemType === 'POSTCARD') {
       if (item.coverUrl && typeof wx !== 'undefined' && wx.previewImage) {
         const urls = this.data.feedItems.filter((x) => x.itemType === 'POSTCARD' && x.coverUrl).map((x) => x.coverUrl);
-        wx.previewImage({ current: item.coverUrl, urls: urls.length ? urls : [item.coverUrl] });
+        require('../../../../services/cloud-images').preview({ current: item.coverUrl, urls: urls.length ? urls : [item.coverUrl] });
       }
       return;
     }

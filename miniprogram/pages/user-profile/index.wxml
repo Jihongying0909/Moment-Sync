@@ -4,7 +4,7 @@
 
   <view wx:else class="profile-card">
     <view class="header">
-      <image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <cloud-image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <view class="info">
         <view class="name">{{profile.nickname}}</view>
         <view class="bio">{{profile.bio || '尚未填写个人简介'}}</view>

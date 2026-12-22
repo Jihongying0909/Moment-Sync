@@ -28,7 +28,7 @@
       data-id="{{item.id}}"
       bindtap="onOpenStory"
     >
-      <image wx:if="{{item.coverUrl}}" class="story-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+      <cloud-image wx:if="{{item.coverUrl}}" class="story-cover" src="{{item.coverUrl}}" mode="aspectFill" />
       <view class="story-body">
         <view class="story-head">
           <text class="story-title">{{item.title}}</text>
