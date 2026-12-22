@@ -73,6 +73,8 @@ function bootstrapHost(overrides = {}) {
   });
   const ws = overrides.ws || createWsClient({
     wsBaseUrl: env.wsBaseUrl,
+    maxReconnectAttempts: env.mode === 'cloud' ? 1 : undefined,
+    container: env.mode === 'cloud' ? { env: env.cloudEnv, service: env.cloudService } : null,
     auth,
     wx: overrides.wx,
     onPoll: () => unread.refresh(),
@@ -96,6 +98,7 @@ function bootstrapHost(overrides = {}) {
   auth.bind({
     router,
     onSessionClear: () => {
+      require('./services/cloud-images').clear();
       config.invalidate();
       ws.disconnect('session_cleared');
       unread.reset();
@@ -171,7 +174,12 @@ if (typeof App === 'function') {
     globalData: {
       services: null
     },
+    onHide() {
+      const s = this.globalData.services;
+      if (s && s.env.mode==='cloud') s.ws.disconnect('background');
+    },
     onLaunch() {
+      require('./services/cloud-images').clear();
       activeServices = bootstrapHost();
       this.globalData.services = activeServices;
     },

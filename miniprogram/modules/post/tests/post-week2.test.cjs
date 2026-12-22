@@ -266,3 +266,54 @@ test('report dialog container stops propagation without closing on inner tap', (
   page.onReportCancel();
   assert.equal(page.data.showReport, false);
 });
+
+function mountPublish(api = {}) {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const file = require.resolve('../pages/publish/index.js');
+  let page;
+  vm.runInNewContext(fs.readFileSync(file, 'utf8'), {
+    Page(definition) { page = definition; },
+    require(id) {
+      if (id.endsWith('/client')) return api;
+      return id.endsWith('/week2-model') ? model : require('../services/post-model');
+    },
+    wx: {}
+  });
+  page.setData = changes => Object.assign(page.data, changes);
+  page.setData({ title: '联调', content: '示例文字' });
+  return page;
+}
+
+test('publish picker preserves the selected visibility through request serialization', () => {
+  const page = mountPublish();
+  for (const [i, expected] of ['PUBLIC', 'CONNECTIONS', 'PRIVATE'].entries()) {
+    for (const value of [i, String(i)]) {
+      page.onVisibilityChange({ detail: { value } });
+      const payload = model.toPayload(model.validateDraft(page.data), []);
+      assert.equal(payload.visibility, expected);
+    }
+  }
+  for (const value of [undefined, null, '', 3, -1, false, 0.5, 'abc']) {
+    page.onVisibilityChange({ detail: { value } });
+    assert.equal(page.data.visibility, 'PRIVATE');
+  }
+});
+
+test('circle selection uses the real ID, restores an edited post and can be cleared', async () => {
+  const id = '9007199254740993';
+  const page = mountPublish({
+    loadCircles: async () => [{ label: '摄影', value: id }],
+    getPostV2: async () => ({ title: '标题', content: '正文', tags: [], circleId: id })
+  });
+  await page.loadCircles();
+  await page.loadPost('8');
+  assert.equal(page.data.circleIndex, 1);
+  page.onCircleChange({ detail: { value: 0 } });
+  assert.equal(page.data.circleId, '');
+  page.onCircleChange({ detail: { value: '1' } });
+  assert.equal(model.toPayload(model.validateDraft(page.data), []).circleId, id);
+  await page.loadCircles();
+  assert.equal(page.data.circleIndex, 1);
+  assert.equal(page.data.circleOptions.length, 2);
+});

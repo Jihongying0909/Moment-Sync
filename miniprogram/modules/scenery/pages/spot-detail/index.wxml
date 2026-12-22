@@ -10,7 +10,7 @@
     <!-- 地标头卡 -->
     <view class="paper spot-hero">
       <view class="hero-cover-wrap">
-        <image wx:if="{{spot.coverUrl}}" class="hero-cover" src="{{spot.coverUrl}}" mode="aspectFill" />
+        <cloud-image wx:if="{{spot.coverUrl}}" class="hero-cover" src="{{spot.coverUrl}}" mode="aspectFill" />
         <view wx:else class="hero-cover hero-cover-fallback">{{spot.stampLabel}}</view>
         <view class="hero-stamp-badge {{spot.stamped ? 'lit' : 'unlit'}}">
           <text>{{spot.stamped ? '已点亮' : '待点亮'}}</text>
@@ -115,7 +115,7 @@
           data-index="{{index}}"
           bindtap="onTapFeedItem"
         >
-          <image wx:if="{{item.coverUrl}}" class="feed-cover {{item.itemType === 'POSTCARD' ? 'feed-cover-tall' : ''}}" src="{{item.coverUrl}}" mode="aspectFill" />
+          <cloud-image wx:if="{{item.coverUrl}}" class="feed-cover {{item.itemType === 'POSTCARD' ? 'feed-cover-tall' : ''}}" src="{{item.coverUrl}}" mode="aspectFill" />
           <view class="feed-body">
             <view class="feed-caption">{{item.itemType === 'POSTCARD' ? (item.blessingText || '手账明信片作品') : (item.caption || '校园实拍打卡')}}</view>
             <view class="feed-foot muted">

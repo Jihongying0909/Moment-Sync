@@ -1,6 +1,6 @@
 <view class="page" wx:if="{{profileStatus === 'ready'}}">
   <view class="avatar-section">
-    <image class="avatar" src="{{avatarPreview || avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+    <cloud-image class="avatar" src="{{avatarPreview || avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
     <view class="avatar-actions"><button size="mini" open-type="chooseAvatar" bindchooseavatar="onChooseAvatar" disabled="{{avatarUploading || submitting}}">选择头像</button><button size="mini" bindtap="chooseAvatar" disabled="{{avatarUploading || submitting}}">从相册上传</button></view>
     <text class="hint">{{avatarUploading ? '正在上传，请稍候…' : '选择头像后，点击保存资料同步到账号'}}</text>
     <view wx:if="{{avatarError}}" class="avatar-error"><text>{{avatarError}}</text><button size="mini" bindtap="retryAvatar" disabled="{{avatarUploading}}">重试上传</button></view>

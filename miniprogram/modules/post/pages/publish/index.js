@@ -4,6 +4,20 @@ var week2 = require('../../services/week2-model');
 
 var DRAFT_KEY = 'moment_sync_post_draft';
 
+function pickerOption(options, event) {
+  var index = event && event.detail && event.detail.value;
+  if (typeof index === 'string' && /^(0|[1-9]\d*)$/.test(index)) index = Number(index);
+  return Number.isInteger(index) && index >= 0 ? options[index] : undefined;
+}
+
+function circleOptions(circles, circleId) {
+  var list = [{ value: '', label: '不加入圈子' }].concat(circles);
+  var index = list.findIndex(function (item) { return item.value === circleId; });
+  // 编辑或恢复草稿时，原圈子可能不在第一页中。
+  if (index === -1) index = list.push({ value: circleId, label: '原圈子' }) - 1;
+  return { circleId: circleId, circleOptions: list, circleIndex: index };
+}
+
 function blankDraft() {
   return {
     title: '', content: '', media: [],
@@ -24,7 +38,7 @@ Page({
       { value: 'CONNECTIONS', label: '关注者/好友可见' },
       { value: 'PRIVATE', label: '仅自己可见' }
     ],
-    circleId: '', circleOptions: [],
+    circleId: '', circleOptions: [], circleIndex: 0,
     unlockAt: '', isCapsule: false,
     tags: [], moods: [], locations: [],
     tagOptions: [], moodOptions: [], locationOptions: [],
@@ -45,6 +59,7 @@ Page({
       this.restoreDraft();
     }
     this.loadConfig();
+    this.loadCircles();
   },
 
   onUnload: function () {
@@ -65,12 +80,12 @@ Page({
         media: post.media || [],
         eventDate: post.eventDate || '',
         visibility: post.visibility || 'PUBLIC',
-        circleId: post.circleId || '',
         unlockAt: post.unlockAt || '',
         isCapsule: !!post.unlockAt,
         tagIds: post.tags.map(function (tag) { return tag.id; }).filter(Boolean),
         mood: post.mood || '', campusLocation: post.campusLocation || ''
       });
+      self.setData(circleOptions(self._circles || [], post.circleId || ''));
       self.refreshOptionSelection();
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message });
@@ -133,8 +148,15 @@ Page({
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ configError: error.message });
     });
-    api.loadCircles().then(function (circles) {
-      if (generation === self._generation) self.setData({ circleOptions: circles });
+  },
+
+  loadCircles: function () {
+    var self = this;
+    var generation = this._generation;
+    return api.loadCircles().then(function (circles) {
+      if (generation !== self._generation) return;
+      self._circles = circles;
+      self.setData(circleOptions(circles, self.data.circleId));
     });
   },
 
@@ -166,10 +188,12 @@ Page({
     this.setData({ eventDate: event.detail.value || '' });
   },
   onVisibilityChange: function (event) {
-    this.setData({ visibility: week2.visibility(event.detail.value || 'PUBLIC') });
+    var option = pickerOption(this.data.visibilityOptions, event);
+    if (option) this.setData({ visibility: option.value });
   },
   onCircleChange: function (event) {
-    this.setData({ circleId: event.detail.value || '' });
+    var option = pickerOption(this.data.circleOptions, event);
+    if (option) this.setData({ circleId: option.value, circleIndex: this.data.circleOptions.indexOf(option) });
   },
   onCapsuleToggle: function (event) {
     var checked = event.detail.value;

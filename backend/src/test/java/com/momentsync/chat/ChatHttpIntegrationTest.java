@@ -4,6 +4,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.imageio.ImageIO;
 import com.momentsync.media.ImageStorage;
@@ -80,6 +81,56 @@ class ChatHttpIntegrationTest extends ChatIntegrationFixture {
         }
         assertThat(jdbc.queryForObject("SELECT last_message_at IS NOT NULL FROM chat_conversation WHERE id=?", Boolean.class, conversation)).isTrue();
         assertThat(messages.history(2002, conversation, null, 20).items()).hasSize(3);
+    }
+
+    @Test
+    void concurrentHttpRetriesCommitOnceAndDoNotMergeDifferentSendersOrConversations() throws Exception {
+        long id = direct();
+        String path = path(id) + "/messages";
+        String body = """
+                {"messageType":"TEXT","content":"收到","clientMessageId":"retry-1"}
+                """;
+        var ids = race(
+                () -> data(postAs(2001, path, body).andExpect(status().isOk())).required("id"),
+                () -> data(postAs(2001, path, body).andExpect(status().isOk())).required("id"));
+        assertThat(ids.get(0)).isEqualTo(ids.get(1));
+        assertThat(messages.history(2002, id, null, 20).items()).hasSize(1);
+        assertThat(messages.unreadCount(2002)).isOne();
+
+        var reply = data(postAs(2002, path, body).andExpect(status().isOk()));
+        var other = data(postAs(2001, path(group(2002L)) + "/messages", body).andExpect(status().isOk()));
+        assertThat(List.of(ids.get(0), reply.required("id"), other.required("id"))).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void rollbackDoesNotConsumeTheSendKey() {
+        long id = direct();
+        var command = new SendChatMessage("TEXT", "重试", null, "client:txn");
+        new TransactionTemplate(transactions).executeWithoutResult(status -> {
+            messages.send(2001, id, command);
+            status.setRollbackOnly();
+        });
+        assertThat(messages.history(2002, id, null, 20).items()).isEmpty();
+        var saved = messages.send(2001, id, command);
+        assertThat(messages.send(2001, id, command).id()).isEqualTo(saved.id());
+        assertThat(messages.unreadCount(2002)).isOne();
+    }
+
+    @Test
+    void malformedRetryKeysAreRejectedAndUnkeyedSendsRemainIndependent() throws Exception {
+        long id = direct();
+        String path = path(id) + "/messages";
+        for (String invalid : List.of("", " ", "a".repeat(65), "client:example")) {
+            String body = json.writeValueAsString(Map.of(
+                    "messageType", "TEXT", "content", "你好", "clientMessageId", invalid));
+            postAs(2001, path, body).andExpect(status().isBadRequest());
+        }
+        String body = """
+                {"messageType":"TEXT","content":"你好"}
+                """;
+        postAs(2001, path, body).andExpect(status().isOk());
+        postAs(2001, path, body).andExpect(status().isOk());
+        assertThat(messages.unreadCount(2002)).isEqualTo(2);
     }
 
     @Test

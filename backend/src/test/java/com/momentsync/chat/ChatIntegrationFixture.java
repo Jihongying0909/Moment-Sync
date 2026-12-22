@@ -46,7 +46,7 @@ abstract class ChatIntegrationFixture {
         registry.add("spring.datasource.url", () -> url);
         registry.add("spring.datasource.username", () -> System.getenv().getOrDefault("CHAT_TEST_DB_USER", "sa"));
         registry.add("spring.datasource.password", () -> System.getenv().getOrDefault("CHAT_TEST_DB_PASSWORD", ""));
-        registry.add("moment.media.directory", () -> "/private/tmp/moment-week2-chat-images");
+        registry.add("moment.media.directory", () -> Path.of("target", "test-media", "chat").toString());
     }
 
     @BeforeAll

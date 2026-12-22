@@ -1,9 +1,10 @@
 // 环境与云端接入配置解析（支持本地 HTTP、CloudBase HTTPS 公网域名与微信云托管 callContainer）。
 // 严禁在仓库中硬编码任何真实数据库密码、JWT 密钥、AppSecret 或大模型 API Key。
-const DEFAULT_REQUEST_MODE = 'http'; // 'http' | 'cloud'
-const DEFAULT_API_BASE_URL = 'http://localhost:8080/api';
-const DEFAULT_CLOUD_ENV = ''; // 填入真实 CloudBase 环境 ID（如 prod-xxxx）后自动初始化 wx.cloud
-const DEFAULT_CLOUD_SERVICE = ''; // 填入微信云托管后端服务名（如 moment-sync-backend）
+const release = require('./release');
+const DEFAULT_REQUEST_MODE = release ? 'cloud' : 'http'; // 'http' | 'cloud'
+const DEFAULT_API_BASE_URL = release ? '/api' : 'http://localhost:8080/api';
+const DEFAULT_CLOUD_ENV = release ? release.env : ''; // 填入真实 CloudBase 环境 ID（如 prod-xxxx）后自动初始化 wx.cloud
+const DEFAULT_CLOUD_SERVICE = release ? release.service : ''; // 填入微信云托管后端服务名（如 moment-sync-backend）
 
 const REQUEST_MODE_STORAGE_KEY = 'moment_sync_request_mode';
 const BASE_URL_STORAGE_KEY = 'moment_sync_api_base_url';
@@ -63,7 +64,7 @@ function readStorage(storage, key) {
 }
 
 function resolveEnv(options = {}) {
-  const storage = options.storage || (typeof wx !== 'undefined' ? wx : null);
+  const storage = release ? null : options.storage || (typeof wx !== 'undefined' ? wx : null);
 
   const baseOverride = options.baseUrl
     ? normalizeBaseUrl(options.baseUrl)
@@ -88,7 +89,7 @@ function resolveEnv(options = {}) {
   // 仅当云环境 ID 与云托管服务名同时完整配置时启用 cloud 模式，避免配置不全阻塞本地调试
   const mode = requestedMode === 'cloud' && cloudEnv && cloudService ? 'cloud' : 'http';
   const apiBaseUrl = baseOverride || DEFAULT_API_BASE_URL;
-  const wsBaseUrl = options.wsBaseUrl === '' ? '' : (wsOverride || deriveWsUrl(apiBaseUrl));
+  const wsBaseUrl = release ? '/ws/chat' : options.wsBaseUrl === '' ? '' : (wsOverride || deriveWsUrl(apiBaseUrl));
   const apiPathPrefix = extractApiPathPrefix(apiBaseUrl);
 
   return Object.freeze({

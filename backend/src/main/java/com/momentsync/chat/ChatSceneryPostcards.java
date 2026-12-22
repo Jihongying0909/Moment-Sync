@@ -45,7 +45,7 @@ class ChatSceneryPostcards {
                 .optional().orElseThrow(() -> new ApiException(403, 40301, "只能寄送自己的明信片"));
     }
 
-    private long postcardId(String content) {
+    long postcardId(String content) {
         if (content == null || content.isBlank() || content.length() > 8192) {
             throw ApiException.invalid("明信片内容无效");
         }

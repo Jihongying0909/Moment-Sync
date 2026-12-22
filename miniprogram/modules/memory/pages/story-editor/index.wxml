@@ -31,7 +31,7 @@
 
     <view class="form-label">封面图（选填）</view>
     <view wx:if="{{localCoverPath || coverUrl}}" class="cover-preview-box">
-      <image class="cover-preview" src="{{localCoverPath || coverUrl}}" mode="aspectFill" />
+      <cloud-image class="cover-preview" src="{{localCoverPath || coverUrl}}" mode="aspectFill" />
       <view class="cover-actions">
         <button class="button mini-btn" bindtap="onChooseCover">更换封面</button>
         <button class="button danger mini-btn" bindtap="onRemoveCover">移除</button>

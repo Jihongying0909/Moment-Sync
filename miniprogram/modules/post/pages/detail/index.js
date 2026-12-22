@@ -87,7 +87,7 @@ Page({
     var urls = (post.imageUrls || []).slice();
     if (!urls.length) return;
     var index = Number(event.currentTarget.dataset.index) || 0;
-    wx.previewImage({ current: urls[index] || urls[0], urls: urls });
+    require('../../../../services/cloud-images').preview({ current: urls[index] || urls[0], urls: urls });
   },
 
   onRate: function (event) {

@@ -34,8 +34,8 @@
     </picker>
 
     <view class="field-label">所属圈子（可选）</view>
-    <picker range="{{circleOptions}}" range-key="label" value="{{circleId}}" bindchange="onCircleChange">
-      <view class="paper picker-value">{{circleId ? '已选择圈子' : '不加入圈子'}}</view>
+    <picker range="{{circleOptions}}" range-key="label" value="{{circleIndex}}" bindchange="onCircleChange">
+      <view class="paper picker-value">{{circleOptions.length ? circleOptions[circleIndex].label : (circleId ? '已选择圈子' : '不加入圈子')}}</view>
     </picker>
 
     <view class="divider"></view>

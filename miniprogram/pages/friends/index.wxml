@@ -14,7 +14,7 @@
     <view wx:if="{{activeTab === 'friends'}}">
       <view class="card" wx:for="{{friendsList}}" wx:key="id">
         <view class="user" bindtap="goUserProfile" data-id="{{item.id}}">
-          <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+          <cloud-image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></cloud-image>
           <view class="name">{{item.nickname}}</view>
         </view>
         <view class="actions">
@@ -44,7 +44,7 @@
     <view wx:if="{{activeTab === 'following'}}">
       <view class="card" wx:for="{{followingList}}" wx:key="id">
         <view class="user" bindtap="goUserProfile" data-id="{{item.id}}">
-          <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+          <cloud-image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></cloud-image>
           <view class="name">{{item.nickname}}</view>
         </view>
         <view class="actions">
@@ -58,7 +58,7 @@
     <view wx:if="{{activeTab === 'followers'}}">
       <view class="card" wx:for="{{followersList}}" wx:key="id">
         <view class="user" bindtap="goUserProfile" data-id="{{item.id}}">
-          <image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></image>
+          <cloud-image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"></cloud-image>
           <view class="name">{{item.nickname}}</view>
         </view>
         <view class="actions">

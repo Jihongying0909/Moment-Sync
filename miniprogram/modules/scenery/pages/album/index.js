@@ -191,7 +191,7 @@ Page({
     const url = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.url;
     if (!url || typeof wx === 'undefined' || !wx.previewImage) return;
     const urls = this.data.myPostcards.map((p) => p.imageUrl).filter(Boolean);
-    wx.previewImage({ current: url, urls: urls.length ? urls : [url] });
+    require('../../../../services/cloud-images').preview({ current: url, urls: urls.length ? urls : [url] });
   },
 
   onAskSeasonAgent() {
