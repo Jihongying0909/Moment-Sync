@@ -1,13 +1,71 @@
 .login-card {
-  padding: 36rpx 28rpx;
+  padding: 32rpx 28rpx 36rpx;
 }
+
+.auth-tabs {
+  display: flex;
+  gap: 12rpx;
+  padding: 8rpx;
+  margin-bottom: 28rpx;
+  background: #f4efe0;
+  border: 2rpx solid #c7ccb9;
+  border-radius: 16rpx 10rpx 16rpx 10rpx;
+}
+
+.auth-tab {
+  flex: 1;
+  min-width: 0;
+  height: 70rpx;
+  line-height: 70rpx;
+  text-align: center;
+  font-size: 27rpx;
+  font-weight: 500;
+  color: #6c6c61;
+  border: 2rpx solid transparent;
+  border-radius: 12rpx 8rpx 12rpx 8rpx;
+  box-sizing: border-box;
+}
+
+.auth-tab.active {
+  background: #fffdf6;
+  color: #302d28;
+  font-weight: 700;
+  border-color: #4d5146;
+  box-shadow: 2rpx 3rpx 0 #d8decf;
+}
+
 .field-group {
   margin-bottom: 26rpx;
 }
+
+.field-hint {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #7c7d72;
+  line-height: 1.5;
+}
+
 .login-error {
   margin-bottom: 20rpx;
 }
+
 .login-submit {
   width: 100%;
   margin-top: 8rpx;
+}
+
+.mode-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  margin-top: 24rpx;
+  font-size: 25rpx;
+}
+
+.mode-switch-link {
+  color: #506346;
+  font-weight: 600;
+  text-decoration: underline;
+  padding: 6rpx 4rpx;
 }
