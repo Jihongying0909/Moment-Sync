@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test miniprogram/tests/*.cjs miniprogram/modules/*/tests/*.cjs deploy/wechat/ci/*.test.cjs
+      - run: node --test miniprogram/tests/*.test.cjs miniprogram/modules/*/tests/*.test.cjs deploy/wechat/ci/*.test.cjs admin-web/tests/*.test.js
       - run: mvn -B -ntp -f backend/pom.xml package
       - name: Check both release directories without credentials
         env:
