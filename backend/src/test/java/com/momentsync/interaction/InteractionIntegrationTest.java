@@ -154,6 +154,23 @@ class InteractionIntegrationTest {
         jdbc.update("INSERT INTO post(id,user_id,title,content) VALUES (9007199254740993,2,'大 ID','内容')");
         search("大 ID", null).andExpect(jsonPath("$.data.items[0].id").value("9007199254740993"));
     }
+    @Test void oldSchemaKeepsTextCommentsAndRejectsAttachmentsUntilMigrated() throws Exception {
+        jdbc.execute("ALTER TABLE comment RENAME COLUMN image_urls TO pre_migration_images");
+        try {
+            publish(1, "文字兼容").andExpect(status().isOk()).andExpect(jsonPath("$.data.imageUrls").isEmpty());
+            mvc.perform(get("/api/posts/1/comments").header("Authorization", "Bearer test-user-2"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].imageUrls").isEmpty());
+            mvc.perform(post("/api/posts/1/comments").header("Authorization", "Bearer test-user-2")
+                    .contentType("application/json").content("""
+                            {"content":"不要丢图","imageUrls":["/api/files/images/example.jpg"]}
+                            """))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(40001));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM comment WHERE content='不要丢图'", Integer.class)).isZero();
+        } finally {
+            jdbc.execute("ALTER TABLE comment RENAME COLUMN pre_migration_images TO image_urls");
+        }
+    }
+
     @Test void imageCommentIsSharedAndCannotBorrowAnotherUsersUpload() throws Exception {
         String url="http://localhost:8080/api/files/images/12345678-1234-1234-1234-123456789abc.jpg";
         jdbc.update("DELETE FROM media_asset WHERE asset_key=?","12345678-1234-1234-1234-123456789abc.jpg");

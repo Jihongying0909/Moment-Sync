@@ -61,6 +61,7 @@ class CommentService {
             if (parent.isEmpty()) throw ApiException.invalid("只能回复同一印记的有效一级评论");
             recipient = parent.get(0);
         }
+        if (!images.isEmpty()) comments.requireImageColumn();
         var sources = images.stream().distinct().map(url -> media.authorizeReference(url,userId,"IMAGE",true,null)).toList();
         var result = comments.insert(postId,userId,cleaned,parentId,sources);
         notifications.send(new NotificationCommand(recipient,userId,parentId == null ? NotificationType.COMMENT : NotificationType.REPLY,
