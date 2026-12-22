@@ -29,6 +29,28 @@ function sanitizeRedirectUrl(url) {
   return value;
 }
 
+function utf8ByteLength(value) {
+  let bytes = 0;
+  for (const ch of String(value || '')) {
+    const code = ch.codePointAt(0);
+    if (code <= 0x7f) bytes += 1;
+    else if (code <= 0x7ff) bytes += 2;
+    else if (code <= 0xffff) bytes += 3;
+    else bytes += 4;
+  }
+  return bytes;
+}
+
+function codePointLength(value) {
+  return Array.from(String(value || '')).length;
+}
+
+function createAuthError(message, code = 40001) {
+  const error = new Error(message);
+  error.code = code;
+  return error;
+}
+
 function createMemoryStorage() {
   const map = new Map();
   return {
@@ -165,20 +187,7 @@ function createAuthService(deps = {}) {
     });
   }
 
-  async function loginWithPassword(http, credentials = {}) {
-    const username = cleanText(credentials.username);
-    const password = typeof credentials.password === 'string' ? credentials.password : '';
-    if (!username || !password.trim()) {
-      const error = new Error('请输入账号和密码');
-      error.code = 40001;
-      throw error;
-    }
-    const payload = await http.request({
-      path: '/auth/login',
-      method: 'POST',
-      data: { username, password },
-      authRequired: false
-    });
+  async function applyAuthPayload(http, payload) {
     const token = typeof payload === 'string'
       ? payload
       : cleanText(payload && (payload.token || payload.accessToken));
@@ -189,10 +198,55 @@ function createAuthService(deps = {}) {
       try {
         await fetchCurrentUser(http);
       } catch (_) {
-        // 登录已成功签发令牌时，个人信息补充失败不阻断主登录流程
+        // 令牌已签发时，个人信息补充失败不阻断主流程
       }
     }
     return { token: getToken(), user: getUser() };
+  }
+
+  async function loginWithPassword(http, credentials = {}) {
+    const username = cleanText(credentials.username);
+    const password = typeof credentials.password === 'string' ? credentials.password : '';
+    if (!username || !password.trim()) {
+      throw createAuthError('请输入账号和密码', 40001);
+    }
+    const payload = await http.request({
+      path: '/auth/login',
+      method: 'POST',
+      data: { username, password },
+      authRequired: false
+    });
+    return applyAuthPayload(http, payload);
+  }
+
+  async function registerAccount(http, form = {}) {
+    const username = cleanText(form.username);
+    const nickname = cleanText(form.nickname);
+    const password = typeof form.password === 'string' ? form.password : '';
+
+    if (!username || codePointLength(username) > 50) {
+      throw createAuthError('请输入账号（最多 50 个字符）', 40001);
+    }
+    if (!nickname || codePointLength(nickname) > 50) {
+      throw createAuthError('请输入昵称（最多 50 个字符）', 40001);
+    }
+    if (!password.trim()) {
+      throw createAuthError('请输入登录密码', 40001);
+    }
+    if (codePointLength(password) < 8) {
+      throw createAuthError('密码至少需要 8 个字符', 40001);
+    }
+    if (utf8ByteLength(password) > 72) {
+      throw createAuthError('密码最多 72 个 UTF-8 字节', 40001);
+    }
+
+    const payload = await http.request({
+      path: '/auth/register',
+      method: 'POST',
+      data: { username, password, nickname },
+      authRequired: false
+    });
+    return applyAuthPayload(http, payload);
   }
 
   async function fetchCurrentUser(http) {
@@ -219,6 +273,7 @@ function createAuthService(deps = {}) {
     consumePostLoginRedirect,
     requireLogin,
     loginWithPassword,
+    registerAccount,
     fetchCurrentUser,
     logout
   };

@@ -3,21 +3,49 @@
     <brand-logo />
     <view class="brand-hero__text">
       <view class="eyebrow">拾光同频 / 身份验证</view>
-      <view class="heading">翻开你的<text class="marker">时光本</text></view>
+      <view wx:if="{{mode === 'register'}}" class="heading">写下你的<text class="marker">第一页</text></view>
+      <view wx:else class="heading">翻开你的<text class="marker">时光本</text></view>
     </view>
   </view>
-  <view class="subtitle">使用校园演示账号登录，记录与重遇此刻的日常。</view>
+  <view class="subtitle">{{mode === 'register' ? '创建一个校园新账号，记录与重遇此刻的日常。' : '使用校园账号或演示账号登录，记录与重遇此刻的日常。'}}</view>
 
   <view class="paper login-card">
+    <view class="auth-tabs" role="tablist">
+      <view
+        class="auth-tab {{mode === 'login' ? 'active' : ''}}"
+        data-mode="login"
+        bindtap="onSwitchMode"
+      >账号登录</view>
+      <view
+        class="auth-tab {{mode === 'register' ? 'active' : ''}}"
+        data-mode="register"
+        bindtap="onSwitchMode"
+      >注册新账号</view>
+    </view>
+
     <view class="field-group">
       <view class="field-label">账号</view>
       <input
         class="field-input"
         value="{{username}}"
         maxlength="50"
-        placeholder="请输入用户名"
+        cursor-spacing="28"
+        placeholder="{{mode === 'register' ? '设置登录用户名（字母/数字等）' : '请输入用户名'}}"
         aria-label="登录用户名"
         bindinput="onUsernameInput"
+      />
+    </view>
+
+    <view wx:if="{{mode === 'register'}}" class="field-group">
+      <view class="field-label">昵称</view>
+      <input
+        class="field-input"
+        value="{{nickname}}"
+        maxlength="50"
+        cursor-spacing="28"
+        placeholder="大家在校园里怎么称呼你"
+        aria-label="用户昵称"
+        bindinput="onNicknameInput"
       />
     </view>
 
@@ -27,10 +55,27 @@
         class="field-input"
         password="{{true}}"
         value="{{password}}"
-        maxlength="100"
-        placeholder="请输入登录密码"
+        maxlength="72"
+        cursor-spacing="28"
+        placeholder="{{mode === 'register' ? '请设置至少 8 位登录密码' : '请输入登录密码'}}"
         aria-label="登录密码"
         bindinput="onPasswordInput"
+        bindconfirm="{{mode === 'login' ? 'onSubmit' : ''}}"
+      />
+      <view wx:if="{{mode === 'register'}}" class="field-hint">至少 8 个字符，支持中英文、数字或符号</view>
+    </view>
+
+    <view wx:if="{{mode === 'register'}}" class="field-group">
+      <view class="field-label">确认密码</view>
+      <input
+        class="field-input"
+        password="{{true}}"
+        value="{{confirmPassword}}"
+        maxlength="72"
+        cursor-spacing="28"
+        placeholder="请再次输入密码"
+        aria-label="确认登录密码"
+        bindinput="onConfirmPasswordInput"
         bindconfirm="onSubmit"
       />
     </view>
@@ -42,6 +87,15 @@
       loading="{{submitting}}"
       disabled="{{submitting}}"
       bindtap="onSubmit"
-    >{{submitting ? '正在核验身份…' : '登录进入拾光'}}</button>
+    >{{submitting ? (mode === 'register' ? '正在创建账号…' : '正在核验身份…') : (mode === 'register' ? '注册并进入拾光' : '登录进入拾光')}}</button>
+
+    <view class="mode-footer">
+      <text class="muted">{{mode === 'register' ? '已经有拾光账号了？' : '还没有账号？'}}</text>
+      <text
+        class="mode-switch-link"
+        data-mode="{{mode === 'register' ? 'login' : 'register'}}"
+        bindtap="onSwitchMode"
+      >{{mode === 'register' ? '返回账号登录' : '立即注册新账号'}}</text>
+    </view>
   </view>
 </view>
