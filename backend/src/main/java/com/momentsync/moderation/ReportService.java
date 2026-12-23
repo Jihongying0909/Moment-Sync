@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import com.momentsync.admin.AdminAudit;
 import com.momentsync.circle.CircleService;
+import com.momentsync.media.MediaAssets;
 import com.momentsync.notification.NotificationCommand;
 import com.momentsync.notification.NotificationService;
 import com.momentsync.notification.NotificationType;
@@ -26,15 +27,17 @@ class ReportService {
     private final AdminAudit audit;
     private final NotificationService notifications;
     private final UserLocks users;
+    private final MediaAssets media;
 
     ReportService(ReportRepository reports, CircleService circles, ModeratedContent content, AdminAudit audit,
-            NotificationService notifications, UserLocks users) {
+            NotificationService notifications, UserLocks users, MediaAssets media) {
         this.reports = reports;
         this.circles = circles;
         this.content = content;
         this.audit = audit;
         this.notifications = notifications;
         this.users = users;
+        this.media = media;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -54,14 +57,28 @@ class ReportService {
     }
 
     @Transactional(readOnly = true)
-    PageResult<ReportRow> list(ReportFilter filter) {
-        return reports.list(filter, null, null);
+    PageResult<ReportRow> list(ReportFilter filter, long admin) {
+        return preview(reports.list(filter, null, null), admin, "R");
     }
 
     @Transactional(readOnly = true)
     PageResult<ReportRow> listInCircle(long circleId, long viewer, ReportFilter filter) {
         circles.checkManager(circleId, viewer);
-        return reports.list(filter, circleId, viewer);
+        return preview(reports.list(filter, circleId, viewer), viewer, "C");
+    }
+
+    private PageResult<ReportRow> preview(PageResult<ReportRow> page, long viewer, String context) {
+        var issuer = media.issuer(viewer);
+        return new PageResult<>(page.items().stream().map(row -> row.withImageUrls(
+                preview(row.imageUrls(), issuer, context, row.targetId()))).toList(),
+                page.total(), page.page(), page.pageSize());
+    }
+
+    private static List<String> preview(List<String> sources, MediaAssets.TicketIssuer issuer, String context,
+            String commentId) {
+        if (sources == null || sources.isEmpty()) return List.of();
+        long id = Long.parseLong(commentId);
+        return sources.stream().map(source -> issuer.url(source, context, id)).toList();
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

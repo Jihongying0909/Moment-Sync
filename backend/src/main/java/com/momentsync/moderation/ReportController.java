@@ -36,7 +36,8 @@ class ReportController {
     ApiResponse<PageResult<ReportRow>> adminReports(@RequestParam(required = false) String status,
             @RequestParam(required = false) String targetType, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
-        return ApiResponse.success(reports.list(ReportFilter.from(status, targetType, page, pageSize)));
+        return ApiResponse.success(reports.list(ReportFilter.from(status, targetType, page, pageSize),
+                currentUser.requireUserId()));
     }
 
     @GetMapping("/api/circles/{circleId}/reports")

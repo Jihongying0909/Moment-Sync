@@ -614,6 +614,53 @@ Content-Type: application/json
 
 下架后的印记仍可在后台列表和详情中查看。普通用户刷新首页或搜索时看不到该印记，直接请求详情、评论列表或发表评论也会被拒绝。
 
+### 后台评论查询
+
+`GET /api/admin/comments`
+
+查询已发布评论，包含已下架印记下的评论。已删除评论和已删除印记排除。可按 `keyword`（评论正文、作者昵称或印记标题）、`postId`、`authorId` 筛选，并使用[分页](#分页)参数。列表按发布时间和 ID 倒序。
+
+```http
+GET /api/admin/comments?keyword=晚霞&postId=42&page=1&pageSize=20
+```
+
+| 列表项字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | 字符串 | 评论 ID |
+| `postId` | 字符串 | 所属印记 ID |
+| `postTitle` | 字符串 | 所属印记标题 |
+| `parentId` | 字符串或 `null` | 父评论 ID。一级评论为 `null`。 |
+| `content` | 字符串 | 评论正文。纯图片评论为空字符串。 |
+| `author` | 对象 | `id` 和 `nickname` 为字符串，`avatarUrl` 为字符串或 `null` |
+| `createdAt` | 字符串 | 发布时间 |
+| `imageUrls` | 字符串数组 | 评论图片。无图时为 `[]`。本地图片返回带访问票据的地址，管理员可以预览已下架或非公开印记下的评论图。 |
+
+```json
+{
+  "code": 0,
+  "message": "success",
+  "data": {
+    "items": [
+      {
+        "id": "81",
+        "postId": "42",
+        "postTitle": "图书馆晚霞",
+        "parentId": null,
+        "content": "",
+        "author": {"id": "18", "nickname": "小雨", "avatarUrl": null},
+        "createdAt": "2026-11-24 19:00:00",
+        "imageUrls": ["https://example.test/api/files/assets/12345678-1234-1234-1234-123456789abc.png?ticket=example"]
+      }
+    ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20
+  }
+}
+```
+
+分页或筛选参数无效时，返回 HTTP `400` / `40001`。
+
 ### 后台基础统计
 
 `GET /api/admin/statistics`
@@ -920,7 +967,7 @@ boolean mayChat = flags.get(3L).friend() || flags.get(3L).mutual();
 | 加入 / 退出圈子 | POST / DELETE | `/api/circles/{id}/members`、`/api/circles/{id}/members/me` | 需登录 |
 | 编辑圈资料 | PUT | `/api/circles/{id}` | 圈主或圈管理员 |
 | 置顶 / 移除圈内印记 | PUT / DELETE | `/api/circles/{id}/posts/{postId}/pin`、`/api/circles/{id}/posts/{postId}` | 圈主或圈管理员 |
-| [查询和处理圈内举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/circles/{id}/reports`、`/api/circles/{id}/reports/{reportId}` | 圈主或圈管理员 |
+| [查询和处理圈内举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/circles/{id}/reports`、`/api/circles/{id}/reports/{reportId}` | 圈主或圈管理员。评论举报列表项含 `imageUrls` |
 | 同频用户推荐列表（含加权同频度与共同点） | GET | `/api/social/similar-users` | 需登录 |
 | 时光共振聚合列表 | GET | `/api/social/resonances` | 需登录 |
 | 共振卡片内的公开印记 | GET | `/api/social/resonances/posts?kind=LOCATION&label=图书馆&eventDay=2026-11-26` | 需登录，kind 为 LOCATION 或 TOPIC，支持 page、pageSize |
@@ -1095,10 +1142,10 @@ notifications.send(new NotificationCommand(postOwnerId, commenterId,
 | 后台数据大屏 | GET | `/api/admin/dashboard` | 管理员 |
 | 后台禁用 / 恢复启用用户 | PATCH | `/api/admin/users/{id}/status` | 管理员 |
 | 后台印记筛选、下架、恢复上架与删除 | GET / PATCH / DELETE | `/api/admin/posts`、`/api/admin/posts/{id}/status`、`/api/admin/posts/{id}` | 管理员 |
-| 后台评论查询与删除 | GET / DELETE | `/api/admin/comments`、`/api/admin/comments/{id}` | 管理员 |
+| 后台评论查询与删除 | GET / DELETE | `/api/admin/comments`、`/api/admin/comments/{id}` | 管理员。列表项含 `imageUrls`，见 [后台评论查询](#后台评论查询) |
 | 后台圈子查询与状态管理 | GET / PATCH | `/api/admin/circles`、`/api/admin/circles/{id}/status` | 管理员 |
 | 后台话题查询、创建、编辑与状态管理 | GET / POST / PUT / PATCH | `/api/admin/topics`、`/api/admin/topics/{id}`、`/api/admin/topics/{id}/status` | 管理员 |
-| [查询和处理全站举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/admin/reports`、`/api/admin/reports/{id}` | 管理员 |
+| [查询和处理全站举报](modules/week2-circle-admin-agent.md#举报与处理) | GET / PATCH | `/api/admin/reports`、`/api/admin/reports/{id}` | 管理员。评论举报列表项含 `imageUrls` |
 | 后台敏感词库增删查 | GET / POST / DELETE | `/api/admin/sensitive-words`、`/api/admin/sensitive-words/{id}` | 管理员 |
 | 后台审计日志查询 | GET | `/api/admin/audit-logs` | 管理员 |
 

@@ -31,7 +31,7 @@ class AdminCommentController {
         if (postId != null) RequestValues.positiveId(postId);
         if (authorId != null) RequestValues.positiveId(authorId);
         return ApiResponse.success(comments.list(RequestValues.limited(keyword, "关键词", 100), postId, authorId,
-                new PageRequest(page, pageSize)));
+                new PageRequest(page, pageSize), currentUser.requireUserId()));
     }
 
     @DeleteMapping("/{id}")

@@ -5,12 +5,16 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.momentsync.comment.CommentImageJson;
 import com.momentsync.post.PostVisibility;
 import com.momentsync.web.ApiException;
 import com.momentsync.web.PageResult;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Repository;
@@ -24,9 +28,13 @@ class ReportRepository {
             LEFT JOIN post p ON p.id=CASE WHEN r.target_type='POST' THEN r.target_id ELSE c.post_id END
             """;
     private final JdbcClient jdbc;
+    private final JdbcTemplate jdbcTemplate;
+    private final ObjectMapper json;
 
-    ReportRepository(JdbcClient jdbc) {
+    ReportRepository(JdbcClient jdbc, JdbcTemplate jdbcTemplate, ObjectMapper json) {
         this.jdbc = jdbc;
+        this.jdbcTemplate = jdbcTemplate;
+        this.json = json;
     }
 
     long postId(ReportTarget type, long targetId) {
@@ -98,22 +106,39 @@ class ReportRepository {
             parameters.put("now", PostVisibility.now());
         }
         var page = filter.page();
+        boolean images = hasImageColumn();
         long total = jdbc.sql("SELECT COUNT(*) " + TARGETS + where).params(parameters).query(Long.class).single();
         var items = jdbc.sql("""
                 SELECT r.*,reporter.nickname AS reporter_nickname,p.title AS target_title,
                        CASE WHEN r.target_type='POST' THEN p.content ELSE c.content END AS target_content
-                """ + TARGETS + where + " ORDER BY r.created_at DESC,r.id DESC LIMIT :limit OFFSET :offset")
+                """ + (images ? ",c.image_urls " : " ") + TARGETS + where
+                        + " ORDER BY r.created_at DESC,r.id DESC LIMIT :limit OFFSET :offset")
                 .params(parameters).param("limit", page.pageSize()).param("offset", page.offset())
-                .query((rs, row) -> row(rs, circleId != null)).list();
+                .query((rs, row) -> row(rs, circleId != null, images)).list();
         return new PageResult<>(items, total, page.page(), page.pageSize());
     }
 
-    private static ReportRow row(ResultSet rs, boolean circleOnly) throws SQLException {
+    private ReportRow row(ResultSet rs, boolean circleOnly, boolean images) throws SQLException {
+        List<String> imageUrls = List.of();
+        if (images && "COMMENT".equals(rs.getString("target_type"))) {
+            imageUrls = CommentImageJson.parse(rs.getString("image_urls"), json);
+        }
         return new ReportRow(rs.getString("id"), circleOnly ? null : rs.getString("reporter_id"),
                 circleOnly ? null : rs.getString("reporter_nickname"), rs.getString("target_type"),
                 rs.getString("target_id"), rs.getString("circle_id"), rs.getString("target_title"),
-                rs.getString("target_content"), rs.getString("reason_detail"), rs.getString("status"),
+                rs.getString("target_content"), imageUrls, rs.getString("reason_detail"), rs.getString("status"),
                 rs.getString("handler_id"), rs.getString("handle_note"), time(rs, "handled_at"), time(rs, "created_at"));
+    }
+
+    private boolean hasImageColumn() {
+        Boolean enabled = jdbcTemplate.query("SELECT * FROM comment WHERE 1=0", rs -> {
+            var metadata = rs.getMetaData();
+            for (int i = 1; i <= metadata.getColumnCount(); i++) {
+                if ("image_urls".equalsIgnoreCase(metadata.getColumnLabel(i))) return true;
+            }
+            return false;
+        });
+        return Boolean.TRUE.equals(enabled);
     }
 
     private static String time(ResultSet rs, String column) throws SQLException {
