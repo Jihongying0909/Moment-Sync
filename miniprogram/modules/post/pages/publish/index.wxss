@@ -4,14 +4,14 @@
 .picker-value {
   padding: 18rpx 22rpx;
   margin: 8rpx 0 4rpx;
-  font-size: 27rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .capsule-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 27rpx;
+  font-size: 30rpx;
   color: #302d28;
 }
 .form-paper { padding: 28rpx 24rpx 8rpx; }
@@ -25,7 +25,7 @@
   border: 2rpx solid #b8bdaf;
   border-radius: 14rpx 8rpx 14rpx 8rpx;
   color: #302d28;
-  font-size: 28rpx;
+  font-size: 30rpx;
 }
 .field-textarea-box {
   padding: 18rpx 22rpx;
@@ -42,8 +42,8 @@
   border: 0;
   background: transparent;
   color: #302d28;
-  font-size: 28rpx;
-  line-height: 42rpx;
+  font-size: 30rpx;
+  line-height: 44rpx;
 }
 .content-label { margin-top: 24rpx; }
 .counter { margin: 8rpx 0 4rpx; text-align: right; color: #8b8c80; font-size: 22rpx; }
@@ -58,13 +58,13 @@
   border-radius: 12rpx;
   background: #f7f3e8;
 }
-.polish-hint { flex: 1; font-size: 22rpx; }
+.polish-hint { flex: 1; font-size: 30rpx; }
 .polish-btn {
   width: auto;
-  height: 60rpx;
-  line-height: 56rpx;
+  height: 64rpx;
+  line-height: 60rpx;
   padding: 0 22rpx;
-  font-size: 24rpx;
+  font-size: 30rpx;
   background: #f2e4ad;
   flex-shrink: 0;
 }
@@ -73,3 +73,83 @@
 .status-line { margin: 20rpx 4rpx 0; }
 .submit { width: 100%; margin-top: 24rpx; }
 .submit-note { margin-top: 14rpx; text-align: center; font-size: 22rpx; }
+
+/* 第三周：风物点位选择器 */
+.scenery-picker { padding: 20rpx 22rpx; }
+.scenery-spot-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 18rpx 22rpx;
+  background: #ffffff;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  font-size: 30rpx;
+  color: #302d28;
+}
+.scenery-spot-picker.placeholder { color: #95988b; }
+.scenery-spot-arrow { color: #8b8c80; font-size: 24rpx; }
+.scenery-campus-row { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
+.scenery-campus {
+  flex: 1;
+  min-height: 68rpx;
+  padding: 0 12rpx;
+  font-size: 30rpx;
+  background: #fffdf6;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 12rpx;
+}
+.scenery-campus.active { background: #f2e4ad; border-color: #4d5146; font-weight: 700; }
+.scenery-error { margin-top: 10rpx; }
+.scenery-selected {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  margin-top: 12rpx;
+  font-size: 30rpx;
+}
+.scenery-hint { margin-top: 10rpx; font-size: 30rpx; }
+
+/* 发布成功顶部提示条：原生 toast 固定在屏幕中央且层级最高，会盖住盖章弹窗，
+   因此改为自定义提示并上移到页面顶部；z-index 高于盖章遮罩(120)保证清晰可见，
+   但因位置在顶部，不会遮挡居中的盖章弹窗。 */
+.publish-success-toast {
+  position: fixed; top: 120rpx; left: 50%; transform: translateX(-50%);
+  z-index: 130; display: flex; align-items: center; gap: 12rpx;
+  padding: 18rpx 34rpx; border-radius: 40rpx;
+  background: rgba(38, 48, 31, 0.92); color: #fffdf6;
+  font-size: 28rpx; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 8rpx 24rpx rgba(38, 48, 31, 0.25);
+}
+.publish-success-check {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36rpx; height: 36rpx; border-radius: 50%;
+  background: #4c8c5a; color: #fff; font-size: 24rpx;
+}
+
+/* 第三周：首次点亮盖章庆祝弹窗 */
+.stamp-mask {
+  position: fixed; left: 0; top: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(38, 48, 31, 0.5); z-index: 120;
+}
+.stamp-dialog { width: 84%; padding: 34rpx 28rpx 24rpx; text-align: center; }
+.stamp-seal {
+  display: flex; align-items: center; justify-content: center;
+  width: 132rpx; height: 132rpx;
+  margin: -66rpx auto 20rpx;
+  border: 6rpx double #c0392b;
+  border-radius: 50%;
+  color: #c0392b;
+  font-size: 34rpx;
+  font-weight: 800;
+  transform: rotate(-12deg);
+  background: #fffdf6;
+}
+.stamp-headline { margin-bottom: 10rpx; font-size: 32rpx; font-weight: 700; line-height: 1.5; }
+.stamp-sub { margin-bottom: 24rpx; font-size: 26rpx; }
+.stamp-actions { display: flex; gap: 14rpx; }
+.stamp-actions .button { flex: 1; font-size: 26rpx; }
+.stamp-close { display: block; margin: 16rpx auto 0; }

@@ -15,19 +15,57 @@
   <view wx:if="{{error}}" class="error feedback"><text>{{error}}</text><button class="link-button" bindtap="onRetry">重试加载</button></view>
   <view wx:if="{{loading && page === 0}}" class="muted feedback">正在翻阅留言…</view>
   <view wx:if="{{loaded && total === 0 && !error}}" class="empty-comment">还没有留言，来写下第一句吧。</view>
+
+  <!-- 一级留言：头像 + 昵称/时间 + 快捷气泡图标；点正文即回复该作者 -->
   <view wx:for="{{items}}" wx:key="id" class="comment">
     <view class="comment-head">
-      <view class="author">{{item.author.nickname}}</view>
-      <view class="comment-tools">
-        <button wx:if="{{!item.parentCommentId}}" class="link-button" data-id="{{item.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">回复</button>
-        <button wx:if="{{currentUserId && item.author.id === currentUserId}}" class="link-button danger" data-id="{{item.id}}" bindtap="onDeleteComment" aria-label="删除评论">删除</button>
-        <button wx:else class="link-button" data-id="{{item.id}}" bindtap="onReportComment" aria-label="举报评论">举报</button>
+      <view class="avatar {{item.author.avatarUrl ? '' : 'fallback'}}">
+        <image wx:if="{{item.author.avatarUrl}}" class="avatar-img" src="{{item.author.avatarUrl}}" mode="aspectFill" />
+        <text wx:else>{{item.avatarInitial}}</text>
+      </view>
+      <view class="head-meta">
+        <view class="author-line">
+          <text class="author">{{item.author.nickname}}</text>
+          <text wx:if="{{item.isAuthor}}" class="author-tag">作者</text>
+        </view>
+        <view class="time">{{item.createdAt}}</view>
+      </view>
+      <view class="quick-acts">
+        <view class="quick-act" data-id="{{item.id}}" data-name="{{item.author.nickname}}" data-author-id="{{item.author.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">
+          <image class="quick-icon" src="/assets/icon-bubble.png" mode="aspectFit" />
+        </view>
       </view>
     </view>
     <view wx:if="{{item.replyToName}}" class="reply-to">回复 @{{item.replyToName}}</view>
-    <view class="comment-text">{{item.content}}</view>
-    <view class="comment-images"><cloud-image wx:for="{{item.imageUrls}}" wx:for-item="url" wx:key="*this" class="comment-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" bindtap="previewImage"/></view>
-    <view class="comment-time">{{item.createdAt}}</view>
+    <!-- 点正文范围回复该留言作者 -->
+    <view class="comment-text comment-text-tap" data-id="{{item.id}}" data-name="{{item.author.nickname}}" data-author-id="{{item.author.id}}" bindtap="onReply">{{item.content}}</view>
+    <view wx:if="{{item.imageUrls.length}}" class="comment-images"><cloud-image wx:for="{{item.imageUrls}}" wx:for-item="url" wx:key="*this" class="comment-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" bindtap="previewImage"/></view>
+    <!-- 灰框回复：点整块灰框回复该子留言作者；图片预览与删除/举报需阻止冒泡 -->
+    <view wx:for="{{item.children}}" wx:for-item="child" wx:key="id" class="replybox replybox-tap" data-id="{{child.id}}" data-name="{{child.author.nickname}}" data-author-id="{{child.author.id}}" bindtap="onReply">
+      <view class="reply-head">
+        <view class="avatar avatar-sm {{child.author.avatarUrl ? '' : 'fallback'}}">
+          <image wx:if="{{child.author.avatarUrl}}" class="avatar-img" src="{{child.author.avatarUrl}}" mode="aspectFill" />
+          <text wx:else>{{child.avatarInitial}}</text>
+        </view>
+        <text class="author">{{child.author.nickname}}</text>
+        <text wx:if="{{child.isAuthor}}" class="author-tag">作者</text>
+        <text class="time">{{child.createdAt}}</text>
+      </view>
+      <view wx:if="{{child.replyToName}}" class="reply-to">回复 @{{child.replyToName}}</view>
+      <view class="reply-text">{{child.content}}</view>
+      <view wx:if="{{child.imageUrls && child.imageUrls.length}}" class="reply-images">
+        <cloud-image wx:for="{{child.imageUrls}}" wx:for-item="url" wx:key="*this" class="reply-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" catchtap="previewImage"/>
+      </view>
+      <view class="reply-tools">
+        <button wx:if="{{child.isOwn}}" class="link-button danger" data-id="{{child.id}}" catchtap="onDeleteComment" aria-label="删除回复">删除</button>
+        <button wx:else class="link-button" data-id="{{child.id}}" catchtap="onReportComment" aria-label="举报回复">举报</button>
+      </view>
+    </view>
+    <view class="comment-tools">
+      <button class="link-button" data-id="{{item.id}}" data-name="{{item.author.nickname}}" data-author-id="{{item.author.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">回复</button>
+      <button wx:if="{{item.isOwn}}" class="link-button danger" data-id="{{item.id}}" bindtap="onDeleteComment" aria-label="删除评论">删除</button>
+      <button wx:else class="link-button" data-id="{{item.id}}" bindtap="onReportComment" aria-label="举报评论">举报</button>
+    </view>
   </view>
   <button wx:if="{{hasMore && !error}}" class="link-button more" disabled="{{loading}}" bindtap="onMore">{{loading ? '加载中…' : '再看看留言'}}</button>
 </view>

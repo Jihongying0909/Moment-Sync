@@ -134,7 +134,9 @@ function bootstrapHost(overrides = {}) {
     openSearch: () => router.openSearch(),
     openAgentChat: (prompt) => router.openAgentChat(prompt),
     openSceneryAlbum: (query) => router.openSceneryAlbum(query),
-    openScenerySpot: (id) => router.openScenerySpot(id)
+    openScenerySpot: (id) => router.openScenerySpot(id),
+    // 发布页风物选择器复用宿主 scenery 服务，避免主包重复实现点位归一化。
+    listScenerySpots: (query) => scenery.listSpots(query)
   }));
 
   interactionClient.configure(Object.assign({}, sharedAdapters, { uploadImage: path => http.uploadImage(path, 'file', 'POST') }));

@@ -15,7 +15,7 @@
     </view>
     <view wx:if="{{tagsLoading}}" class="muted">正在读取标签…</view>
     <view wx:if="{{tagsError}}" class="error"><text>{{tagsError}}</text><button class="link-button" bindtap="loadTags">重新加载标签</button></view>
-    <button class="link-button advanced-toggle" bindtap="toggleAdvanced" aria-label="展开高级筛选">{{showAdvanced ? '收起高级筛选' : '展开高级筛选（日期 / 心情 / 地点 / 媒体 / 圈子 / 排序）'}}</button>
+    <button class="link-button advanced-toggle" bindtap="toggleAdvanced" aria-label="展开高级筛选">{{showAdvanced ? '收起高级筛选' : '展开高级筛选'}}</button>
 
     <block wx:if="{{showAdvanced}}">
       <view class="divider"></view>
@@ -55,15 +55,8 @@
     <view class="empty-mark">⌕</view><view class="empty-title">这页时光还没找到</view>
     <view class="muted">换个关键词，或试试其他标签。</view><button class="button" bindtap="onClear">清空筛选</button>
   </view>
-  <button wx:for="{{items}}" wx:key="id" class="paper post-card" data-id="{{item.id}}" bindtap="onOpen" aria-label="查看印记：{{item.title}}">
-    <cloud-image wx:if="{{item.imageUrl}}" class="post-image" src="{{item.imageUrl}}" mode="aspectFill" />
-    <view class="post-body">
-      <view class="post-meta">{{item.author.nickname}} · {{item.createdAt}}</view>
-      <view class="post-title">{{item.title}}</view><view class="post-content">{{item.content}}</view>
-      <view class="post-tags"><text wx:for="{{item.tags}}" wx:for-item="tag" wx:key="id" class="inline-tag"># {{tag.name}}</text></view>
-      <view class="post-footer"><text>{{item.campusLocation || '校园一隅'}}{{item.mood ? ' · ' + item.mood : ''}}</text><text>{{item.commentCount}} 条评论</text></view>
-    </view>
-  </button>
+  <!-- 时光索引复用首页卡片，保持展示与交互一致 -->
+  <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" bind:like="onLikePost" bind:comment="onCommentPost" />
   <button wx:if="{{hasMore && !error}}" class="button more" bindtap="onMore" disabled="{{loading}}" loading="{{loading}}">{{loading ? '翻页中…' : '再翻一页'}}</button>
   <view wx:if="{{searched && total > 0 && !hasMore && !loading}}" class="end-note">— 这一页时光，已翻到底 —</view>
 </view>

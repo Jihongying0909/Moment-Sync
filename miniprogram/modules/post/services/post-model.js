@@ -108,6 +108,7 @@ function normalizePost(raw) {
     campusLocation: text(firstValue(raw.campusLocation, raw.campus_location)),
     tags: normalizeTags(raw.tags),
     commentCount: count(firstValue(raw.commentCount, raw.comment_count)),
+    reactionCount: count(firstValue(raw.reactionCount, raw.reaction_count)),
     createdAt: text(firstValue(raw.createdAt, raw.created_at)),
     status: text(raw.status) || 'PUBLISHED'
   };

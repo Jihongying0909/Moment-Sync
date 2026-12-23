@@ -3,6 +3,26 @@ var model = require('../../services/post-model');
 var week2 = require('../../services/week2-model');
 
 var DRAFT_KEY = 'moment_sync_post_draft';
+var SCENERY_CAMPUSES = [
+  { value: 'YUEHAI', label: '粤海校区' },
+  { value: 'LIHU', label: '丽湖校区' }
+];
+
+// 本地日期格式化为 YYYY-MM-DD（用本地时区，避免 toISOString 的 UTC 偏移）。
+function formatLocalDate(date) {
+  var d = date instanceof Date ? date : new Date();
+  var y = d.getFullYear();
+  var m = d.getMonth() + 1;
+  var day = d.getDate();
+  return y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
+// 事件发生日期最晚为今天；时光胶囊开启最早为明天（禁止今天及过去）。
+function dateBounds(now) {
+  var base = now instanceof Date ? now : new Date();
+  var tomorrow = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1);
+  return { maxEventDate: formatLocalDate(base), minUnlockDate: formatLocalDate(tomorrow) };
+}
 
 function pickerOption(options, event) {
   var index = event && event.detail && event.detail.value;
@@ -22,8 +42,37 @@ function blankDraft() {
   return {
     title: '', content: '', media: [],
     eventDate: '', visibility: 'PUBLIC', circleId: '',
-    unlockAt: '', tagIds: [], mood: '', campusLocation: ''
+    unlockAt: '', tagIds: [], mood: '', campusLocation: '',
+    scenerySpotId: '', scenerySpotName: ''
   };
+}
+
+// 把风物服务返回的归一化点位压成选择器可用的轻量选项，ID 一律字符串。
+// scenery.listSpots() 归一化后是 {items, totalCount, ...} 对象，兼容旧数组入参。
+// 路由跳转会 encodeURIComponent 中文参数；部分运行环境 onLoad 不会自动解码。
+function decodeQueryValue(value) {
+  var text = String(value || '');
+  if (!text) return '';
+  try {
+    return decodeURIComponent(text);
+  } catch (error) {
+    return text;
+  }
+}
+
+function toSpotOptions(list) {
+  var source = Array.isArray(list) ? list
+    : (list && Array.isArray(list.items)) ? list.items
+    : [];
+  return source.map(function (item) {
+    var id = String((item && (item.id || item.spotId)) || '');
+    return {
+      value: /^[1-9]\d*$/.test(id) ? id : '',
+      label: String((item && item.name) || '深大风物'),
+      campus: String((item && item.campus) || 'YUEHAI').toUpperCase() === 'LIHU' ? 'LIHU' : 'YUEHAI',
+      stampLabel: String((item && item.stampLabel) || '荔园')
+    };
+  }).filter(function (item) { return item.value; });
 }
 
 Page({
@@ -33,16 +82,24 @@ Page({
     title: '', content: '', titleLength: 0, contentLength: 0,
     media: [],
     imagePath: '', imageSize: 0,
-    eventDate: '', visibility: 'PUBLIC', visibilityOptions: [
+    eventDate: '', maxEventDate: '', minUnlockDate: '',
+    visibility: 'PUBLIC', visibilityOptions: [
       { value: 'PUBLIC', label: '所有人公开' },
       { value: 'CONNECTIONS', label: '关注者/好友可见' },
       { value: 'PRIVATE', label: '仅自己可见' }
     ],
-    circleId: '', circleOptions: [], circleIndex: 0,
+    circleId: '', circleIndex: 0, circleLabel: '', circleOptions: [],
     unlockAt: '', isCapsule: false,
     tags: [], moods: [], locations: [],
     tagOptions: [], moodOptions: [], locationOptions: [],
     tagIds: [], mood: '', campusLocation: '',
+    // 第三周：风物打卡联动
+    sceneryCampuses: SCENERY_CAMPUSES,
+    sceneryCampus: 'YUEHAI',
+    scenerySpotId: '', scenerySpotName: '', spotIndex: 0,
+    spotOptions: [], spotOptionsLoaded: false, spotError: '',
+    stampVisible: false, unlockedStamp: null,
+    successToastVisible: false,
     configError: '', error: '', status: 'idle',
     uploading: false, submitting: false,
     polishVisible: false
@@ -50,6 +107,8 @@ Page({
 
   onLoad: function (options) {
     this._generation = 0;
+    var bounds = dateBounds(new Date());
+    this.setData({ maxEventDate: bounds.maxEventDate, minUnlockDate: bounds.minUnlockDate });
     var id = options && options.id;
     if (id && /^[1-9]\d*$/.test(String(id))) {
       this.setData({ mode: 'edit', postId: String(id) });
@@ -57,13 +116,186 @@ Page({
       this.loadPost(String(id));
     } else {
       this.restoreDraft();
+      this.applySceneryOptions(options);
     }
     this.loadConfig();
-    this.loadCircles();
+    this.loadSpotOptions();
+  },
+
+  // 第三周：从风物详情 / 风物墙 / 明信片工坊跳转过来时预填点位、校区与拍摄地点。
+  // 同步携带 sceneryCampus，避免丽湖点位被粤海校区列表覆盖或清空。
+  applySceneryOptions: function (options) {
+    var source = options || {};
+    var spotId = String(source.scenerySpotId || source.spotId || '');
+    if (!/^[1-9]\d*$/.test(spotId)) return;
+    var spotName = decodeQueryValue(source.scenerySpotName || source.spotName || '');
+    var location = decodeQueryValue(source.campusLocation || '');
+    var campus = String(source.sceneryCampus || source.campus || '').toUpperCase();
+    var patch = { scenerySpotId: spotId, scenerySpotName: spotName };
+    if (campus === 'LIHU' || campus === 'YUEHAI') patch.sceneryCampus = campus;
+    if (location) patch.campusLocation = location;
+    else if (spotName) patch.campusLocation = spotName;
+    this.setData(patch);
+  },
+
+  syncSpotIndex: function (options, spotId) {
+    var list = options || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].value === spotId) return i;
+    }
+    return -1;
+  },
+
+  loadSpotOptions: function () {
+    var self = this;
+    var generation = this._generation;
+    // 每次加载点位使用独立代次：快速切换校区时，旧请求即使晚返回也不得覆盖新列表。
+    var spotGeneration = (this._spotGeneration || 0) + 1;
+    this._spotGeneration = spotGeneration;
+    var campus = this.data.sceneryCampus;
+    var stillCurrent = function () {
+      return generation === self._generation
+        && spotGeneration === self._spotGeneration
+        && campus === self.data.sceneryCampus;
+    };
+    this.setData({ spotError: '' });
+    return api.listScenerySpots({ campus: campus }).then(function (list) {
+      if (!stillCurrent()) return;
+      var options = toSpotOptions(list);
+      var spotId = self.data.scenerySpotId;
+      var index = spotId ? self.syncSpotIndex(options, spotId) : -1;
+      // 旧入口只传点位 ID 未传校区时，按全量点位反查所属校区与名称，
+      // 并只回填该校区的点位列表，避免 picker 串校区。
+      if (spotId && index < 0 && !self.data.spotOptionsLoaded) {
+        return api.listScenerySpots({}).then(function (all) {
+          if (!stillCurrent()) return;
+          var allOptions = toSpotOptions(all);
+          var allIndex = self.syncSpotIndex(allOptions, spotId);
+          if (allIndex < 0) {
+            self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
+            return;
+          }
+          var matched = allOptions[allIndex];
+          var campusOptions = allOptions.filter(function (opt) { return opt.campus === matched.campus; });
+          var campusIndex = self.syncSpotIndex(campusOptions, spotId);
+          self.setData({
+            sceneryCampus: matched.campus,
+            spotOptions: campusOptions,
+            spotIndex: campusIndex >= 0 ? campusIndex : 0,
+            scenerySpotName: self.data.scenerySpotName || matched.label,
+            spotOptionsLoaded: true
+          });
+        }).catch(function () {
+          if (!stillCurrent()) return;
+          self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
+        });
+      }
+      var patch = { spotOptions: options, spotIndex: index >= 0 ? index : 0, spotOptionsLoaded: true };
+      if (index >= 0 && !self.data.scenerySpotName) patch.scenerySpotName = options[index].label;
+      self.setData(patch);
+    }).catch(function (error) {
+      if (!stillCurrent()) return;
+      self.setData({ spotError: error.message || '风物点位加载失败', spotOptionsLoaded: true });
+    });
+  },
+
+  onSceneryCampusChange: function (event) {
+    if (this.data.mode === 'edit') return;
+    var target = event && event.currentTarget ? event.currentTarget : {};
+    var dataset = target.dataset || {};
+    var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
+    var campus = value === 'LIHU' ? 'LIHU' : 'YUEHAI';
+    // 切校区清空已选点位，避免跨校区残留错误关联。
+    this.setData({ sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
+    return this.loadSpotOptions();
+  },
+
+  onScenerySpotChange: function (event) {
+    if (this.data.mode === 'edit') return;
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var list = this.data.spotOptions || [];
+    var selected = list[index];
+    if (!selected || !selected.value) {
+      // 空列表或无效索引不得清空已预填 / 已选中的点位，避免风物详情入口的关联丢失。
+      return;
+    }
+    this.setData({
+      scenerySpotId: selected.value,
+      scenerySpotName: selected.label,
+      spotIndex: index,
+      // 预填拍摄地点但不覆盖用户手动填写的更具体地址。
+      campusLocation: this.data.campusLocation || selected.label
+    });
+  },
+
+  onClearScenerySpot: function () {
+    if (this.data.mode === 'edit') return;
+    this.setData({ scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
+  },
+
+  onCloseStampModal: function () {
+    this.setData({ stampVisible: false, unlockedStamp: null });
+  },
+
+  // 发布成功提示改为自定义顶部提示条，避免原生 toast 盖住首次盖章弹窗。
+  showSuccessToast: function () {
+    var self = this;
+    if (this._successToastTimer) clearTimeout(this._successToastTimer);
+    this.setData({ successToastVisible: true });
+    this._successToastTimer = setTimeout(function () {
+      self.setData({ successToastVisible: false });
+      self._successToastTimer = null;
+    }, 1800);
+    // Node 测试环境勿让提示定时器挂起进程；小程序环境无 unref，忽略即可。
+    if (this._successToastTimer && typeof this._successToastTimer.unref === 'function') {
+      this._successToastTimer.unref();
+    }
+  },
+
+  onGoPostcard: function () {
+    var self = this;
+    this.setData({ stampVisible: false });
+    var stamp = this.data.unlockedStamp || {};
+    var query = { spotId: stamp.spotId };
+    if (stamp.spotName) query.spotName = stamp.spotName;
+    return Promise.resolve().then(function () {
+      var services = self.getHostServices();
+      if (services && services.router && typeof services.router.openSceneryPostcard === 'function') {
+        return services.router.openSceneryPostcard(query);
+      }
+      if (typeof api.openSceneryPostcard === 'function') return api.openSceneryPostcard(query);
+      var url = '/modules/scenery/pages/postcard/index?spotId=' + encodeURIComponent(String(stamp.spotId || ''));
+      if (stamp.spotName) url += '&spotName=' + encodeURIComponent(String(stamp.spotName));
+      return wx.navigateTo ? wx.navigateTo({ url: url }) : true;
+    }).catch(function () {});
+  },
+
+  onGoSceneryAlbum: function () {
+    var self = this;
+    this.setData({ stampVisible: false });
+    return Promise.resolve().then(function () {
+      var services = self.getHostServices();
+      if (services && services.router && typeof services.router.openSceneryAlbum === 'function') {
+        return services.router.openSceneryAlbum();
+      }
+      if (typeof api.openSceneryAlbum === 'function') return api.openSceneryAlbum();
+      return wx.navigateTo ? wx.navigateTo({ url: '/modules/scenery/pages/album/index' }) : true;
+    }).catch(function () {});
+  },
+
+  getHostServices: function () {
+    try {
+      if (typeof getApp === 'function') {
+        var app = getApp({ allowDefault: true });
+        if (app && app.globalData && app.globalData.services) return app.globalData.services;
+      }
+    } catch (error) { /* 非小程序环境忽略 */ }
+    return null;
   },
 
   onUnload: function () {
     this._generation += 1;
+    if (this._successToastTimer) { clearTimeout(this._successToastTimer); this._successToastTimer = null; }
     if (this.data.status !== 'success') this.saveDraft();
   },
 
@@ -83,10 +315,13 @@ Page({
         unlockAt: post.unlockAt || '',
         isCapsule: !!post.unlockAt,
         tagIds: post.tags.map(function (tag) { return tag.id; }).filter(Boolean),
-        mood: post.mood || '', campusLocation: post.campusLocation || ''
+        mood: post.mood || '', campusLocation: post.campusLocation || '',
+        // 第三周：编辑时回填已关联风物；后端不允许改点位，仅只读展示。
+        scenerySpotId: post.scenerySpotId || '', scenerySpotName: post.scenerySpotName || ''
       });
       self.setData(circleOptions(self._circles || [], post.circleId || ''));
       self.refreshOptionSelection();
+      self.syncCircleIndex();
     }).catch(function (error) {
       if (generation === self._generation) self.setData({ error: error.message });
     });
@@ -108,7 +343,8 @@ Page({
         media: this.data.media, eventDate: this.data.eventDate,
         visibility: this.data.visibility, circleId: this.data.circleId,
         unlockAt: this.data.unlockAt, tagIds: this.data.tagIds,
-        mood: this.data.mood, campusLocation: this.data.campusLocation
+        mood: this.data.mood, campusLocation: this.data.campusLocation,
+        scenerySpotId: this.data.scenerySpotId, scenerySpotName: this.data.scenerySpotName
       });
     } catch (error) { /* 存储不可用时忽略 */ }
   },
@@ -124,7 +360,8 @@ Page({
         visibility: draft.visibility || 'PUBLIC', circleId: draft.circleId || '',
         unlockAt: draft.unlockAt || '', isCapsule: !!draft.unlockAt,
         tagIds: draft.tagIds || [], mood: draft.mood || '',
-        campusLocation: draft.campusLocation || ''
+        campusLocation: draft.campusLocation || '',
+        scenerySpotId: draft.scenerySpotId || '', scenerySpotName: draft.scenerySpotName || ''
       });
     } catch (error) { /* 忽略损坏的草稿 */ }
   },
@@ -136,13 +373,24 @@ Page({
   loadConfig: function () {
     var self = this;
     var generation = this._generation;
-    return api.loadConfig().then(function (config) {
+    // 圈子列表单独兜底：即使失败也不影响标签/心情/地点配置加载。
+    var circlesPromise = (typeof api.loadCircles === 'function' ? api.loadCircles() : Promise.resolve([]))
+      .then(function (circles) { return Array.isArray(circles) ? circles : []; })
+      .catch(function () { return []; });
+    return Promise.all([api.loadConfig(), circlesPromise]).then(function (all) {
       if (generation !== self._generation) return;
+      var config = all[0] || {};
+      // 第 0 项是「不加入圈子」，保证可取消；真正圈子从索引 1 开始。
+      var options = [{ value: '', label: '不加入圈子' }].concat(
+        all[1].filter(function (item) { return item && item.value; })
+      );
       self.setData({
-        tags: config.tags, moods: config.moods, locations: config.locations
+        tags: config.tags || [], moods: config.moods || [], locations: config.locations || [],
+        circleOptions: options
       });
+      self.syncCircleIndex();
       self.refreshOptionSelection();
-      if (!config.tags.length && !config.moods.length && !config.locations.length) {
+      if (!self.data.tags.length && !self.data.moods.length && !self.data.locations.length) {
         self.setData({ configError: '标签、心情和地点配置尚未接入；可先发布不带选项的印记。' });
       }
     }).catch(function (error) {
@@ -150,14 +398,30 @@ Page({
     });
   },
 
+  // 由当前 circleId 反查 picker 索引（WXML 不能调用方法，需预计算）。
+  syncCircleIndex: function () {
+    var list = this.data.circleOptions || [];
+    var id = String(this.data.circleId || '');
+    var index = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      if (String(list[i].value) === id) { index = i; break; }
+    }
+    var label = id ? (list[index] && list[index].label) || '' : '';
+    if (this.data.circleIndex !== index || this.data.circleLabel !== label) {
+      this.setData({ circleIndex: index, circleLabel: label });
+    }
+  },
+
   loadCircles: function () {
     var self = this;
     var generation = this._generation;
-    return api.loadCircles().then(function (circles) {
-      if (generation !== self._generation) return;
-      self._circles = circles;
-      self.setData(circleOptions(circles, self.data.circleId));
-    });
+    return (typeof api.loadCircles === 'function' ? api.loadCircles() : Promise.resolve([]))
+      .then(function (circles) {
+        if (generation !== self._generation) return;
+        self._circles = circles || [];
+        self.setData(circleOptions(self._circles, self.data.circleId));
+        self.syncCircleIndex();
+      });
   },
 
   onTitleInput: function (event) {
@@ -185,15 +449,31 @@ Page({
   onImageChange: function (event) { this.onMediaChange(event); },
   onImageError: function (event) { this.onMediaError(event); },
   onEventDateChange: function (event) {
-    this.setData({ eventDate: event.detail.value || '' });
+    var value = String((event && event.detail && event.detail.value) || '');
+    // 事件发生日期不能晚于今天（picker 已限制 end，这里防脚本/脏数据绕过）。
+    if (value && this.data.maxEventDate && value > this.data.maxEventDate) {
+      wx.showToast({ title: '事件发生日期不能晚于今天', icon: 'none' });
+      return;
+    }
+    this.setData({ eventDate: value });
   },
   onVisibilityChange: function (event) {
-    var option = pickerOption(this.data.visibilityOptions, event);
-    if (option) this.setData({ visibility: option.value });
+    // picker 的 detail.value 是选项索引，不是可见性字符串；按索引取对应 value。
+    // 非法索引保持当前选中值不变，避免误回落为 PUBLIC。
+    var option = pickerOption(this.data.visibilityOptions || [], event);
+    if (option && option.value) this.setData({ visibility: option.value });
   },
   onCircleChange: function (event) {
-    var option = pickerOption(this.data.circleOptions, event);
-    if (option) this.setData({ circleId: option.value, circleIndex: this.data.circleOptions.indexOf(option) });
+    // picker 的 detail.value 是索引；按索引取选项的真实 value（真实圈子 ID）。
+    var index = Number((event && event.detail && event.detail.value) || 0);
+    var options = this.data.circleOptions || [];
+    if (index < 0 || index >= options.length) index = 0;
+    var selected = options[index] || {};
+    this.setData({
+      circleIndex: index,
+      circleId: selected.value || '',
+      circleLabel: selected.value ? selected.label || '' : ''
+    });
   },
   onCapsuleToggle: function (event) {
     var checked = event.detail.value;
@@ -201,7 +481,13 @@ Page({
     this.setData({ isCapsule: !!checked, unlockAt: checked ? this.data.unlockAt : '' });
   },
   onUnlockAtChange: function (event) {
-    this.setData({ unlockAt: event.detail.value || '' });
+    var value = String((event && event.detail && event.detail.value) || '');
+    // 胶囊开启必须晚于今天（picker 已限制 start，这里防绕过）。
+    if (value && this.data.minUnlockDate && value < this.data.minUnlockDate) {
+      wx.showToast({ title: '开启时间需晚于今天', icon: 'none' });
+      return;
+    }
+    this.setData({ unlockAt: value });
   },
   onTagsChange: function (event) {
     var values = event.detail.values || [];
@@ -282,8 +568,10 @@ Page({
     var draft;
     try {
       draft = week2.validateDraft(Object.assign({}, this.data, {
+        isCapsule: this.data.isCapsule,
         unlockAt: this.data.isCapsule ? this.data.unlockAt : '',
         now: Date.now(),
+        scenerySpotId: this.data.scenerySpotId,
         existingUnlockAt: this.data.mode === "edit" ? this._originalUnlockAt : ""
       }));
     } catch (error) {
@@ -354,7 +642,13 @@ Page({
       .then(function (post) {
         self.setData({ submitting: false, status: 'success' });
         self.clearDraft();
-        wx.showToast({ title: self.data.mode === 'edit' ? '已保存' : '发布成功', icon: 'success' });
+        // 第三周：首次点亮风物时先展示盖章庆祝窗，关闭后再返回首页/胶囊。
+        var stamp = (post && post.newlyUnlockedStamp) || null;
+        self.showSuccessToast();
+        if (stamp && stamp.spotId) {
+          self.setData({ stampVisible: true, unlockedStamp: stamp });
+          return post;
+        }
         Promise.resolve().then(function () { return post.locked && api.openCapsules ? api.openCapsules() : api.openHome(); }).catch(function () {});
         return post;
       })

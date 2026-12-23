@@ -8,21 +8,22 @@
   border-radius: 14rpx 8rpx 14rpx 8rpx;
   box-shadow: 4rpx 4rpx 0 #d9caa0;
 }
-.resonance-head { margin-bottom: 12rpx; font-size: 26rpx; font-weight: 700; }
+.resonance-head { margin-bottom: 12rpx; font-size: 30rpx; font-weight: 700; }
+.resonance-empty { padding: 8rpx 4rpx; font-size: 30rpx; color: #5a564d; }
 .resonance-item {
   display: block;
   width: 100%;
   margin: 6rpx 0;
   padding: 10rpx 14rpx;
   text-align: left;
-  font-size: 25rpx;
+  font-size: 30rpx;
   background: #fffdf6;
 }
 .feed-tabs { display: flex; gap: 8rpx; margin-bottom: 18rpx; }
 .feed-tab {
   flex: 1;
   padding: 10rpx 0;
-  font-size: 24rpx;
+  font-size: 30rpx;
   background: #fffdf6;
   border: 2rpx solid #b8bdaf;
   border-radius: 10rpx;
@@ -30,7 +31,7 @@
 .feed-tab.active { background: #dce7cf; border-color: #4d5146; font-weight: 700; }
 .search-slot { margin-bottom: 18rpx; }
 .toolbar { display: flex; gap: 16rpx; margin-bottom: 32rpx; }
-.toolbar .button { flex: 1; padding: 0 12rpx; }
+.toolbar .button { flex: 1; padding: 0 12rpx; font-size: 30rpx; }
 .result-heading {
   display: flex;
   align-items: baseline;

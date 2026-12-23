@@ -1,3 +1,83 @@
 @import "../../style.wxss";
 
 .card-hover { opacity: 0.88; }
+
+/* 作者头像：有图用圆图，无图用昵称首字兜底 */
+.post-meta { display: flex; align-items: center; gap: 10rpx; }
+.post-avatar-img,
+.post-avatar-fallback {
+  flex: 0 0 40rpx;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+}
+.post-avatar-img { display: block; background: #e9e9df; }
+.post-avatar-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #dce7cf;
+  color: #506346;
+  font-size: 22rpx;
+  font-weight: 700;
+}
+.post-author { color: #4a4a42; font-weight: 700; }
+.post-dot { color: #9a9a8d; }
+.post-time { color: #6c6c61; }
+
+/* 摘要限两行 */
+.post-content {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 浅灰留言框：参考图二样式，配色沿用项目已有绿/黄/灰 */
+.comment-peek {
+  margin-top: 14rpx;
+  padding: 14rpx 18rpx;
+  background: #f2f2ec;
+  border-radius: 12rpx;
+  font-size: 24rpx;
+  line-height: 1.7;
+  color: #4a4a42;
+}
+.peek-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.peek-name { color: #536c46; font-weight: 600; }
+.author-tag {
+  display: inline-block;
+  margin: 0 6rpx;
+  padding: 0 10rpx;
+  background: #f2df96;
+  border-radius: 8rpx;
+  color: #7a6424;
+  font-size: 20rpx;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.peek-colon { color: #8a8a7e; margin: 0 2rpx; }
+.peek-text { color: #4a4a42; }
+
+/* 图标化互动数：爱心=点赞、气泡=留言，均可点击 */
+.post-acts { display: flex; align-items: center; gap: 18rpx; }
+.post-act { display: flex; align-items: center; gap: 6rpx; }
+.post-act-btn { padding: 6rpx 4rpx; margin: -6rpx -4rpx; }
+.post-act-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30rpx;
+  height: 30rpx;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 50%;
+  color: #506346;
+  font-size: 18rpx;
+  line-height: 1;
+}
+.act-icon-img { width: 30rpx; height: 30rpx; display: block; }
+.post-act-num { color: #6c6c61; font-size: 23rpx; }

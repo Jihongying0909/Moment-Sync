@@ -1,1 +1,8 @@
-{"navigationBarTitleText":"寻找时光","usingComponents":{},"enablePullDownRefresh":true,"backgroundColor":"#f7f3e8"}
+{
+  "navigationBarTitleText": "寻找时光",
+  "usingComponents": {
+    "post-card": "/modules/post/components/post-card/index"
+  },
+  "enablePullDownRefresh": true,
+  "backgroundColor": "#f7f3e8"
+}

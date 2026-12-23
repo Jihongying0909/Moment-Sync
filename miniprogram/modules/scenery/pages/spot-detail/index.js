@@ -140,6 +140,8 @@ Page({
     const { router } = getServices();
     return router.openPublish({
       scenerySpotId: spot.id,
+      scenerySpotName: spot.name,
+      sceneryCampus: spot.campus,
       spotName: spot.name,
       campusLocation: spot.name
     });

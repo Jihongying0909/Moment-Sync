@@ -21,7 +21,9 @@ function mount(relative, stubs = {}) {
     Component: value => { definition = value; },
     wx: stubs.wx || { showToast() {}, showLoading() {}, stopPullDownRefresh() {}, navigateTo() {}, reLaunch() {} },
     console,
-    Promise
+    Promise,
+    setTimeout,
+    clearTimeout
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', relative), 'utf8'), context);
   const instance = {
