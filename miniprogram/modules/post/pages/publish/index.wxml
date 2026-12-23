@@ -69,14 +69,17 @@
         >{{item.label}}</button>
       </view>
       <picker range="{{spotOptions}}" range-key="label" value="{{spotIndex}}" bindchange="onScenerySpotChange" disabled="{{submitting || mode === 'edit'}}">
-        <view class="picker-value">{{scenerySpotName || (spotOptionsLoaded ? '不关联风物点位' : '正在读取风物点位…')}}</view>
+        <view class="scenery-spot-picker {{scenerySpotName ? '' : 'placeholder'}}">
+          <text>{{scenerySpotName || (spotOptionsLoaded ? '选择风物点位' : '正在读取风物点位…')}}</text>
+          <text class="scenery-spot-arrow">▾</text>
+        </view>
       </picker>
       <view wx:if="{{spotError}}" class="muted scenery-error">{{spotError}}</view>
       <view wx:if="{{scenerySpotId && mode !== 'edit'}}" class="scenery-selected">
         <text>已关联：{{scenerySpotName}}</text>
         <button class="link-button" bindtap="onClearScenerySpot">取消关联</button>
       </view>
-      <view wx:if="{{mode !== 'edit'}}" class="muted scenery-hint">关联后发布将自动点亮该风物的专属日戳。</view>
+      <view wx:if="{{mode !== 'edit'}}" class="muted scenery-hint">点选点位后发布将自动点亮该风物的专属日戳；不选则不关联。</view>
     </view>
 
     <view wx:if="{{configError}}" class="muted config-note">{{configError}}</view>

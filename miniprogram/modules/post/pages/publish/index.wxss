@@ -76,6 +76,20 @@
 
 /* 第三周：风物点位选择器 */
 .scenery-picker { padding: 20rpx 22rpx; }
+.scenery-spot-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12rpx;
+  padding: 18rpx 22rpx;
+  background: #ffffff;
+  border: 2rpx solid #b8bdaf;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+  font-size: 30rpx;
+  color: #302d28;
+}
+.scenery-spot-picker.placeholder { color: #95988b; }
+.scenery-spot-arrow { color: #8b8c80; font-size: 24rpx; }
 .scenery-campus-row { display: flex; gap: 12rpx; margin-bottom: 16rpx; }
 .scenery-campus {
   flex: 1;

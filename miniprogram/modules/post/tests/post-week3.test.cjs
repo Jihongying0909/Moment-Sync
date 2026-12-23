@@ -874,6 +874,14 @@ test('publish page decodes encoded scenery query and keeps already decoded Chine
   assert.equal(decoded.data.campusLocation, '丽湖蓝花楹');
 });
 
+test('publish scenery picker invites selection instead of looking like an unlink action', () => {
+  const wxml = fs.readFileSync(path.join(__dirname, '..', 'pages/publish/index.wxml'), 'utf8');
+  assert.match(wxml, /选择风物点位/);
+  assert.doesNotMatch(wxml, /不关联风物点位/);
+  assert.match(wxml, /class="scenery-spot-picker/);
+  assert.match(wxml, /不选则不关联/);
+});
+
 test('prefilled scenerySpotId survives legacy id-only entry and empty spot options', async () => {
   let postedPayload = null;
   const api = {
