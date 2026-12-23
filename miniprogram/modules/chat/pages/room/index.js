@@ -189,13 +189,16 @@ Page({
     inputHeight: 72,
     status: 'connecting',
     myId: '',
-    scrollIntoView: ''
+    scrollIntoView: '',
+    hasMoreHistory: true,
+    loadingOlder: false
   },
 
   wsListener: null,
   statusListener: null,
   historyRequestId: 0,
   latestHistoryId: '',
+  loadingOlder: false,
   pendingSeq: 0,
   pendingByRequest: {},
   pendingPayloads: {},
@@ -313,6 +316,8 @@ Page({
     try {
       const history = [];
       let beforeId = '';
+      let lastHasMore = false;
+      let reachedHistoryStart = false;
       do {
         const res = await http.request({
           path: beforeId ? `${path}&beforeId=${beforeId}` : path,
@@ -320,9 +325,17 @@ Page({
         });
         if (requestId !== this.historyRequestId) return;
         history.push(...(res.items || []));
-        if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) break;
+        lastHasMore = Boolean(res.hasMore);
+        if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) {
+          reachedHistoryStart = Boolean(previousHistoryId) && !lastHasMore;
+          break;
+        }
         beforeId = String(res.nextBeforeId);
-      } while (compareMessageIds(beforeId, previousHistoryId) > 0);
+        if (compareMessageIds(beforeId, previousHistoryId) <= 0) {
+          reachedHistoryStart = true;
+          break;
+        }
+      } while (true);
 
       // 首次打开空会话后也要补齐下一次轮询前的多页消息。
       this.latestHistoryId = history.length ? String(history[0].id) : '0';
@@ -336,7 +349,10 @@ Page({
       }
       const messages = [...messagesById.values()]
         .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
-      this.setData({ messages }, () => {
+      const historyPatch = { messages };
+      if (!previousHistoryId) historyPatch.hasMoreHistory = lastHasMore;
+      else if (reachedHistoryStart) historyPatch.hasMoreHistory = false;
+      this.setData(historyPatch, () => {
         this.markAsRead();
         this.scrollToBottom();
         // 头像名册不影响消息链路，首屏加载完再取，避免占用历史分页请求顺序。
@@ -350,6 +366,50 @@ Page({
       wx.showToast({ title: '加载历史失败', icon: 'none' });
     } finally {
       if (requestId === this.historyRequestId) this.loadingHistory = false;
+    }
+  },
+
+  // 上翻到顶部时按 beforeId 拉取更早一页，并锚定到原第一条消息，避免视图跳位。
+  onScrollToUpper() {
+    return this.loadOlderHistory();
+  },
+
+  async loadOlderHistory() {
+    if (this.loadingOlder || !this.data.hasMoreHistory || this.hidden) return;
+    const messages = this.data.messages || [];
+    const oldest = messages.find(msg => /^\d+$/.test(String(msg.id || '')));
+    if (!oldest) return;
+    const beforeId = String(oldest.id);
+    this.loadingOlder = true;
+    this.setData({ loadingOlder: true });
+    const { http } = getServices();
+    const requestId = this.historyRequestId;
+    try {
+      const res = await http.request({
+        path: `/chats/conversations/${this.data.conversationId}/messages?pageSize=20&beforeId=${beforeId}`,
+        method: 'GET'
+      });
+      if (requestId !== this.historyRequestId || this.hidden) return;
+      const older = res.items || [];
+      const messagesById = new Map(messages.map(msg => [String(msg.id), msg]));
+      older.forEach(msg => messagesById.set(String(msg.id), this.decorateChatMessage(msg)));
+      const merged = [...messagesById.values()]
+        .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
+      this.setData({
+        messages: merged,
+        hasMoreHistory: Boolean(res.hasMore),
+        loadingOlder: false,
+        scrollIntoView: ''
+      }, () => {
+        this.setData({ scrollIntoView: `msg-${beforeId}` });
+      });
+    } catch (err) {
+      if (requestId === this.historyRequestId) {
+        this.setData({ loadingOlder: false });
+        wx.showToast({ title: '加载更早消息失败', icon: 'none' });
+      }
+    } finally {
+      if (requestId === this.historyRequestId) this.loadingOlder = false;
     }
   },
 

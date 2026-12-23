@@ -9,6 +9,7 @@
 /* min-height:0 + overflow:hidden 让消息列表只在自身内部滚动，不撑高容器，
    输入栏才能始终固定在底部（翻到任何位置都能直接输入）。 */
 .message-list { flex: 1; min-height: 0; height: 0; overflow: hidden; padding: 20rpx; box-sizing: border-box; }
+.history-tip { text-align: center; font-size: 22rpx; color: #95988b; padding: 10rpx 0 22rpx; }
 .message-row { display: flex; margin-bottom: 30rpx; align-items: flex-start; }
 .message-row.self { flex-direction: row-reverse; }
 .avatar { width: 80rpx; height: 80rpx; border-radius: 50%; background: #eee; flex-shrink: 0; }

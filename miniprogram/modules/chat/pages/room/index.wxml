@@ -11,7 +11,9 @@
     {{status === 'polling' ? '正在通过轮询同步消息' : (status === 'authenticationRequired' ? '请重新登录' : '正在连接聊天服务…')}}
   </view>
 
-  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}">
+  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" bindscrolltoupper="onScrollToUpper" upper-threshold="60">
+    <view wx:if="{{loadingOlder}}" class="history-tip">正在加载更早消息…</view>
+    <view wx:elif="{{!hasMoreHistory && messages.length}}" class="history-tip">已加载全部消息</view>
     <view
       wx:for="{{messages}}"
       wx:key="id"
