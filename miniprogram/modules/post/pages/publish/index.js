@@ -133,6 +133,8 @@ Page({
     var campus = String(source.sceneryCampus || source.campus || '').toUpperCase();
     var patch = { scenerySpotId: spotId, scenerySpotName: spotName };
     if (campus === 'LIHU' || campus === 'YUEHAI') patch.sceneryCampus = campus;
+    // 从风物详情重新进入属于新的打卡：地点跟随所选风物，清除上次页面手动改地点的标记。
+    this._locationManuallySet = false;
     if (location) patch.campusLocation = location;
     else if (spotName) patch.campusLocation = spotName;
     this.setData(patch);
@@ -219,18 +221,21 @@ Page({
       // 空列表或无效索引不得清空已预填 / 已选中的点位，避免风物详情入口的关联丢失。
       return;
     }
-    this.setData({
+    var patch = {
       scenerySpotId: selected.value,
       scenerySpotName: selected.label,
-      spotIndex: index,
-      // 预填拍摄地点但不覆盖用户手动填写的更具体地址。
-      campusLocation: this.data.campusLocation || selected.label
-    });
+      spotIndex: index
+    };
+    // 切换风物时地点必须同步为新选定风物；只有用户手动改过「校园地点」才保留自定义地址。
+    if (!this._locationManuallySet) patch.campusLocation = selected.label;
+    this.setData(patch);
   },
 
   onClearScenerySpot: function () {
     if (this.data.mode === 'edit') return;
-    this.setData({ scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
+    var patch = { scenerySpotId: '', scenerySpotName: '', spotIndex: 0 };
+    if (!this._locationManuallySet) patch.campusLocation = '';
+    this.setData(patch);
   },
 
   onCloseStampModal: function () {
@@ -363,6 +368,10 @@ Page({
         campusLocation: draft.campusLocation || '',
         scenerySpotId: draft.scenerySpotId || '', scenerySpotName: draft.scenerySpotName || ''
       });
+      // 草稿地点不同于关联风物名时，说明用户手填过更具体的地址，后续切风物应保留它。
+      this._locationManuallySet = !!(draft.campusLocation
+        && draft.scenerySpotName
+        && draft.campusLocation !== draft.scenerySpotName);
     } catch (error) { /* 忽略损坏的草稿 */ }
   },
 
@@ -499,6 +508,7 @@ Page({
   },
   onLocationChange: function (event) {
     var value = event.detail.value || '';
+    this._locationManuallySet = true;
     this.setData({ campusLocation: value, locationOptions: model.decorateOptions(this.data.locations, value) });
   },
 

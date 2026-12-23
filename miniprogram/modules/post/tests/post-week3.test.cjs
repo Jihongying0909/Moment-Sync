@@ -978,3 +978,38 @@ test('eventDate is optional for plain posts but required for capsule', () => {
   assert.equal(capsule.unlockAt, '2026-12-24');
   assert.equal(capsule.eventDate, '2026-12-20');
 });
+
+test('switching scenery spot updates campusLocation, while manual location stays', () => {
+  const page = mount('pages/publish/index.js', { model: require('../services/post-model') });
+  // 首次从「文山湖荷影」风物详情进入：地点预填为该风物名。
+  page.applySceneryOptions({
+    scenerySpotId: '1', scenerySpotName: '文山湖荷影', sceneryCampus: 'YUEHAI', campusLocation: '文山湖荷影'
+  });
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+  page.data.spotOptions = [
+    { value: '1', label: '文山湖荷影', campus: 'YUEHAI' },
+    { value: '2', label: '至月岭荔枝林', campus: 'YUEHAI' }
+  ];
+  // picker 的 detail.value 是选项索引：再次发布时改选另一风物，
+  // 地点必须同步为新风物，不能停在旧的「文山湖荷影」。
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.scenerySpotId, '1');
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+  page.onScenerySpotChange({ detail: { value: 1 } });
+  assert.equal(page.data.scenerySpotId, '2');
+  assert.equal(page.data.scenerySpotName, '至月岭荔枝林');
+  assert.equal(page.data.campusLocation, '至月岭荔枝林');
+
+  // 用户手动选择更具体的校园地点后，再换风物仍保留手填地址。
+  page.onLocationChange({ detail: { value: '荔枝林小径' } });
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.scenerySpotId, '1');
+  assert.equal(page.data.campusLocation, '荔枝林小径');
+
+  // 从风物详情重新进入，清除手动地点标记，地点重新跟随所选风物。
+  page.applySceneryOptions({
+    scenerySpotId: '2', scenerySpotName: '至月岭荔枝林', sceneryCampus: 'YUEHAI', campusLocation: '至月岭荔枝林'
+  });
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+});

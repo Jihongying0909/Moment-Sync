@@ -78,11 +78,12 @@ public class PostViews {
         var rows =
                 jdbc.query(
                         """
-                        SELECT p.*,u.nickname,u.avatar_url,
+                        SELECT p.*,u.nickname,u.avatar_url,s.name AS scenery_spot_name,
                           (SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.status='PUBLISHED') comments,
                           (SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id AND r.reaction_type<>'FAVORITE') reactions,
                           (SELECT r.score FROM post_rating r WHERE r.post_id=p.id AND r.user_id=:viewer) my_rating
-                        FROM post p JOIN `user` u ON u.id=p.user_id WHERE p.id IN (:ids) AND
+                        FROM post p JOIN `user` u ON u.id=p.user_id
+                        LEFT JOIN scenery_spot s ON s.id=p.scenery_spot_id WHERE p.id IN (:ids) AND
                         """
                                 + PostVisibility.FOR_VIEWER,
                         params,
@@ -119,7 +120,8 @@ public class PostViews {
                                     reactions.getOrDefault(id, List.of()),
                                     rs.getLong("user_id") == viewer,
                                     rs.getLong("user_id") == viewer,
-                                    rs.getString("scenery_spot_id"));
+                                    rs.getString("scenery_spot_id"),
+                                    rs.getString("scenery_spot_name"));
                         });
         Map<Long, PostResponse> byId = new HashMap<>();
         rows.forEach(r -> byId.put(Long.parseLong(r.id()), r));
