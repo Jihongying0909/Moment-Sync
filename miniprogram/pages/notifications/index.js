@@ -65,7 +65,7 @@ Page({
       // 如果有胶囊详情页，可以在这里跳转，目前先跳到胶囊列表
       router.openCapsules(); 
     } else if (item.targetType === 'FRIEND_REQUEST') {
-      wx.navigateTo({ url: '/pages/friends/index' });
+      wx.navigateTo({ url: '/pages/friends/index?tab=requests' });
     }
   }
 });

@@ -331,7 +331,7 @@ Page({
       return router.openCapsules();
     }
     if (item.targetType === 'FRIEND_REQUEST') {
-      return wx.navigateTo({ url: '/pages/friends/index' });
+      return wx.navigateTo({ url: '/pages/friends/index?tab=requests' });
     }
     return undefined;
   },
