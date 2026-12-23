@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Week 4 演示库。仅 init-empty 会写入数据库，不支持自动升级或覆盖已有库。
+# Week 4 演示库。仅 init-empty 和 prepare-buddy 会写入，不自动升级或覆盖已有库。
 set -euo pipefail
 umask 077
 here=$(cd "$(dirname "$0")" && pwd -P)
@@ -42,6 +42,9 @@ check() {
   verify_tables
   sql < "$here/check.sql" | awk -v mode="$1" '
     {print}
+    $1=="FAIL" && $2=="comment_image_urls" {
+      print "请核对 comment.image_urls（TEXT NULL、utf8mb4）。旧库缺列时先备份并验证恢复，再执行 database/week4_comment_images.sql。" > "/dev/stderr"
+    }
     $1=="FAIL" || ($1=="WAIT" && mode=="check") {bad=1}
     $2=="bcrypt_accounts" {complete=1}
     END {exit (bad || !complete)}'
@@ -65,6 +68,13 @@ case "${1:-}" in
     check init
     ;;
   check) check check ;;
+  prepare-buddy)
+    [[ ${2:-} == "$DB_NAME" ]] || { echo '用法：db.sh prepare-buddy 目标库名（须与 DB_NAME 一致）' >&2; exit 2; }
+    verify_tables
+    result=$(sql < "$here/prepare_buddy.sql")
+    [[ -n $result ]] || { echo '未找到有效的 student_a、student_b 演示账号，未创建招募' >&2; exit 1; }
+    printf '%s\n' "$result"
+    ;;
   backup)
     : "${BACKUP_DIR:?请指定仓库外已存在的私有目录}"
     dest=$(cd "$BACKUP_DIR" && pwd -P)
@@ -87,5 +97,5 @@ case "${1:-}" in
     shasum -a 256 data.sql.gz > SHA256SUMS
     echo "$out"
     ;;
-  *) echo '用法：db.sh init-empty 库名 | check | backup' >&2; exit 2;;
+  *) echo '用法：db.sh init-empty 库名 | check | backup | prepare-buddy 库名' >&2; exit 2;;
 esac

@@ -29,6 +29,8 @@
 
 评分接受 1–5 的整数。同一用户改分保留一条记录，在同一事务更新人数与均分。回响可选 RESONATE、WARM、FUNNY、CHEER，收藏使用 FAVORITE。个人列表也支持按单种回响筛选。重复提交相同评分或回响不会重复通知。评论通知给印记作者，回复通知给父评论作者，评分、回响及收藏通知给印记作者。通知与写操作一起提交，由 NotificationService 推送未读更新。
 
+第四周更新：评论列表和写入响应都包含 `imageUrls`。有效回复附带父评论作者的字符串 `replyToUserId` 和当前昵称 `replyToName`，不依赖父评论是否在本页。一级评论或父评论已删除时两项为空。新评论和回复通知分别保留 `COMMENT`、`REPLY` 类型，跳转使用 `targetType=POST` 和所属印记的 `targetId`。读取详情时仍检查可见性。历史 `targetType=COMMENT` 的目标是评论 ID，不可直接作为印记 ID。
+
 ## 同频、共振与双人时光线
 
 | 请求示例 | 成功响应 data |

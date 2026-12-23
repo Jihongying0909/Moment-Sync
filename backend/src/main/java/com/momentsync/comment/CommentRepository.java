@@ -22,8 +22,14 @@ import org.springframework.stereotype.Repository;
 @Repository
 class CommentRepository {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final String COMMENT_WITH_AUTHOR =
-            "SELECT c.*,u.nickname,u.avatar_url FROM comment c JOIN `user` u ON u.id=c.user_id";
+    // 回复和父评论可能不在同一页。父评论失效后保留回复，但不再展示被回复者。
+    private static final String COMMENT_WITH_AUTHOR = """
+            SELECT c.*,u.nickname,u.avatar_url,pu.id AS reply_to_user_id,pu.nickname AS reply_to_name
+            FROM comment c JOIN `user` u ON u.id=c.user_id
+            LEFT JOIN comment pc ON pc.id=c.parent_id AND pc.post_id=c.post_id
+                AND pc.parent_id IS NULL AND pc.status='PUBLISHED'
+            LEFT JOIN `user` pu ON pu.id=pc.user_id
+            """;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper json;
@@ -101,6 +107,7 @@ class CommentRepository {
             }
         }
         return new CommentResponse(rs.getString("id"), rs.getString("post_id"), author, rs.getString("content"),
-                rs.getTimestamp("created_at").toLocalDateTime().format(TIME), rs.getString("parent_id"), images);
+                rs.getTimestamp("created_at").toLocalDateTime().format(TIME), rs.getString("parent_id"),
+                rs.getString("reply_to_user_id"), rs.getString("reply_to_name"), images);
     }
 }
