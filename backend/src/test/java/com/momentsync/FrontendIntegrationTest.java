@@ -130,4 +130,25 @@ class FrontendIntegrationTest {
         assertThat(list.path("items").toString()).contains("联调主留言")
                 .contains("联调回复小频").contains("联调灰框回复作者");
     }
+
+    @Test
+    void capsuleRequiresBothEventDateAndFutureUnlockAt() throws Exception {
+        String future = java.time.LocalDateTime.now().plusDays(3)
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+        String eventDay = java.time.LocalDate.now().minusDays(1).toString();
+        String missingEventDate = "{\"title\":\"胶囊缺事件日期\",\"content\":\"正文\",\"unlockAt\":\"" + future + "\"}";
+        var rejected = http.send(HttpRequest.newBuilder(URI.create(base + "/posts"))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", auth2)
+                        .POST(HttpRequest.BodyPublishers.ofString(missingEventDate))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(rejected.statusCode()).as(rejected.body()).isEqualTo(400);
+        assertThat(rejected.body()).contains("胶囊须填写事件日期和未来开启时间");
+
+        var created = call("POST", "/posts", auth2,
+                "{\"title\":\"胶囊完整参数\",\"content\":\"正文\",\"eventDate\":\"" + eventDay
+                        + "\",\"unlockAt\":\"" + future + "\"}");
+        assertThat(created.path("id").asText()).isNotBlank();
+    }
 }
