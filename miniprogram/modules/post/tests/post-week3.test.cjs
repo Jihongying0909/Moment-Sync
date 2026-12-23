@@ -57,6 +57,7 @@ test('normalizePost keeps scenery spot fields for detail back-link', () => {
 test('publish page prefills scenery options and shows first-unlock celebration', async () => {
   const created = { id: '99', newlyUnlockedStamp: { spotId: '3', spotName: '杜鹃山落羽杉', stampLabel: '杉红' } };
   let postedPayload = null;
+  let homeCalls = 0;
   const api = {
     loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
     loadCircles: () => Promise.resolve([]),
@@ -66,7 +67,7 @@ test('publish page prefills scenery options and shows first-unlock celebration',
     }),
     uploadMedia: () => Promise.resolve({ url: 'https://cdn.test/a.jpg' }),
     createPost: payload => { postedPayload = payload; return Promise.resolve(created); },
-    openHome: () => {}
+    openHome: () => { homeCalls += 1; }
   };
   const page = mount('pages/publish/index.js', { api });
   page._generation = 0;
@@ -93,6 +94,44 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
   // 发布成功提示改为顶部自定义提示条，不应再用原生 toast 盖住盖章弹窗。
   assert.equal(page.data.successToastVisible, true);
+  // 盖章弹窗展示期间不提前返回首页；收下印章后必须真正返回，且只跳一次。
+  assert.equal(homeCalls, 0);
+  await page.onCloseStampModal();
+  assert.equal(homeCalls, 1);
+  assert.equal(page.data.stampVisible, false);
+  await page.onCloseStampModal();
+  assert.equal(homeCalls, 1);
+});
+
+test('stamp modal close returns locked capsule posts to capsules', async () => {
+  const created = {
+    id: '100', locked: true,
+    newlyUnlockedStamp: { spotId: '5', spotName: '荔湖', stampLabel: '湖绿' }
+  };
+  let capsuleCalls = 0;
+  let homeCalls = 0;
+  const page = mount('pages/publish/index.js', {
+    api: {
+      loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+      loadCircles: () => Promise.resolve([]),
+      listScenerySpots: () => Promise.resolve({ items: [] }),
+      createPost: () => Promise.resolve(created),
+      openCapsules: () => { capsuleCalls += 1; },
+      openHome: () => { homeCalls += 1; }
+    }
+  });
+  page._generation = 0;
+  page.setData({
+    title: '胶囊', content: '留给未来', isCapsule: true,
+    eventDate: '2026-12-01', unlockAt: '2026-12-31', status: 'idle'
+  });
+  await page.onSubmit();
+  assert.equal(page.data.stampVisible, true);
+  assert.equal(capsuleCalls, 0);
+  assert.equal(homeCalls, 0);
+  await page.onCloseStampModal();
+  assert.equal(capsuleCalls, 1);
+  assert.equal(homeCalls, 0);
 });
 
 test('event date cannot be in the future and capsule unlock cannot be today or past', () => {

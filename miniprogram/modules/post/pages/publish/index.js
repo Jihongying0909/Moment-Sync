@@ -240,6 +240,19 @@ Page({
 
   onCloseStampModal: function () {
     this.setData({ stampVisible: false, unlockedStamp: null });
+    // 首次点亮风物的庆祝弹窗关闭后才真正返回首页/胶囊，
+    // 否则会一直停在发布页的「发布成功，正在返回…」。
+    return this.returnAfterPublish();
+  },
+
+  // 发布成功后返回首页（胶囊返回胶囊列表），用一次性标记防止重复跳转。
+  returnAfterPublish: function () {
+    if (this._returnedAfterPublish) return Promise.resolve();
+    this._returnedAfterPublish = true;
+    var locked = !!this._lockedAfterPublish;
+    return Promise.resolve().then(function () {
+      return locked && typeof api.openCapsules === 'function' ? api.openCapsules() : api.openHome();
+    }).catch(function () {});
   },
 
   // 发布成功提示改为自定义顶部提示条，避免原生 toast 盖住首次盖章弹窗。
@@ -259,7 +272,8 @@ Page({
 
   onGoPostcard: function () {
     var self = this;
-    this.setData({ stampVisible: false });
+    this._returnedAfterPublish = true;
+    this.setData({ stampVisible: false, status: 'idle' });
     var stamp = this.data.unlockedStamp || {};
     var query = { spotId: stamp.spotId };
     if (stamp.spotName) query.spotName = stamp.spotName;
@@ -277,7 +291,8 @@ Page({
 
   onGoSceneryAlbum: function () {
     var self = this;
-    this.setData({ stampVisible: false });
+    this._returnedAfterPublish = true;
+    this.setData({ stampVisible: false, status: 'idle' });
     return Promise.resolve().then(function () {
       var services = self.getHostServices();
       if (services && services.router && typeof services.router.openSceneryAlbum === 'function') {
@@ -652,6 +667,8 @@ Page({
       .then(function (post) {
         self.setData({ submitting: false, status: 'success' });
         self.clearDraft();
+        self._lockedAfterPublish = !!(post && post.locked);
+        self._returnedAfterPublish = false;
         // 第三周：首次点亮风物时先展示盖章庆祝窗，关闭后再返回首页/胶囊。
         var stamp = (post && post.newlyUnlockedStamp) || null;
         self.showSuccessToast();
@@ -659,8 +676,7 @@ Page({
           self.setData({ stampVisible: true, unlockedStamp: stamp });
           return post;
         }
-        Promise.resolve().then(function () { return post.locked && api.openCapsules ? api.openCapsules() : api.openHome(); }).catch(function () {});
-        return post;
+        return self.returnAfterPublish().then(function () { return post; });
       })
       .catch(function (error) {
         // 失败保留草稿与已上传地址，用户可直接重试。
