@@ -53,5 +53,9 @@
 .reply-to { margin-left: 76rpx; }
 .replybox .reply-to { margin-left: 58rpx; }
 .reply-text { margin: 10rpx 0 0 58rpx; font-size: 28rpx; line-height: 1.7; color: #302d28; }
+.reply-images { display: flex; flex-wrap: wrap; gap: 10rpx; margin: 10rpx 0 0 58rpx; }
+.reply-image { width: 120rpx; height: 120rpx; border-radius: 10rpx; }
+.reply-tools { display: flex; gap: 12rpx; margin: 6rpx 0 0 58rpx; }
+.reply-tools .link-button { padding: 4rpx 10rpx; font-size: 22rpx; }
 /* 评论图片（develop 云托管适配） */
 .comment-images{display:flex;flex-wrap:wrap;gap:12rpx;margin:12rpx 0}.comment-image-wrap{position:relative}.comment-image{width:150rpx;height:150rpx;border-radius:12rpx}.image-remove{position:absolute;right:0;top:0;width:40rpx;height:40rpx;padding:0;line-height:40rpx;border-radius:50%;background:#fffdf6;color:#995b4b;font-size:28rpx}

@@ -152,3 +152,52 @@ test('submitting while comments refresh still clears the composer', async () => 
   assert.equal(panel.data.sending, false);
   assert.equal(panel.data.content, '');
 });
+
+test('child replies keep imageUrls and own flag, and support delete/report by child id', async () => {
+  let deletedId = '';
+  const panel = mount({
+    api: {
+      deleteComment: id => { deletedId = String(id); return Promise.resolve({}); }
+    },
+    wx: { showModal: opts => opts.success({ confirm: true }) }
+  });
+  panel.data.currentUserId = '3';
+  panel.data.postAuthorId = '9';
+  const items = panel.threadComments([
+    { id: '1', content: '一级留言', author: { id: '9', nickname: '作者' }, parentCommentId: '' },
+    { id: '2', content: '带图回复', author: { id: '3', nickname: '小频' },
+      parentCommentId: '1', imageUrls: ['https://cdn.example.com/reply.png'] },
+    { id: '4', content: '他人回复', author: { id: '8', nickname: '阿橙' },
+      parentCommentId: '1', imageUrls: ['https://cdn.example.com/other.png'] }
+  ]);
+  assert.equal(items[0].children.length, 2);
+  assert.deepEqual(items[0].children[0].imageUrls, ['https://cdn.example.com/reply.png']);
+  assert.equal(items[0].children[0].isOwn, true);
+  assert.equal(items[0].children[1].isOwn, false);
+
+  // 删除与举报都针对二级评论自身 ID，而不是父评论 ID。
+  panel._generation = 1;
+  panel.onDeleteComment({ currentTarget: { dataset: { id: '2' } } });
+  await new Promise(r => setImmediate(r));
+  assert.equal(deletedId, '2');
+
+  const reports = [];
+  panel.triggerEvent = (name, detail) => reports.push({ name, detail });
+  panel.onReportComment({ currentTarget: { dataset: { id: '4' } } });
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].name, 'report');
+  assert.equal(reports[0].detail.commentId, '4');
+});
+
+test('child reply template renders images and delete/report without triggering reply', () => {
+  const root = path.join(__dirname, '..', 'components/comment-panel');
+  const wxml = fs.readFileSync(path.join(root, 'index.wxml'), 'utf8');
+  const replybox = wxml.slice(wxml.indexOf('class="replybox replybox-tap"'));
+  assert.match(replybox, /wx:for="\{\{child\.imageUrls\}\}"[^>]*class="reply-image"/);
+  assert.match(replybox, /catchtap="previewImage"/);
+  assert.match(replybox, /wx:if="\{\{child\.isOwn\}\}"[^>]*catchtap="onDeleteComment"/);
+  assert.match(replybox, /wx:else[^>]*catchtap="onReportComment"/);
+  const wxss = fs.readFileSync(path.join(root, 'index.wxss'), 'utf8');
+  assert.match(wxss, /\.reply-images\s*\{/);
+  assert.match(wxss, /\.reply-tools\s*\{/);
+});

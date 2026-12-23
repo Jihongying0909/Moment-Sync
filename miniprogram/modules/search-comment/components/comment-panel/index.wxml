@@ -40,7 +40,7 @@
     <!-- 点正文范围回复该留言作者 -->
     <view class="comment-text comment-text-tap" data-id="{{item.id}}" data-name="{{item.author.nickname}}" data-author-id="{{item.author.id}}" bindtap="onReply">{{item.content}}</view>
     <view wx:if="{{item.imageUrls.length}}" class="comment-images"><cloud-image wx:for="{{item.imageUrls}}" wx:for-item="url" wx:key="*this" class="comment-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" bindtap="previewImage"/></view>
-    <!-- 灰框回复：点整块灰框回复该子留言作者 -->
+    <!-- 灰框回复：点整块灰框回复该子留言作者；图片预览与删除/举报需阻止冒泡 -->
     <view wx:for="{{item.children}}" wx:for-item="child" wx:key="id" class="replybox replybox-tap" data-id="{{child.id}}" data-name="{{child.author.nickname}}" data-author-id="{{child.author.id}}" bindtap="onReply">
       <view class="reply-head">
         <view class="avatar avatar-sm {{child.author.avatarUrl ? '' : 'fallback'}}">
@@ -53,6 +53,13 @@
       </view>
       <view wx:if="{{child.replyToName}}" class="reply-to">回复 @{{child.replyToName}}</view>
       <view class="reply-text">{{child.content}}</view>
+      <view wx:if="{{child.imageUrls && child.imageUrls.length}}" class="reply-images">
+        <cloud-image wx:for="{{child.imageUrls}}" wx:for-item="url" wx:key="*this" class="reply-image" src="{{url}}" mode="aspectFill" data-url="{{url}}" catchtap="previewImage"/>
+      </view>
+      <view class="reply-tools">
+        <button wx:if="{{child.isOwn}}" class="link-button danger" data-id="{{child.id}}" catchtap="onDeleteComment" aria-label="删除回复">删除</button>
+        <button wx:else class="link-button" data-id="{{child.id}}" catchtap="onReportComment" aria-label="举报回复">举报</button>
+      </view>
     </view>
     <view class="comment-tools">
       <button class="link-button" data-id="{{item.id}}" data-name="{{item.author.nickname}}" data-author-id="{{item.author.id}}" bindtap="onReply" aria-label="回复 {{item.author.nickname}}">回复</button>
