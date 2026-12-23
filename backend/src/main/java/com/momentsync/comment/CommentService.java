@@ -64,8 +64,10 @@ class CommentService {
         if (!images.isEmpty()) comments.requireImageColumn();
         var sources = images.stream().distinct().map(url -> media.authorizeReference(url,userId,"IMAGE",true,null)).toList();
         var result = comments.insert(postId,userId,cleaned,parentId,sources);
-        notifications.send(new NotificationCommand(recipient,userId,parentId == null ? NotificationType.COMMENT : NotificationType.REPLY,
-                "COMMENT",Long.parseLong(result.id()),parentId == null ? "印记收到评论" : "评论收到回复"));
+        // 通知类型区分评论和回复，点击目标统一为客户端已有的印记详情页。
+        notifications.send(new NotificationCommand(recipient, userId,
+                parentId == null ? NotificationType.COMMENT : NotificationType.REPLY,
+                "POST", postId, parentId == null ? "印记收到评论" : "评论收到回复"));
         return result;
     }
 

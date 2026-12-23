@@ -109,6 +109,49 @@ class Week2SocialIntegrationTest {
     }
 
     @Test
+    void repliesIncludeParentAuthorAcrossPagesUntilParentIsDeleted() throws Exception {
+        as(2, post("/api/posts/1/comments").content("{\"content\":\"跨页回复\",\"parentId\":\"1\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.replyToUserId").value("3"))
+                .andExpect(jsonPath("$.data.replyToName").value("小频"));
+        String firstPage = "/api/posts/1/comments?pageSize=1";
+        as(3, get(firstPage))
+                .andExpect(jsonPath("$.data.items[0].content").value("跨页回复"))
+                .andExpect(jsonPath("$.data.items[0].replyToUserId").value("3"))
+                .andExpect(jsonPath("$.data.items[0].replyToName").value("小频"));
+
+        as(3, delete("/api/comments/1")).andExpect(status().isOk());
+        as(2, get(firstPage))
+                .andExpect(jsonPath("$.data.items[0].parentId").value("1"))
+                .andExpect(jsonPath("$.data.items[0].replyToUserId").doesNotExist())
+                .andExpect(jsonPath("$.data.items[0].replyToName").doesNotExist());
+    }
+
+    @Test
+    void commentAndReplyNotificationsOpenThePostForTheirRespectiveRecipients() throws Exception {
+        var comment = as(3, post("/api/posts/3/comments").content("{\"content\":\"新的评论\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.replyToName").doesNotExist())
+                .andReturn();
+        String parent = json.readTree(comment.getResponse().getContentAsByteArray()).at("/data/id").asText();
+        assertThat(parent).isNotEqualTo("3");
+        String inbox = "/api/notifications?category=COMMENT";
+        as(2, get(inbox))
+                .andExpect(jsonPath("$.data.items[0].type").value("COMMENT"))
+                .andExpect(jsonPath("$.data.items[0].targetType").value("POST"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value("3"));
+        as(2, post("/api/posts/3/comments").content(
+                json.writeValueAsString(java.util.Map.of("content", "新的回复", "parentId", parent))))
+                .andExpect(status().isOk());
+        as(3, get(inbox))
+                .andExpect(jsonPath("$.data.items[0].type").value("REPLY"))
+                .andExpect(jsonPath("$.data.items[0].targetType").value("POST"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value("3"));
+        db.update("UPDATE post SET status='OFFLINE' WHERE id=3");
+        as(3, get("/api/posts/3")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void repliesAreScopedAndDeletedByAuthor() throws Exception {
         var result =
                 as(

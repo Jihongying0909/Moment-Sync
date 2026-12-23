@@ -4,7 +4,26 @@
 
 [41 项真机验收记录](Week4真机验收_陈昂雄.md) · [缺陷记录](../bugs.md) · [分工](Week4后端分工.md) · [数据库工具](../../database/week4/)
 
-## 本地结果
+## 12 月 23 日合并后复测
+
+以 `develop@c232b0e` 为基线，在独立 MySQL 26.7.0 上复测。以下结果仅覆盖本地，云端迁移状态、实际部署版本和双机操作待确认。
+
+- **图片评论**　正式检查现在共 31 项。`comment_image_urls` 核对 `comment.image_urls` 为允许 NULL 的 utf8mb4 TEXT。缺列、类型不符、NOT NULL 和字符集不符均返回非零。旧库仍可执行 `backup`，已验证迁移前备份能恢复到空库。重复执行迁移后检查通过。登录和只读接口检查不能代替字段核对。
+- **旧库升级**　先确认目标库，启用云图片时设置 `REQUIRE_CLOUD_IMAGES=1`，按下方步骤备份并验证异库恢复。若原库缺列，恢复副本此时也应仅在该字段上失败。先在副本验证 [week4_comment_images.sql](../../database/week4_comment_images.sql)，确认列定义和既有数据，再安排原库升级和服务重启。已有同名列但定义不同时应单独评审，脚本不会覆盖。新库已含字段。
+- **评论与通知**　B 在印记 3 发布带图评论 4，A 回复 5。每页一条仍能显示被回复者“小频”。用真实 HTTP 通知数据调用小程序通知页和消息中心的点击处理，两类新通知均打开印记 3。历史通知未改写。父评论被删除后，回复保留但不显示被回复者。
+- **回归**　Java 17，Maven verify 284 项通过、0 跳过。九组使用独立 MySQL 库。另用 H2 重跑互动和社交 27 项通过。小程序、管理端和部署脚本共 144 项 Node 测试通过。三账号登录与 20 个点位、风物墙和图片读取通过。
+
+### 双机报名准备
+
+在明确选定的演示库中按需执行下列命令。它会校验库名和 A、B 演示账号，在没有可用场次时写入一条招募。常规 `check`、`backup` 不创建招募。
+
+```bash
+database/week4/db.sh prepare-buddy "$DB_NAME"
+```
+
+使用输出的 `READY` 行中的 ID 和时间。在 A 名下复用未来、开放且无人报名的同名四人招募，或新建数据库日期七天后 14 点的活动。保留旧场次和报名。B 报名前应为 1/4，连报两次应为 2/4。报名后再次执行会准备下一场。本机连续及并发执行均复用空场次，错误库名和停用账号均未写入。
+
+## 12 月 17 日本地结果
 
 | 验证 | 结果和证据 |
 | --- | --- |
@@ -50,11 +69,12 @@ POST          moment_post_test_
 | migrate_week2_buddy_message.sql、migrate_week2_post_memory.sql | 跳过 | buddy_message、media_asset、capsule_notification、circle_pinned 和圈子外键已有 |
 | week3_scenery_migration_and_seed.sql | 跳过 | 四张风物表、post.scenery_spot_id 和 20 个点位已有，重跑可能覆盖已编辑的点位 |
 | migrate_week3_postcard_review.sql、migrate_week3_scenery_references.sql | 跳过 | 明信片状态、审核索引和 4 条点位外键已有 |
+| week4_comment_images.sql | 跳过 | 旧库缺少 comment.image_urls 时，按上方升级流程执行 |
 
-本次文件 SHA-256，换提交后重新核对。
+12 月 23 日文件 SHA-256，换提交后重新核对。
 
 ```text
-dfc9d5d804b2e577de4cde9c35cbac858b527a492cbf902feeb6d94649038848  database/schema.sql
+15c1e2dd060e8baf131842f16d28e41e36912c27c9bc42adf46f21aad9108717  database/schema.sql
 a200127fbfc84599f5c3569821d09d81f55c03196aea868f3d4f70de83e72f41  database/seed.sql
 ```
 

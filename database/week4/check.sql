@@ -15,6 +15,9 @@ WITH checks AS (
       ('user','credential_version'),('chat_member','joined_after_message_id'),
       ('friend_request','pending_low'),('friend_request','pending_high'),
       ('post','circle_pinned'),('post','scenery_spot_id'),('scenery_postcard','status'))
+  UNION ALL SELECT 'comment_image_urls', COUNT(*), 1 FROM information_schema.columns
+    WHERE table_schema=DATABASE() AND table_name='comment' AND column_name='image_urls'
+      AND data_type='text' AND is_nullable='YES' AND character_set_name='utf8mb4'
   UNION ALL SELECT 'spot_references', COUNT(*), 4 FROM information_schema.referential_constraints
     WHERE constraint_schema=DATABASE() AND referenced_table_name='scenery_spot'
     AND ((table_name IN ('post','scenery_stamp','scenery_postcard') AND delete_rule IN ('RESTRICT','NO ACTION'))
