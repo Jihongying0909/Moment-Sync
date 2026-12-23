@@ -8,7 +8,7 @@ var week2 = require('./week2-model');
 var config = null;
 
 function configure(options) {
-  if (!options || !/^https?:\/\//.test(options.baseUrl || '') || typeof options.getToken !== 'function') {
+  if (!options || (!/^https?:\/\//.test(options.baseUrl || '') && !(options.baseUrl === '/api' && typeof options.request === 'function')) || typeof options.getToken !== 'function') {
     throw model.failure('请配置 API 基础地址和登录令牌获取方法', 'NOT_CONFIGURED');
   }
   config = {};

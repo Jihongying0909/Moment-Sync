@@ -93,7 +93,7 @@
             </view>
             <view class="tl-title">{{post.title}}</view>
             <view wx:if="{{post.excerpt}}" class="muted tl-excerpt">{{post.excerpt}}</view>
-            <image wx:if="{{post.imageUrl}}" class="tl-thumb" src="{{post.imageUrl}}" mode="aspectFill" />
+            <cloud-image wx:if="{{post.imageUrl}}" class="tl-thumb" src="{{post.imageUrl}}" mode="aspectFill" />
             <view class="tl-foot muted">
               <text wx:if="{{post.campusLocation}}">📍 {{post.campusLocation}}</text>
               <text>{{post.visibilityLabel}}</text>

@@ -30,7 +30,7 @@
       data-id="{{item.id}}"
       bindtap="toggleFriend"
     >
-      <image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></image>
+      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <text class="friend-name">{{item.nickname}}</text>
       <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
     </view>

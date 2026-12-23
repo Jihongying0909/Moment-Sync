@@ -136,3 +136,14 @@ test('successful submit with failed refresh keeps a retryable list error', async
   c.data.content = '已送出'; await c.onSubmit();
   assert.equal(c.data.content, ''); assert.equal(c.data.sending, false); assert.equal(c.data.error, '刷新失败');
 });
+
+test('comment previews use the cloud resolver and preserve the ticket', () => {
+  const url = '/api/files/assets/12345678-1234-1234-1234-123456789abc.jpg?ticket=demo'
+  let request
+  const instance = panel({preview(options) { request = options }})
+  instance.previewImage({currentTarget:{dataset:{url}}})
+  assert.equal(request.current, url)
+  assert.equal(request.urls[0], url)
+  const template = fs.readFileSync(path.join(__dirname, '../components/comment-panel/index.wxml'), 'utf8')
+  assert.equal((template.match(/<cloud-image\b/g) || []).length, 2)
+})

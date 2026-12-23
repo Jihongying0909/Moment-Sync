@@ -170,6 +170,8 @@ function validateDraft(draft) {
     throw failure('事件发生日期不能晚于今天', 40001);
   }
   var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
+  // 普通印记的事件日期可留空（默认今天）；开启时光胶囊时，开启日期必填。
+  if (source.isCapsule && !unlockAt) throw failure('请选择时光胶囊开启日期', 40001);
 
   var circleId = idString(source.circleId);
   var requestedSpot = firstValue(source.scenerySpotId, source.spotId);
@@ -399,6 +401,7 @@ function normalizeComments(raw) {
     result.push({
       id: id,
       content: text(item.content),
+        imageUrls: Array.isArray(item.imageUrls) ? item.imageUrls.filter(url => typeof url === 'string') : [],
       author: base.normalizeAuthor(item.author || item.user),
       createdAt: text(firstValue(item.createdAt, item.created_at)),
       parentCommentId: idString(firstValue(item.parentId, item.parentCommentId, item.parent_id)),

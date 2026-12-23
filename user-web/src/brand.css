@@ -1,0 +1,1 @@
+.moment-logo{width:56px;height:56px;flex-shrink:0;overflow:visible}.login-intro>.moment-logo{display:block;width:100px;height:100px;margin-bottom:24px}.logo-photo{transform-origin:center;animation:photo-float 4s ease-in-out infinite}@keyframes photo-float{50%{translate:0 -2px}}@media(prefers-reduced-motion:reduce){.logo-photo{animation:none}}

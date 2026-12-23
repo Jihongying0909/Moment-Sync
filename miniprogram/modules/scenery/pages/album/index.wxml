@@ -76,7 +76,7 @@
   <!-- 视图一：双校区 3:4 手账地图 + 交互图钉 -->
   <block wx:elif="{{viewMode === 'map'}}">
     <view class="paper map-frame">
-      <view class="map-canvas-box">
+      <view class="map-style-switch"><button class="{{mapStyle === '3d' ? 'chosen' : ''}}" data-style="3d" disabled="{{!map3dAvailable}}" bindtap="onMapStyle">立体纸艺</button><button class="{{mapStyle === 'flat' ? 'chosen' : ''}}" data-style="flat" bindtap="onMapStyle">手绘平面</button></view><campus-3d wx:if="{{mapStyle === '3d'}}" campus="{{campus}}" spots="{{spots}}" selected-id="{{selectedSpot.id}}" bindselect="on3dSelect" bindunavailable="on3dUnavailable"/><view wx:else class="map-canvas-box">
         <image
           wx:if="{{!mapLoadError && mapUrl}}"
           class="map-bg"
@@ -113,7 +113,7 @@
     <!-- 选中图钉的底部快览卡 -->
     <view wx:if="{{selectedSpot}}" class="paper spot-preview-card">
       <view class="preview-top" data-id="{{selectedSpot.id}}" bindtap="onOpenSpotDetail">
-        <image wx:if="{{selectedSpot.coverUrl}}" class="preview-thumb" src="{{selectedSpot.coverUrl}}" mode="aspectFill" />
+        <cloud-image wx:if="{{selectedSpot.coverUrl}}" class="preview-thumb" src="{{selectedSpot.coverUrl}}" mode="aspectFill" />
         <view wx:else class="preview-thumb preview-thumb-fallback">{{selectedSpot.stampLabel}}</view>
         <view class="preview-info">
           <view class="preview-title-row">
@@ -153,7 +153,7 @@
         bindtap="onOpenSpotDetail"
       >
         <view class="spot-cover-wrap">
-          <image wx:if="{{item.coverUrl}}" class="spot-cover" src="{{item.coverUrl}}" mode="aspectFill" />
+          <cloud-image wx:if="{{item.coverUrl}}" class="spot-cover" src="{{item.coverUrl}}" mode="aspectFill" />
           <view wx:else class="spot-cover spot-cover-empty">{{item.stampLabel}}</view>
           <view wx:if="{{item.inSeason}}" class="spot-season-pill">当季</view>
           <view class="spot-stamp-circle {{item.stamped ? 'lit' : 'unlit'}}">{{item.stampLabel}}</view>
@@ -184,7 +184,7 @@
 
     <view wx:else class="postcard-grid">
       <view wx:for="{{myPostcards}}" wx:key="id" class="paper postcard-item">
-        <image
+        <cloud-image
           class="postcard-img"
           src="{{item.imageUrl}}"
           mode="aspectFill"

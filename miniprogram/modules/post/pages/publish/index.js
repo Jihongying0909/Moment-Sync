@@ -24,6 +24,20 @@ function dateBounds(now) {
   return { maxEventDate: formatLocalDate(base), minUnlockDate: formatLocalDate(tomorrow) };
 }
 
+function pickerOption(options, event) {
+  var index = event && event.detail && event.detail.value;
+  if (typeof index === 'string' && /^(0|[1-9]\d*)$/.test(index)) index = Number(index);
+  return Number.isInteger(index) && index >= 0 ? options[index] : undefined;
+}
+
+function circleOptions(circles, circleId) {
+  var list = [{ value: '', label: '不加入圈子' }].concat(circles);
+  var index = list.findIndex(function (item) { return item.value === circleId; });
+  // 编辑或恢复草稿时，原圈子可能不在第一页中。
+  if (index === -1) index = list.push({ value: circleId, label: '原圈子' }) - 1;
+  return { circleId: circleId, circleOptions: list, circleIndex: index };
+}
+
 function blankDraft() {
   return {
     title: '', content: '', media: [],
@@ -124,18 +138,26 @@ Page({
   loadSpotOptions: function () {
     var self = this;
     var generation = this._generation;
+    // 每次加载点位使用独立代次：快速切换校区时，旧请求即使晚返回也不得覆盖新列表。
+    var spotGeneration = (this._spotGeneration || 0) + 1;
+    this._spotGeneration = spotGeneration;
     var campus = this.data.sceneryCampus;
+    var stillCurrent = function () {
+      return generation === self._generation
+        && spotGeneration === self._spotGeneration
+        && campus === self.data.sceneryCampus;
+    };
     this.setData({ spotError: '' });
     return api.listScenerySpots({ campus: campus }).then(function (list) {
-      if (generation !== self._generation) return;
+      if (!stillCurrent()) return;
       var options = toSpotOptions(list);
       var spotId = self.data.scenerySpotId;
       var index = spotId ? self.syncSpotIndex(options, spotId) : -1;
       // 旧入口只传点位 ID 未传校区时，按全量点位反查所属校区与名称，
-      // 保证预填点位永远在 picker 可选项内，不会被错误覆盖或清空。
+      // 并只回填该校区的点位列表，避免 picker 串校区。
       if (spotId && index < 0 && !self.data.spotOptionsLoaded) {
         return api.listScenerySpots({}).then(function (all) {
-          if (generation !== self._generation) return;
+          if (!stillCurrent()) return;
           var allOptions = toSpotOptions(all);
           var allIndex = self.syncSpotIndex(allOptions, spotId);
           if (allIndex < 0) {
@@ -143,15 +165,17 @@ Page({
             return;
           }
           var matched = allOptions[allIndex];
+          var campusOptions = allOptions.filter(function (opt) { return opt.campus === matched.campus; });
+          var campusIndex = self.syncSpotIndex(campusOptions, spotId);
           self.setData({
             sceneryCampus: matched.campus,
-            spotOptions: allOptions,
-            spotIndex: allIndex,
+            spotOptions: campusOptions,
+            spotIndex: campusIndex >= 0 ? campusIndex : 0,
             scenerySpotName: self.data.scenerySpotName || matched.label,
             spotOptionsLoaded: true
           });
         }).catch(function () {
-          if (generation !== self._generation) return;
+          if (!stillCurrent()) return;
           self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
         });
       }
@@ -159,7 +183,7 @@ Page({
       if (index >= 0 && !self.data.scenerySpotName) patch.scenerySpotName = options[index].label;
       self.setData(patch);
     }).catch(function (error) {
-      if (generation !== self._generation) return;
+      if (!stillCurrent()) return;
       self.setData({ spotError: error.message || '风物点位加载失败', spotOptionsLoaded: true });
     });
   },
@@ -277,7 +301,6 @@ Page({
         media: post.media || [],
         eventDate: post.eventDate || '',
         visibility: post.visibility || 'PUBLIC',
-        circleId: post.circleId || '',
         unlockAt: post.unlockAt || '',
         isCapsule: !!post.unlockAt,
         tagIds: post.tags.map(function (tag) { return tag.id; }).filter(Boolean),
@@ -285,6 +308,7 @@ Page({
         // 第三周：编辑时回填已关联风物；后端不允许改点位，仅只读展示。
         scenerySpotId: post.scenerySpotId || '', scenerySpotName: post.scenerySpotName || ''
       });
+      self.setData(circleOptions(self._circles || [], post.circleId || ''));
       self.refreshOptionSelection();
       self.syncCircleIndex();
     }).catch(function (error) {
@@ -377,6 +401,18 @@ Page({
     }
   },
 
+  loadCircles: function () {
+    var self = this;
+    var generation = this._generation;
+    return (typeof api.loadCircles === 'function' ? api.loadCircles() : Promise.resolve([]))
+      .then(function (circles) {
+        if (generation !== self._generation) return;
+        self._circles = circles || [];
+        self.setData(circleOptions(self._circles, self.data.circleId));
+        self.syncCircleIndex();
+      });
+  },
+
   onTitleInput: function (event) {
     var value = event.detail.value || '';
     this.setData({ title: value, titleLength: value.length });
@@ -412,10 +448,9 @@ Page({
   },
   onVisibilityChange: function (event) {
     // picker 的 detail.value 是选项索引，不是可见性字符串；按索引取对应 value。
-    var index = Number((event && event.detail && event.detail.value) || 0);
-    var options = this.data.visibilityOptions || [];
-    if (index < 0 || index >= options.length) index = 0;
-    this.setData({ visibility: options[index].value });
+    // 非法索引保持当前选中值不变，避免误回落为 PUBLIC。
+    var option = pickerOption(this.data.visibilityOptions || [], event);
+    if (option && option.value) this.setData({ visibility: option.value });
   },
   onCircleChange: function (event) {
     // picker 的 detail.value 是索引；按索引取选项的真实 value（真实圈子 ID）。
@@ -522,6 +557,7 @@ Page({
     var draft;
     try {
       draft = week2.validateDraft(Object.assign({}, this.data, {
+        isCapsule: this.data.isCapsule,
         unlockAt: this.data.isCapsule ? this.data.unlockAt : '',
         now: Date.now(),
         scenerySpotId: this.data.scenerySpotId,

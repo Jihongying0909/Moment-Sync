@@ -1,7 +1,7 @@
 // 第三周「校园风物集章册 × 实拍明信片工坊」前端统一服务层与纯函数模型。
 // 严格对齐 docs/Moment-Sync第三周校园风物功能开发与前后端分工手册.md 第 3 节契约：
 // - 全链路 BIGINT ID 保持字符串；
-// - 地图与点位封面按需从后端 /uploads/scenery/ 加载，绝不塞入小程序本地主包；
+// - 云联调版随包提供固定的地图与点位封面。
 // - 不硬编码假数据，所有数据均走统一 http 网关。
 
 const CAMPUSES = Object.freeze([
@@ -63,6 +63,11 @@ function resolveOrigin(apiBaseUrl) {
 function resolveAssetUrl(rawUrl, apiBaseUrl) {
   const src = cleanText(rawUrl);
   if (!src) return '';
+  if (apiBaseUrl === '/api') {
+    const file = src.split('/').pop();
+    if (/^map-(lihu|yuehai)\.jpg$/.test(file)) return '/modules/scenery/maps/' + file;
+    if (/^szu-(lh|yh)-\d{2}\.webp$/.test(file)) return '/assets/scenery/' + file.slice(0, -5) + '.jpg';
+  }
   if (/^(https?:\/\/|wxfile:\/\/|data:)/i.test(src)) return src;
   if (src.startsWith('/')) {
     return `${resolveOrigin(apiBaseUrl)}${src}`;

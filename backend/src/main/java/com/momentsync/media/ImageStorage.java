@@ -18,6 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
 public class ImageStorage {
     public static final long MAX_BYTES = 10L * 1024 * 1024;
     private static final long MAX_PIXELS = 20_000_000;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private CloudImageStore cloud;
     private final Path directory;
     private final String publicBaseUrl;
 
@@ -36,10 +38,16 @@ public class ImageStorage {
     public String save(MultipartFile file) throws IOException {
         if (file.isEmpty()) throw ApiException.invalid("请选择一张图片");
         if (file.getSize() > MAX_BYTES) throw tooLarge();
+        try (var stream = file.getInputStream()) {
+            return saveStream(stream);
+        }
+    }
+
+    String saveStream(java.io.InputStream stream) throws IOException {
         BufferedImage image;
         String format;
         // 检查解码器识别的真实格式，不信任文件扩展名或客户端 Content-Type。
-        try (var input = new MemoryCacheImageInputStream(file.getInputStream())) {
+        try (var input = new MemoryCacheImageInputStream(stream)) {
             var readers = ImageIO.getImageReaders(input);
             if (!readers.hasNext()) throw ApiException.invalid("仅支持有效的 JPEG 或 PNG 图片");
             var reader = readers.next();
@@ -68,6 +76,7 @@ public class ImageStorage {
         try {
             if (!ImageIO.write(image, format, target.toFile())) throw new IOException("没有可用的图片编码器");
             if (Files.size(target) > MAX_BYTES) throw tooLarge();
+            if (cloud != null) cloud.put(name, target);
         } catch (IOException | RuntimeException error) {
             Files.deleteIfExists(target);
             throw error;
@@ -101,6 +110,7 @@ public class ImageStorage {
             throw missing();
         }
         Path file = directory.resolve(name);
+        if (cloud != null && !Files.exists(file)) cloud.restore(name, file);
         if (!Files.isRegularFile(file, java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw missing();
         return file;
     }

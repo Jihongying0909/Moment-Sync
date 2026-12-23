@@ -55,6 +55,7 @@
     <view class="empty-mark">⌕</view><view class="empty-title">这页时光还没找到</view>
     <view class="muted">换个关键词，或试试其他标签。</view><button class="button" bindtap="onClear">清空筛选</button>
   </view>
+  <!-- 时光索引复用首页卡片，保持展示与交互一致 -->
   <post-card wx:for="{{items}}" wx:key="id" post="{{item}}" bind:open="onOpenPost" bind:like="onLikePost" bind:comment="onCommentPost" />
   <button wx:if="{{hasMore && !error}}" class="button more" bindtap="onMore" disabled="{{loading}}" loading="{{loading}}">{{loading ? '翻页中…' : '再翻一页'}}</button>
   <view wx:if="{{searched && total > 0 && !hasMore && !loading}}" class="end-note">— 这一页时光，已翻到底 —</view>

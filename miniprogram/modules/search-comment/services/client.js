@@ -2,7 +2,7 @@
 const week2 = require('../../post/services/week2-model');
 let config = null;
 function configure(options) {
-  if (!options || !/^https?:\/\//.test(options.baseUrl || '') || typeof options.getToken !== 'function') {
+  if (!options || (!/^https?:\/\//.test(options.baseUrl || '') && !(options.baseUrl === '/api' && typeof options.request === 'function')) || typeof options.getToken !== 'function') {
     throw new Error('请配置 API 基础地址和登录令牌获取方法');
   }
   config = Object.assign({}, options, { baseUrl: options.baseUrl.replace(/\/$/, '') });
@@ -47,7 +47,8 @@ function idPath(id) {
 }
 function search(query) { return request('/posts/search', 'GET', query); }
 function comments(id, page = 1) { return request(idPath(id), 'GET', { page, pageSize: 20 }); }
-function publish(id, content) { return request(idPath(id), 'POST', { content }); }
+function publish(id, content, imageUrls = []) { return request(idPath(id), 'POST', Object.assign({ content }, imageUrls.length ? {imageUrls} : {})); }
+function uploadImage(path) { const current=settings(); if(typeof current.uploadImage!=='function')return Promise.reject(failure('图片上传暂不可用','UPLOAD_UNAVAILABLE'));return current.uploadImage(path); }
 function loadTags() {
   return Promise.resolve().then(() => {
     const current = settings();
@@ -97,11 +98,11 @@ function commentIdPath(id) {
   return '/comments/' + value;
 }
 
-function reply(postId, content, parentCommentId, replyToUserId) {
+function reply(postId, content, parentCommentId, replyToUserId, imageUrls = []) {
   return Promise.resolve().then(() => {
-    const payload = week2.reply(content, parentCommentId, replyToUserId);
+    const payload = week2.reply(content || (imageUrls.length ? '[图片]' : ''), parentCommentId, replyToUserId);
     const path = idPath(postId);
-    return request(path, 'POST', { content: payload.content, parentId: payload.parentCommentId });
+    return request(path, 'POST', Object.assign({ content: String(content || '').trim(), parentId: payload.parentCommentId }, imageUrls.length ? {imageUrls} : {}));
   });
 }
 
@@ -114,5 +115,5 @@ function report(targetType, targetId, reason) {
   return request('/reports', 'POST', payload);
 }
 
-module.exports = { configure, request, search, comments, publish, loadTags, openPost,
+module.exports = { configure, request, search, comments, publish, uploadImage, loadTags, openPost,
   advancedSearch, reply, deleteComment, report };

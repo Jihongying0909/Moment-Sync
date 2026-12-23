@@ -50,4 +50,8 @@
 .replybox-tap:active { opacity: 0.85; }
 .reply-head { display: flex; align-items: center; gap: 10rpx; }
 .reply-head .time { margin-left: auto; }
+.reply-to { margin-left: 76rpx; }
+.replybox .reply-to { margin-left: 58rpx; }
 .reply-text { margin: 10rpx 0 0 58rpx; font-size: 28rpx; line-height: 1.7; color: #302d28; }
+/* 评论图片（develop 云托管适配） */
+.comment-images{display:flex;flex-wrap:wrap;gap:12rpx;margin:12rpx 0}.comment-image-wrap{position:relative}.comment-image{width:150rpx;height:150rpx;border-radius:12rpx}.image-remove{position:absolute;right:0;top:0;width:40rpx;height:40rpx;padding:0;line-height:40rpx;border-radius:50%;background:#fffdf6;color:#995b4b;font-size:28rpx}

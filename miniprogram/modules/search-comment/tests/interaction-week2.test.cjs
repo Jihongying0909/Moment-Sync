@@ -2,6 +2,18 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const client = require('../services/client');
 
+test('image-only comments and replies retain attachments across the shared API', async () => {
+  const calls=[];const url='https://example.test/api/files/assets/image.png?ticket=preview';
+  client.configure({baseUrl:'https://example.test/api',getToken:()=> 'token',uploadImage:async path=>{assert.equal(path,'tmp.png');return url},request(options){calls.push(options);options.success({statusCode:200,data:{code:0,data:{}}})}});
+  assert.equal(await client.uploadImage('tmp.png'),url);
+  await client.publish('7','',[url]);
+  await client.reply('7','','8','3',[url]);
+  assert.deepEqual(calls[0].data,{content:'',imageUrls:[url]});
+  assert.deepEqual(calls[1].data,{content:'',parentId:'8',imageUrls:[url]});
+  const model=require('../../post/services/week2-model');
+  assert.deepEqual(model.normalizeComments([{id:'9',content:'',imageUrls:[url],author:{id:'3',nickname:'同学'}}])[0].imageUrls,[url]);
+});
+
 test('advancedSearch filters empty conditions and normalizes posts', async () => {
   let received;
   client.configure({ baseUrl: 'https://example.test/api', getToken: () => 'token', request(options) {

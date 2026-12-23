@@ -1,6 +1,7 @@
 <view class="post-card paper" bindtap="open" hover-class="card-hover" aria-label="查看印记：{{post.title}}">
+  <!-- 保留小图最多三张；用 cloud-image 兼容云端媒体路径 -->
   <view wx:if="{{coverImages.length}}" class="post-images">
-    <image wx:for="{{coverImages}}" wx:key="*this" class="post-image" src="{{item}}" mode="aspectFill" aria-label="印记封面图 {{index + 1}}" />
+    <cloud-image wx:for="{{coverImages}}" wx:key="*this" class="post-image" src="{{item}}" mode="aspectFill" />
   </view>
   <view class="post-body">
     <view class="post-meta">

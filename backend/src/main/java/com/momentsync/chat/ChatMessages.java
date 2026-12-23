@@ -17,6 +17,7 @@ public class ChatMessages {
     private static final String IMAGE_PATH = "/api/files/images/";
     private final ChatRepository repository;
     private final ChatAccess access;
+    private final ChatSendReceipts receipts;
     private final ChatRendering rendering;
     private final ChatSceneryPostcards postcards;
     private final PublicImages images;
@@ -24,10 +25,11 @@ public class ChatMessages {
     private final ApplicationEventPublisher events;
 
     public ChatMessages(ChatRepository repository, ChatAccess access, ChatRendering rendering,
-            ChatSceneryPostcards postcards, PublicImages images,
+            ChatSceneryPostcards postcards, PublicImages images, ChatSendReceipts receipts,
             @Value("${moment.media.public-base-url:http://localhost:8080}") String imageBase, ApplicationEventPublisher events) {
         this.repository = repository;
         this.access = access;
+        this.receipts = receipts;
         this.rendering = rendering;
         this.postcards = postcards;
         this.images = images;
@@ -41,11 +43,19 @@ public class ChatMessages {
         var conversation = access.mutation(sender, conversationId, List.of());
         access.requireWritableLocked(sender, conversation);
         String content = validateContent(sender, command);
+        var message = receipts.previous(sender, conversationId, command, content)
+                .orElseGet(() -> persist(sender, conversationId, command, content));
+        return rendering.render(sender, List.of(message)).get(0);
+    }
+
+    private ChatRepository.StoredMessage persist(long sender, long conversationId, SendChatMessage command,
+            String content) {
         long messageId = repository.insertMessage(conversationId, sender, command.messageType(), content, command.refPostId());
         var message = repository.message(conversationId, messageId, 0).orElseThrow(ChatAccess::missing);
+        receipts.remember(sender, conversationId, command.retryKey(), messageId);
         events.publishEvent(new ChatMessageCommitted(conversationId, messageId));
         events.publishEvent(new ChatConversationsChanged(repository.memberIds(conversationId, true)));
-        return rendering.render(sender, List.of(message)).get(0);
+        return message;
     }
 
     public ChatHistory history(long viewer, long conversationId, Long beforeId, int pageSize) {

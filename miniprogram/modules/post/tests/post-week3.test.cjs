@@ -150,9 +150,9 @@ test('visibility picker maps option index to PUBLIC/CONNECTIONS/PRIVATE', () => 
   assert.equal(page.data.visibility, 'CONNECTIONS');
   page.onVisibilityChange({ detail: { value: '2' } });
   assert.equal(page.data.visibility, 'PRIVATE');
-  // 越界索引回落到第一项。
+  // 越界索引保持当前选中值不变，避免误回落为 PUBLIC。
   page.onVisibilityChange({ detail: { value: '9' } });
-  assert.equal(page.data.visibility, 'PUBLIC');
+  assert.equal(page.data.visibility, 'PRIVATE');
 });
 
 test('publish success uses a top toast instead of the native centered toast', () => {
@@ -860,7 +860,10 @@ test('prefilled scenerySpotId survives legacy id-only entry and empty spot optio
   await new Promise(r => setImmediate(r));
   assert.equal(page.data.sceneryCampus, 'LIHU');
   assert.equal(page.data.scenerySpotName, '荔湖');
-  assert.equal(page.data.spotIndex, 1);
+  // 反查到所属校区后，picker 只保留该校区点位，避免列表串校区
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].campus, 'LIHU');
+  assert.equal(page.data.spotIndex, 0);
   assert.equal(page.data.scenerySpotId, '13');
 
   // 点位加载为空或 picker 回传无效索引时，不能清空已预填点位
@@ -872,4 +875,54 @@ test('prefilled scenerySpotId survives legacy id-only entry and empty spot optio
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
   assert.equal(postedPayload.scenerySpotId, '13');
+});
+
+test('rapid campus switching keeps spot options bound to the latest campus', async () => {
+  const resolvers = {};
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: ({ campus }) => new Promise(resolve => {
+      const key = campus || 'ALL';
+      (resolvers[key] = resolvers[key] || []).push(resolve);
+    }),
+    createPost: () => Promise.resolve({ id: '100' }),
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad({});
+  assert.equal(resolvers.YUEHAI.length, 1);
+  const lihuPromise = page.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  assert.equal(resolvers.LIHU.length, 1);
+  // 新校区先返回
+  resolvers.LIHU[0]({ items: [{ id: '13', name: '荔湖', campus: 'LIHU' }] });
+  await lihuPromise;
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].campus, 'LIHU');
+  // 旧校区晚返回，不得覆盖当前校区列表
+  resolvers.YUEHAI[0]({ items: [{ id: '1', name: '文山湖', campus: 'YUEHAI' }] });
+  await new Promise(r => setImmediate(r));
+  assert.equal(page.data.sceneryCampus, 'LIHU');
+  assert.equal(page.data.spotOptions.length, 1);
+  assert.equal(page.data.spotOptions[0].campus, 'LIHU');
+});
+
+test('eventDate is optional while capsule unlockAt is required', () => {
+  const base = {
+    title: '标题', content: '正文',
+    now: new Date('2026-12-23T10:00:00+08:00').getTime()
+  };
+  const plain = model.validateDraft(base);
+  assert.equal(plain.eventDate, '');
+  assert.equal(model.toPayload(plain, []).eventDate, undefined);
+  assert.throws(
+    () => model.validateDraft(Object.assign({}, base, { isCapsule: true, unlockAt: '' })),
+    /请选择时光胶囊开启日期/
+  );
+  const capsule = model.validateDraft(Object.assign({}, base, {
+    isCapsule: true, unlockAt: '2026-12-24', eventDate: '2026-12-20'
+  }));
+  assert.equal(capsule.unlockAt, '2026-12-24');
+  assert.equal(capsule.eventDate, '2026-12-20');
 });

@@ -118,6 +118,10 @@ function createHttpClient(deps = {}) {
       return api.cloud.callContainer(callOpts);
     }
 
+    if (mode === 'cloud') {
+      if (options && options.fail) options.fail(new Error('当前微信不支持云托管请求，请更新微信'));
+      return null;
+    }
     if (!api || typeof api.request !== 'function') {
       if (options && typeof options.fail === 'function') {
         options.fail(new Error('当前环境不支持 wx.request'));
@@ -129,6 +133,31 @@ function createHttpClient(deps = {}) {
 
   function rawUpload(options) {
     const api = getTransport();
+    if (mode === 'cloud') {
+      if (!options.url.endsWith('/files/images')) {
+        options.success({statusCode:415,data:{code:41501,message:'云联调版仅支持上传图片'}});
+        return;
+      }
+      return require('./cloud-images').encode(api, options.filePath).then(async base64 => {
+        // Stay below the cloud gateway's 100 KiB request boundary including JSON overhead.
+        const step = 88 * 1024;
+        const count = Math.ceil(base64.length / step);
+        const uploadId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+        const purpose = (options.formData || {}).purpose || 'GENERAL';
+        for (let index=0; index<count; index++) {
+          const res = await new Promise((resolve,reject) => rawRequest({
+            url: baseUrl + '/cloud-images/segment', method:'POST', timeout:30000,
+            data:{uploadId, purpose, index, count, data:base64.slice(index*step,(index+1)*step)},
+            header:Object.assign({},options.header,{'Content-Type':'application/json'}),
+            success:resolve, fail:reject
+          }));
+          const body = parseBody(res.data);
+          if (!body || body.code !== 0 || index===count-1) return options.success(res);
+        }
+        throw Error('图片内容为空');
+      }).catch(error=>options.success({statusCode:400,data:{code:40001,
+        message:error.message || '图片上传中断，请重新选择图片'}}));
+    }
     if (!api || typeof api.uploadFile !== 'function') {
       if (options && typeof options.fail === 'function') {
         options.fail(new Error('当前环境不支持 wx.uploadFile'));

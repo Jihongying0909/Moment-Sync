@@ -48,6 +48,7 @@ function getLocalImagePath(src, customApiBaseUrl) {
       return resolve(normalized);
     }
     // 兼容后端返回的以 / 开头的相对路径（如 /uploads/scenery/szu-yh-03.webp 或 /api/files/images/xxx.jpg）
+    if (normalized.startsWith('/assets/scenery/') || normalized.startsWith('/modules/scenery/maps/')) return resolve(normalized);
     if (normalized.startsWith('/')) {
       normalized = `${resolveServerOrigin(customApiBaseUrl)}${normalized}`;
     }
