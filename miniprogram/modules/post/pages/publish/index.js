@@ -97,17 +97,28 @@ Page({
     this.loadSpotOptions();
   },
 
-  // 第三周：从风物墙 / 明信片工坊跳转过来时预填点位与拍摄地点。
+  // 第三周：从风物详情 / 风物墙 / 明信片工坊跳转过来时预填点位、校区与拍摄地点。
+  // 同步携带 sceneryCampus，避免丽湖点位被粤海校区列表覆盖或清空。
   applySceneryOptions: function (options) {
     var source = options || {};
     var spotId = String(source.scenerySpotId || source.spotId || '');
     if (!/^[1-9]\d*$/.test(spotId)) return;
     var spotName = String(source.scenerySpotName || source.spotName || '');
     var location = String(source.campusLocation || '');
+    var campus = String(source.sceneryCampus || source.campus || '').toUpperCase();
     var patch = { scenerySpotId: spotId, scenerySpotName: spotName };
+    if (campus === 'LIHU' || campus === 'YUEHAI') patch.sceneryCampus = campus;
     if (location) patch.campusLocation = location;
     else if (spotName) patch.campusLocation = spotName;
     this.setData(patch);
+  },
+
+  syncSpotIndex: function (options, spotId) {
+    var list = options || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i].value === spotId) return i;
+    }
+    return -1;
   },
 
   loadSpotOptions: function () {
@@ -118,11 +129,35 @@ Page({
     return api.listScenerySpots({ campus: campus }).then(function (list) {
       if (generation !== self._generation) return;
       var options = toSpotOptions(list);
-      var index = 0;
-      for (var i = 0; i < options.length; i += 1) {
-        if (options[i].value === self.data.scenerySpotId) { index = i; break; }
+      var spotId = self.data.scenerySpotId;
+      var index = spotId ? self.syncSpotIndex(options, spotId) : -1;
+      // 旧入口只传点位 ID 未传校区时，按全量点位反查所属校区与名称，
+      // 保证预填点位永远在 picker 可选项内，不会被错误覆盖或清空。
+      if (spotId && index < 0 && !self.data.spotOptionsLoaded) {
+        return api.listScenerySpots({}).then(function (all) {
+          if (generation !== self._generation) return;
+          var allOptions = toSpotOptions(all);
+          var allIndex = self.syncSpotIndex(allOptions, spotId);
+          if (allIndex < 0) {
+            self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
+            return;
+          }
+          var matched = allOptions[allIndex];
+          self.setData({
+            sceneryCampus: matched.campus,
+            spotOptions: allOptions,
+            spotIndex: allIndex,
+            scenerySpotName: self.data.scenerySpotName || matched.label,
+            spotOptionsLoaded: true
+          });
+        }).catch(function () {
+          if (generation !== self._generation) return;
+          self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
+        });
       }
-      self.setData({ spotOptions: options, spotIndex: index, spotOptionsLoaded: true });
+      var patch = { spotOptions: options, spotIndex: index >= 0 ? index : 0, spotOptionsLoaded: true };
+      if (index >= 0 && !self.data.scenerySpotName) patch.scenerySpotName = options[index].label;
+      self.setData(patch);
     }).catch(function (error) {
       if (generation !== self._generation) return;
       self.setData({ spotError: error.message || '风物点位加载失败', spotOptionsLoaded: true });
@@ -146,7 +181,7 @@ Page({
     var list = this.data.spotOptions || [];
     var selected = list[index];
     if (!selected || !selected.value) {
-      this.setData({ scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
+      // 空列表或无效索引不得清空已预填 / 已选中的点位，避免风物详情入口的关联丢失。
       return;
     }
     this.setData({

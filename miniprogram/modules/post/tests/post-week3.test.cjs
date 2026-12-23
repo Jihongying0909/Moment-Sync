@@ -769,3 +769,107 @@ test('edit mode restores circle selection from saved circleId', async () => {
   assert.equal(page.data.circleIndex, 2);
   assert.equal(page.data.circleLabel, '编程与软工圈');
 });
+
+test('spot-detail check-in passes scenerySpotId and campus through publish to POST /api/posts', async () => {
+  const fs = require('node:fs');
+  const vm = require('node:vm');
+  const root = path.join(__dirname, '..', '..', '..');
+  const navigated = [];
+  const router = {
+    openPublish: query => {
+      const pairs = Object.entries(query)
+        .filter(([, v]) => v !== undefined && v !== null && v !== '')
+        .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+      const url = `/modules/post/pages/publish/index?${pairs.join('&')}`;
+      navigated.push(url);
+      return Promise.resolve(url);
+    }
+  };
+  let spotDef;
+  vm.runInNewContext(
+    fs.readFileSync(path.join(root, 'modules/scenery/pages/spot-detail/index.js'), 'utf8'),
+    { require: () => ({ getServices: () => ({ router }) }), Page: def => { spotDef = def; }, wx: {}, console, Promise }
+  );
+  const spotPage = Object.assign({}, spotDef, {
+    data: { spot: { id: '13', name: '荔湖', campus: 'LIHU' } },
+    setData(patch) { Object.assign(this.data, patch); }
+  });
+  await spotPage.onCheckInPublish();
+  assert.match(navigated[0], /scenerySpotId=13/);
+  assert.match(navigated[0], /sceneryCampus=LIHU/);
+
+  const options = {};
+  navigated[0].split('?')[1].split('&').forEach(pair => {
+    const [k, v] = pair.split('=');
+    options[decodeURIComponent(k)] = decodeURIComponent(v);
+  });
+
+  let postedPayload = null;
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: ({ campus }) => Promise.resolve({
+      items: campus === 'LIHU'
+        ? [{ id: '13', name: '荔湖', campus: 'LIHU' }]
+        : [{ id: '1', name: '文山湖', campus: 'YUEHAI' }]
+    }),
+    createPost: payload => { postedPayload = payload; return Promise.resolve({ id: '99', newlyUnlockedStamp: { spotId: '13', spotName: '荔湖', stampLabel: '莲影' } }); },
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  page.onLoad(options);
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+
+  assert.equal(page.data.scenerySpotId, '13');
+  assert.equal(page.data.scenerySpotName, '荔湖');
+  assert.equal(page.data.sceneryCampus, 'LIHU');
+  assert.equal(page.data.spotIndex, 0);
+  assert.equal(page.data.spotOptions[0].value, '13');
+
+  page.setData({ title: '荔湖打卡', content: '今天很美' });
+  page.onSubmit();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(postedPayload.scenerySpotId, '13');
+  assert.equal(page.data.unlockedStamp.spotId, '13');
+});
+
+test('prefilled scenerySpotId survives legacy id-only entry and empty spot options', async () => {
+  let postedPayload = null;
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: ({ campus }) => Promise.resolve({
+      items: !campus
+        ? [{ id: '1', name: '文山湖', campus: 'YUEHAI' }, { id: '13', name: '荔湖', campus: 'LIHU' }]
+        : (campus === 'LIHU'
+          ? [{ id: '13', name: '荔湖', campus: 'LIHU' }]
+          : [{ id: '1', name: '文山湖', campus: 'YUEHAI' }])
+    }),
+    createPost: payload => { postedPayload = payload; return Promise.resolve({ id: '100' }); },
+    openHome: () => {}
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page._generation = 0;
+  // 旧入口只传点位 ID，未传校区与名称
+  page.onLoad({ scenerySpotId: '13' });
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(page.data.sceneryCampus, 'LIHU');
+  assert.equal(page.data.scenerySpotName, '荔湖');
+  assert.equal(page.data.spotIndex, 1);
+  assert.equal(page.data.scenerySpotId, '13');
+
+  // 点位加载为空或 picker 回传无效索引时，不能清空已预填点位
+  page.setData({ spotOptions: [], spotIndex: 0 });
+  page.onScenerySpotChange({ detail: { value: '0' } });
+  assert.equal(page.data.scenerySpotId, '13');
+  page.setData({ title: '打卡', content: '正文' });
+  page.onSubmit();
+  await new Promise(r => setImmediate(r));
+  await new Promise(r => setImmediate(r));
+  assert.equal(postedPayload.scenerySpotId, '13');
+});
