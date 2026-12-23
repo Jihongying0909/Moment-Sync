@@ -15,6 +15,7 @@ Component({
       this._ready = false;
       this._generation = (this._generation || 0) + 1;
       this._submitToken = (this._submitToken || 0) + 1;
+      this._uploadToken = (this._uploadToken || 0) + 1;
     }
   },
   methods: {
@@ -63,6 +64,7 @@ Component({
     onPostChange() {
       if (!this._ready) return;
       this._submitToken = (this._submitToken || 0) + 1;
+      this._uploadToken = (this._uploadToken || 0) + 1;
       this.setData({ content: '', imageUrls: [], uploading: false, sending: false, submitError: '' });
       return this.refresh();
     },
@@ -98,12 +100,14 @@ Component({
     chooseImages() {
       if(this.data.uploading || this.data.sending || this.data.imageUrls.length>=3)return;
       const postId=this.data.postId;
-      const generation=this._generation;
-      const active = () => this._ready && this.data.postId === postId && generation === this._generation;
+      // 上传属于当前编辑态，与评论列表刷新（_generation）解耦；
+      // 上传期间删除其他评论触发 refresh() 时，不应中断上传或把 uploading 卡在 true。
+      const uploadToken = this._uploadToken = (this._uploadToken || 0) + 1;
+      const active = () => this._ready && this.data.postId === postId && uploadToken === this._uploadToken;
       wx.chooseMedia({count:3-this.data.imageUrls.length,mediaType:['image'],sizeType:['compressed'],success:async res=>{
         if (!active() || this.data.uploading || this.data.sending) return;
         this.setData({uploading:true,submitError:''});
-        try { for(const file of res.tempFiles){if(file.size>5*1024*1024)throw new Error('每张图片最大 5MB');const url=await api.uploadImage(file.tempFilePath);if(!this._ready||this.data.postId!==postId||generation!==this._generation)return;this.setData({imageUrls:this.data.imageUrls.concat(url)});} }
+        try { for(const file of res.tempFiles){if(file.size>5*1024*1024)throw new Error('每张图片最大 5MB');const url=await api.uploadImage(file.tempFilePath);if(!active())return;this.setData({imageUrls:this.data.imageUrls.concat(url)});} }
         catch(error){if(active())this.setData({submitError:error.message});}
         finally{if(active())this.setData({uploading:false});}
       }});
@@ -119,7 +123,6 @@ Component({
       const content = this.data.content.trim();
       if ((!content && !this.data.imageUrls.length) || content.length > 500) { this.setData({ submitError: '请输入 1–500 个字符或添加图片' }); return; }
       const postId = this.data.postId;
-      const generation = this._generation;
       const submitToken = this._submitToken = (this._submitToken || 0) + 1;
       this.setData({ sending: true, submitError: '' });
       try {
@@ -129,13 +132,13 @@ Component({
         } else {
           await api.publish(postId, content, this.data.imageUrls);
         }
-        if (postId !== this.data.postId || generation !== this._generation) return;
+        if (submitToken !== this._submitToken || postId !== this.data.postId) return;
         this.setData({ content: '', imageUrls: [], replyingTo: null });
         this.triggerEvent('submitted', { postId });
         wx.showToast({ title: '评论已送达', icon: 'success' });
         await this.refresh();
       } catch (error) {
-        if (postId === this.data.postId && generation === this._generation) this.setData({ submitError: error.message });
+        if (submitToken === this._submitToken && postId === this.data.postId) this.setData({ submitError: error.message });
       } finally {
         if (submitToken === this._submitToken) this.setData({ sending: false });
       }

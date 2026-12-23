@@ -80,3 +80,75 @@ test('v3 template keeps notebook skin and binds reply on text and grey box', () 
   assert.match(wxss, /border-top:\s*2rpx dashed #d4d8c8/);
   assert.match(wxss, /background:\s*#dce7cf/);
 });
+
+test('deleting another comment while uploading images does not leave send button disabled', async () => {
+  let uploadResolve;
+  const uploadPending = new Promise(resolve => { uploadResolve = resolve; });
+  let chooseSuccess;
+  const api = {
+    comments: () => Promise.resolve({ items: [], total: 0, pageSize: 20 }),
+    deleteComment: () => Promise.resolve({}),
+    uploadImage: () => uploadPending,
+    publish: () => Promise.resolve({ id: 'new' })
+  };
+  const panel = mount({
+    api,
+    wx: {
+      chooseMedia: opts => { chooseSuccess = opts.success; },
+      showModal: opts => opts.success({ confirm: true })
+    }
+  });
+  panel._ready = true;
+  panel.data.postId = '1';
+  panel._generation = 1;
+  panel.triggerEvent = () => {};
+
+  panel.chooseImages();
+  assert.equal(typeof chooseSuccess, 'function');
+  const uploading = chooseSuccess({ tempFiles: [{ tempFilePath: 'tmp1', size: 100 }] });
+  assert.equal(panel.data.uploading, true);
+
+  // 上传期间删除其他评论：refresh() 会递增 _generation，但不应中断上传。
+  panel.onDeleteComment({ currentTarget: { dataset: { id: '2' } } });
+  await new Promise(r => setImmediate(r));
+  assert.ok(panel._generation > 1);
+
+  uploadResolve('https://cdn.example.com/pic.png');
+  await uploading;
+  assert.equal(panel.data.uploading, false);
+  assert.equal(panel.data.imageUrls.length, 1);
+  assert.equal(panel.data.imageUrls[0], 'https://cdn.example.com/pic.png');
+
+  // 发送按钮不再被 uploading 卡住，可正常提交。
+  panel.data.content = '带图评论';
+  await panel.onSubmit();
+  assert.equal(panel.data.sending, false);
+  assert.equal(panel.data.content, '');
+  assert.equal(panel.data.imageUrls.length, 0);
+});
+
+test('submitting while comments refresh still clears the composer', async () => {
+  let publishResolve;
+  const publishPending = new Promise(resolve => { publishResolve = resolve; });
+  const api = {
+    comments: () => Promise.resolve({ items: [], total: 0, pageSize: 20 }),
+    publish: () => publishPending
+  };
+  const panel = mount({ api });
+  panel._ready = true;
+  panel.data.postId = '1';
+  panel.data.content = '评论内容';
+  panel.triggerEvent = () => {};
+  panel._generation = 1;
+
+  const sending = panel.onSubmit();
+  assert.equal(panel.data.sending, true);
+  // 其他来源触发列表刷新（递增 _generation）不应让已提交成功的评论留在输入框。
+  panel.refresh();
+  assert.equal(panel._generation, 2);
+
+  publishResolve({ id: 'new' });
+  await sending;
+  assert.equal(panel.data.sending, false);
+  assert.equal(panel.data.content, '');
+});
