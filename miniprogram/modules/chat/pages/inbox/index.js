@@ -254,6 +254,7 @@ Page({
               content: String(item.content || ''),
               createdAt: String(item.createdAt || item.created_at || ''),
               isRead: Boolean(item.isRead ?? item.is_read),
+              type: String(item.type || ''),
               targetType: String(item.targetType || item.target_type || ''),
               targetId: String(item.targetId || item.target_id || '')
             }))
@@ -331,7 +332,9 @@ Page({
       return router.openCapsules();
     }
     if (item.targetType === 'FRIEND_REQUEST') {
-      return wx.navigateTo({ url: '/pages/friends/index?tab=requests' });
+      // 后端对 FRIEND_ACCEPTED 也沿用 FRIEND_REQUEST 作为 targetType，按 type 区分入口。
+      const tab = item.type === 'FRIEND_ACCEPTED' ? 'friends' : 'requests';
+      return wx.navigateTo({ url: `/pages/friends/index?tab=${tab}` });
     }
     return undefined;
   },

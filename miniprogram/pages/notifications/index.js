@@ -65,7 +65,9 @@ Page({
       // 如果有胶囊详情页，可以在这里跳转，目前先跳到胶囊列表
       router.openCapsules(); 
     } else if (item.targetType === 'FRIEND_REQUEST') {
-      wx.navigateTo({ url: '/pages/friends/index?tab=requests' });
+      // 后端对 FRIEND_ACCEPTED 也沿用 FRIEND_REQUEST 作为 targetType，按 type 区分入口。
+      const tab = item.type === 'FRIEND_ACCEPTED' ? 'friends' : 'requests';
+      wx.navigateTo({ url: `/pages/friends/index?tab=${tab}` });
     }
   }
 });
