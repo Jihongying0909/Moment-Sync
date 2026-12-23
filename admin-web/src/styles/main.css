@@ -1165,4 +1165,5 @@ td small {
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px}.form-grid label,.topic-editor label{display:grid;gap:6px;color:var(--ink-soft);font-weight:650}.form-grid__wide{grid-column:1/-1}
 .month-picker{margin:18px 0 0;padding:14px;border:1px dashed var(--border-soft);border-radius:var(--radius-paper)}.month-picker label{display:inline-flex;gap:4px;align-items:center;margin:6px 14px 6px 0}.topic-editor{text-align:left}.topic-editor label{margin-top:14px}
 .ai-suggestion{margin-top:14px;padding:12px 14px;border-left:5px solid var(--sage-ink);background:var(--sage);border-radius:4px var(--radius-paper) var(--radius-paper) 4px}.ai-suggestion p{margin-top:6px;color:var(--ink)}
+.comment-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.comment-thumb{width:56px;height:56px;display:block}
 @media(max-width:600px){.topbar__actions .environment-badge{display:none}.agent-trigger{padding:8px 10px;font-size:13px}.form-grid{grid-template-columns:1fr}.form-grid__wide{grid-column:auto}.report-card{align-items:stretch}.report-card__actions{flex-wrap:wrap}.heading-actions{flex-wrap:wrap}}
