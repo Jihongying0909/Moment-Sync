@@ -170,7 +170,8 @@ function validateDraft(draft) {
     throw failure('事件发生日期不能晚于今天', 40001);
   }
   var unlockAt = normalizeUnlockAt(firstValue(source.unlockAt, source.unlock_at), source.now, source.existingUnlockAt);
-  // 普通印记的事件日期可留空（默认今天）；开启时光胶囊时，开启日期必填。
+  // 普通印记的事件日期可留空（默认今天）；开启时光胶囊时，事件日期与开启日期均必填。
+  if (unlockAt && !eventDate) throw failure('时光胶囊需要先选择事件日期', 40001);
   if (source.isCapsule && !unlockAt) throw failure('请选择时光胶囊开启日期', 40001);
 
   var circleId = idString(source.circleId);

@@ -110,10 +110,10 @@ test('event date cannot be in the future and capsule unlock cannot be today or p
     model.validateDraft(Object.assign({}, base, { eventDate: '2026-12-01', unlockAt: '2026-12-11', now })).unlockAt,
     '2026-12-11'
   );
-  // 胶囊不再强制依赖事件日期：只填开启时间也能通过校验。
-  assert.equal(
-    model.validateDraft(Object.assign({}, base, { unlockAt: '2026-12-11', now })).unlockAt,
-    '2026-12-11'
+  // 胶囊开启时事件日期必填：只填开启时间应被拦截。
+  assert.throws(
+    () => model.validateDraft(Object.assign({}, base, { unlockAt: '2026-12-11', now })),
+    /时光胶囊需要先选择事件日期/
   );
   // 日期 picker 只给 yyyy-MM-dd，提交载荷须补齐为后端接受的 yyyy-MM-dd HH:mm:ss。
   assert.equal(
@@ -908,7 +908,7 @@ test('rapid campus switching keeps spot options bound to the latest campus', asy
   assert.equal(page.data.spotOptions[0].campus, 'LIHU');
 });
 
-test('eventDate is optional while capsule unlockAt is required', () => {
+test('eventDate is optional for plain posts but required for capsule', () => {
   const base = {
     title: '标题', content: '正文',
     now: new Date('2026-12-23T10:00:00+08:00').getTime()
@@ -919,6 +919,12 @@ test('eventDate is optional while capsule unlockAt is required', () => {
   assert.throws(
     () => model.validateDraft(Object.assign({}, base, { isCapsule: true, unlockAt: '' })),
     /请选择时光胶囊开启日期/
+  );
+  assert.throws(
+    () => model.validateDraft(Object.assign({}, base, {
+      isCapsule: true, unlockAt: '2026-12-24', eventDate: ''
+    })),
+    /时光胶囊需要先选择事件日期/
   );
   const capsule = model.validateDraft(Object.assign({}, base, {
     isCapsule: true, unlockAt: '2026-12-24', eventDate: '2026-12-20'
