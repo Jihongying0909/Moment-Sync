@@ -115,6 +115,21 @@ class AuthIntegrationTest {
     }
 
     @Test
+    void commentReportSubmissionSucceedsForAVisiblePublishedComment() throws Exception {
+        String user = "Bearer " + tokens.issue(2);
+        mvc.perform(post("/api/reports").header(HttpHeaders.AUTHORIZATION, user)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"targetType\":\"COMMENT\",\"targetId\":\"1\",\"reason\":\"图片待审\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("PENDING"));
+        mvc.perform(get("/api/admin/reports").param("status", "PENDING").param("targetType", "COMMENT")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.issue(1)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].targetType").value("COMMENT"))
+                .andExpect(jsonPath("$.data.items[0].targetId").value("1"));
+    }
+
+    @Test
     void circleReportsHideReporterIdentityAndEnforceCurrentCircleScope() throws Exception {
         jdbc.update("INSERT INTO circle(id,name,owner_id) VALUES (21,'举报圈',2),(22,'外圈',3)");
         jdbc.update("INSERT INTO circle_member(circle_id,user_id,role) VALUES (21,2,'OWNER'),(21,3,'MEMBER'),(22,3,'OWNER')");

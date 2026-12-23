@@ -58,10 +58,9 @@ class ReportRepository {
     }
 
     Long readableCircle(ReportTarget type, long targetId, long postId, long viewer) {
-        String from = type == ReportTarget.POST ? " FROM post p " : """
-                FROM post p JOIN comment c ON c.post_id=p.id AND c.id=:targetId AND c.status='PUBLISHED'
-                """;
-        var query = jdbc.sql("SELECT p.circle_id" + from + " WHERE p.id=:postId AND " + PostVisibility.FOR_VIEWER
+        String from = type == ReportTarget.POST ? "FROM post p"
+                : "FROM post p JOIN comment c ON c.post_id=p.id AND c.id=:targetId AND c.status='PUBLISHED'";
+        var query = jdbc.sql("SELECT p.circle_id " + from + " WHERE p.id=:postId AND " + PostVisibility.FOR_VIEWER
                 + " FOR UPDATE").param("postId", postId).param("viewer", viewer).param("now", PostVisibility.now());
         if (type == ReportTarget.COMMENT) query.param("targetId", targetId);
         return query.query((rs, row) -> new Location(rs.getObject("circle_id", Long.class)))
