@@ -148,3 +148,31 @@ test('comment previews use the cloud resolver and preserve the ticket', () => {
   // 编辑预览、一级评论图片、二级回复图片均走云端解析器。
   assert.equal((template.match(/<cloud-image\b/g) || []).length, 3)
 })
+
+test('search dedupes overlapping pages and clears comment previews when comments are deleted', async () => {
+  const pages = {
+    1: { items: [{ id: '1' }, { id: '2' }], total: 4, page: 1, pageSize: 2, hasMore: true },
+    2: { items: [{ id: '2' }, { id: '3' }, { id: '4' }], total: 4, page: 2, pageSize: 2, hasMore: false }
+  };
+  let comments = [{ id: 'c1', author: {}, content: '留言' }];
+  const p = page({
+    advancedSearch: (query, page) => Promise.resolve(pages[page]),
+    request: () => Promise.resolve({ items: comments })
+  });
+  p.setData = function (patch) {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) p.data.items[Number(match[1])][match[2]] = patch[key];
+      else p.data[key] = patch[key];
+    });
+  };
+  p._generation = 0;
+  await p.runSearch();
+  await p.onMore();
+  assert.deepEqual(p.data.items.map(item => item.id), ['1', '2', '3', '4']);
+  await tick();
+  assert.equal(p.data.items[0].commentPreviews.length, 1);
+  comments = [];
+  await p.loadCommentPreviews(p.data.items, p._generation);
+  assert.equal(p.data.items[0].commentPreviews.length, 0);
+})

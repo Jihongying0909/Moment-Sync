@@ -1125,3 +1125,120 @@ test('home onShow silent refresh keeps visible cards while loading and ignores s
   assert.equal(page.data.items[0].title, '新数据');
   assert.equal(page.data.items[1].title, '第二页');
 });
+
+function mountHomeWithFeed(feed) {
+  const calls = [];
+  const api = {
+    listFeed: query => {
+      calls.push(query.page);
+      return Promise.resolve(feed(query.page));
+    },
+    loadResonances: () => Promise.resolve([])
+  };
+  const page = mount('pages/home/index.js', { api });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  return { page, calls };
+}
+
+test('home after reaching bottom does not duplicate pages when returning from detail', async () => {
+  const makePage = (page, updated) => {
+    const start = (page - 1) * 20 + 1;
+    const items = [];
+    for (let i = start; i < Math.min(start + 20, 46); i += 1) {
+      items.push({ id: String(i), title: updated && i === 12 ? '刚回复过的印记' : '印记' + i });
+    }
+    return { items, total: 45, page, pageSize: 20, hasMore: page * 20 < 45 };
+  };
+  let updated = false;
+  const { page, calls } = mountHomeWithFeed(p => makePage(p, updated));
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  assert.equal(page.data.items.length, 20);
+  await page.onMore();
+  await page.onMore();
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+
+  // 详情页点赞/回复后返回，静默刷新只拉第 1 页，不能把 page 重置为 1。
+  updated = true;
+  page._hasShown = true;
+  await page.onShow();
+  assert.deepEqual(calls, [1, 2, 3, 1]);
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.items[11].title, '刚回复过的印记');
+  assert.equal(new Set(page.data.items.map(item => item.id)).size, 45);
+
+  // 继续往下滑到底：已翻到底时不应再发请求，更不能重复拼接后续卡片。
+  await page.onReachBottom();
+  assert.deepEqual(calls, [1, 2, 3, 1]);
+  assert.equal(page.data.items.length, 45);
+});
+
+test('home silent refresh keeps pagination when total grows and retries without losing pages', async () => {
+  let total = 45;
+  let failOnce = true;
+  let failSilent = false;
+  const makePage = (p, start) => {
+    const first = start !== undefined ? start : Math.min((p - 1) * 20 + 1, total);
+    const items = [];
+    for (let i = first; i < Math.min(first + 20, total + 1); i += 1) {
+      items.push({ id: String(i), title: '印记' + i });
+    }
+    return { items, total, page: p, pageSize: 20, hasMore: p * 20 < total };
+  };
+  const { page, calls } = mountHomeWithFeed(p => {
+    if (p === 1 && failSilent) { failSilent = false; return Promise.reject(new Error('静默刷新失败')); }
+    if (p === 3 && failOnce) { failOnce = false; return Promise.reject(new Error('分页失败')); }
+    return Promise.resolve(makePage(p));
+  });
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  await page.onMore();
+  await page.onMore(); // 第 3 页失败，可重试
+  assert.equal(page.data.items.length, 40);
+  assert.equal(page.data.page, 2);
+  await page.onRetry();
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+
+  page._hasShown = true;
+  failSilent = true;
+  await page.onShow(); // 静默刷新第 1 页失败，保留已翻页数据
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  await page.onRetry(); // 重试应继续静默刷新，而不是把列表重置成第 1 页
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+
+  // 发布新印记后总数增长，继续触底应从下一页接着拉，不重拉第 2/3 页。
+  total = 46;
+  await page.onShow();
+  assert.equal(page.data.hasMore, true);
+  await page.onMore();
+  assert.equal(calls[calls.length - 1], 4);
+  assert.equal(page.data.items.length, 46);
+  assert.equal(new Set(page.data.items.map(item => item.id)).size, 46);
+});
+
+test('home dedupes overlapping pages when new posts shift pagination offsets', async () => {
+  // 第 1 页拉取后新发布一条 id=100，导致第 2 页起点后移并与已有卡片重叠。
+  const pages = {
+    1: { items: [1, 2].map(id => ({ id: String(id) })), total: 5, page: 1, hasMore: true },
+    2: { items: [2, 3, 4].map(id => ({ id: String(id) })), total: 5, page: 2, hasMore: false }
+  };
+  const { page } = mountHomeWithFeed(p => pages[p]);
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  await page.onMore();
+  assert.deepEqual(page.data.items.map(item => item.id), ['1', '2', '3', '4']);
+});
