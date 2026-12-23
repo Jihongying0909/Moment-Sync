@@ -798,11 +798,14 @@ test('spot-detail check-in passes scenerySpotId and campus through publish to PO
   assert.match(navigated[0], /scenerySpotId=13/);
   assert.match(navigated[0], /sceneryCampus=LIHU/);
 
+  // 模拟开发者工具 / 部分运行环境：onLoad 拿到的仍是 encodeURIComponent 后的值。
   const options = {};
   navigated[0].split('?')[1].split('&').forEach(pair => {
     const [k, v] = pair.split('=');
-    options[decodeURIComponent(k)] = decodeURIComponent(v);
+    options[k] = v;
   });
+  assert.equal(options.scenerySpotName, encodeURIComponent('荔湖'));
+  assert.equal(options.campusLocation, encodeURIComponent('荔湖'));
 
   let postedPayload = null;
   const api = {
@@ -824,6 +827,7 @@ test('spot-detail check-in passes scenerySpotId and campus through publish to PO
 
   assert.equal(page.data.scenerySpotId, '13');
   assert.equal(page.data.scenerySpotName, '荔湖');
+  assert.equal(page.data.campusLocation, '荔湖');
   assert.equal(page.data.sceneryCampus, 'LIHU');
   assert.equal(page.data.spotIndex, 0);
   assert.equal(page.data.spotOptions[0].value, '13');
@@ -833,7 +837,41 @@ test('spot-detail check-in passes scenerySpotId and campus through publish to PO
   await new Promise(r => setImmediate(r));
   await new Promise(r => setImmediate(r));
   assert.equal(postedPayload.scenerySpotId, '13');
+  assert.equal(postedPayload.campusLocation, '荔湖');
   assert.equal(page.data.unlockedStamp.spotId, '13');
+});
+
+test('publish page decodes encoded scenery query and keeps already decoded Chinese names', async () => {
+  const api = {
+    loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+    loadCircles: () => Promise.resolve([]),
+    listScenerySpots: () => Promise.resolve({
+      items: [{ id: '13', name: '丽湖蓝花楹', campus: 'LIHU' }]
+    })
+  };
+  const encoded = mount('pages/publish/index.js', { api });
+  encoded._generation = 0;
+  encoded.onLoad({
+    scenerySpotId: '13',
+    scenerySpotName: encodeURIComponent('丽湖蓝花楹'),
+    sceneryCampus: 'LIHU',
+    campusLocation: encodeURIComponent('丽湖蓝花楹')
+  });
+  await new Promise(r => setImmediate(r));
+  assert.equal(encoded.data.scenerySpotName, '丽湖蓝花楹');
+  assert.equal(encoded.data.campusLocation, '丽湖蓝花楹');
+
+  const decoded = mount('pages/publish/index.js', { api });
+  decoded._generation = 0;
+  decoded.onLoad({
+    scenerySpotId: '13',
+    scenerySpotName: '丽湖蓝花楹',
+    sceneryCampus: 'LIHU',
+    campusLocation: '丽湖蓝花楹'
+  });
+  await new Promise(r => setImmediate(r));
+  assert.equal(decoded.data.scenerySpotName, '丽湖蓝花楹');
+  assert.equal(decoded.data.campusLocation, '丽湖蓝花楹');
 });
 
 test('prefilled scenerySpotId survives legacy id-only entry and empty spot options', async () => {

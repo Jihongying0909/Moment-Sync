@@ -49,6 +49,17 @@ function blankDraft() {
 
 // 把风物服务返回的归一化点位压成选择器可用的轻量选项，ID 一律字符串。
 // scenery.listSpots() 归一化后是 {items, totalCount, ...} 对象，兼容旧数组入参。
+// 路由跳转会 encodeURIComponent 中文参数；部分运行环境 onLoad 不会自动解码。
+function decodeQueryValue(value) {
+  var text = String(value || '');
+  if (!text) return '';
+  try {
+    return decodeURIComponent(text);
+  } catch (error) {
+    return text;
+  }
+}
+
 function toSpotOptions(list) {
   var source = Array.isArray(list) ? list
     : (list && Array.isArray(list.items)) ? list.items
@@ -117,8 +128,8 @@ Page({
     var source = options || {};
     var spotId = String(source.scenerySpotId || source.spotId || '');
     if (!/^[1-9]\d*$/.test(spotId)) return;
-    var spotName = String(source.scenerySpotName || source.spotName || '');
-    var location = String(source.campusLocation || '');
+    var spotName = decodeQueryValue(source.scenerySpotName || source.spotName || '');
+    var location = decodeQueryValue(source.campusLocation || '');
     var campus = String(source.sceneryCampus || source.campus || '').toUpperCase();
     var patch = { scenerySpotId: spotId, scenerySpotName: spotName };
     if (campus === 'LIHU' || campus === 'YUEHAI') patch.sceneryCampus = campus;
