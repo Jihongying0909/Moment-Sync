@@ -21,8 +21,19 @@ Page({
 
   onLoad: function () {
     this._generation = 0;
+    this._hasShown = false;
     this.refresh();
     this.loadResonances();
+  },
+
+  // 从详情页回复/点赞/收藏后返回首页时同步最新列表与留言预览，
+  // 否则首页会一直停留在旧数据，直到发布下一条印记触发 reLaunch 重建首页。
+  onShow: function () {
+    if (!this._hasShown) {
+      this._hasShown = true;
+      return;
+    }
+    return this.refreshSilently();
   },
 
   onUnload: function () {
@@ -53,6 +64,41 @@ Page({
     this._retryPage = 1;
     this.setData({ items: [], total: 0, page: 0, hasMore: false, error: '', loaded: false });
     return this.fetchPage(1, this._generation);
+  },
+
+  // 静默刷新：不清空已展示卡片，也不丢失已翻页加载的后续数据；
+  // 用最新第 1 页覆盖同 ID 卡片，并同步浅灰留言框与共振条。
+  refreshSilently: function () {
+    var self = this;
+    var generation = this._generation = (this._generation || 0) + 1;
+    this._retryPage = 1;
+    var list = typeof api.listFeed === 'function' ? api.listFeed : api.listPosts;
+    var resonances = typeof api.loadResonances === 'function'
+      ? api.loadResonances().catch(function () { return null; })
+      : Promise.resolve(null);
+    return Promise.all([
+      list({ tab: this.data.tab, page: 1, pageSize: PAGE_SIZE }),
+      resonances
+    ]).then(function (results) {
+      if (generation !== self._generation) return;
+      var result = results[0] || {};
+      var fresh = Array.isArray(result.items) ? result.items : [];
+      var freshIds = {};
+      fresh.forEach(function (item) { freshIds[String(item.id)] = true; });
+      var merged = fresh.concat((self.data.items || []).filter(function (item) {
+        return !freshIds[String(item.id)];
+      }));
+      self.setData({
+        items: merged, total: result.total, page: result.page,
+        hasMore: result.hasMore, loaded: true, error: ''
+      });
+      if (Array.isArray(results[1])) {
+        self.setData({ resonances: results[1].slice(0, 3), resonanceLoaded: true });
+      }
+      return self.loadCommentPreviews(merged, generation);
+    }).catch(function () {
+      // 静默刷新失败保留现有列表，用户仍可下拉刷新或点重试。
+    });
   },
 
   fetchPage: function (page, generation) {
@@ -102,7 +148,8 @@ Page({
       previews.forEach(function (entry) { byId[entry.id] = entry.comments; });
       var patch = {};
       source.forEach(function (item, index) {
-        if (item && byId[String(item.id)] && byId[String(item.id)].length) {
+        // 留言被删除后也要把浅灰留言框清空，不能保留旧预览。
+        if (item && Object.prototype.hasOwnProperty.call(byId, String(item.id))) {
           patch['items[' + index + '].commentPreviews'] = byId[String(item.id)];
         }
       });

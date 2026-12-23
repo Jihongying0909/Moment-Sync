@@ -1013,3 +1013,76 @@ test('switching scenery spot updates campusLocation, while manual location stays
   page.onScenerySpotChange({ detail: { value: 0 } });
   assert.equal(page.data.campusLocation, '文山湖荷影');
 });
+
+test('home onShow refreshes feed and comment previews after reply or reaction', async () => {
+  let feedCalls = 0;
+  let comments = [{ id: '201', author: { id: '9', nickname: '作者' }, content: '刚回复的留言' }];
+  let feed = () => ({
+    items: [{ id: '12', title: '印记', reactions: [], reactionCount: 2, commentCount: 0 }],
+    total: 1, page: 1, pageSize: 20, hasMore: false
+  });
+  const page = mount('pages/home/index.js', {
+    api: {
+      listFeed: () => { feedCalls += 1; return Promise.resolve(feed()); },
+      loadResonances: () => Promise.resolve([]),
+      request: () => Promise.resolve({ items: comments })
+    },
+    wx: { showToast() {} }
+  });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  assert.equal(feedCalls, 1);
+  // 首次 onShow 紧随 onLoad，不重复拉取。
+  page.onShow();
+  assert.equal(feedCalls, 1);
+
+  // 详情页回复、点赞后返回首页：数字、点亮态与浅灰留言框需立即同步。
+  feed = () => ({
+    items: [{ id: '12', title: '印记', reactions: ['FAVORITE', 'RESONATE'], reactionCount: 3, commentCount: 1 }],
+    total: 1, page: 1, pageSize: 20, hasMore: false
+  });
+  await page.onShow();
+  assert.equal(feedCalls, 2);
+  assert.equal(page.data.items[0].reactionCount, 3);
+  assert.deepEqual(page.data.items[0].reactions, ['FAVORITE', 'RESONATE']);
+  assert.equal(page.data.items[0].commentPreviews[0].content, '刚回复的留言');
+
+  // 留言被删除后浅灰留言框同步清空，不能残留旧预览。
+  comments = [];
+  await page.onShow();
+  assert.equal(feedCalls, 3);
+  assert.equal(page.data.items[0].commentPreviews.length, 0);
+});
+
+test('home onShow silent refresh keeps visible cards while loading and ignores stale pages', async () => {
+  let resolveFeed;
+  const api = {
+    listFeed: () => new Promise(resolve => { resolveFeed = resolve; }),
+    loadResonances: () => Promise.resolve([])
+  };
+  const page = mount('pages/home/index.js', { api });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page._hasShown = true;
+  page._generation = 0;
+  page.data.items = [{ id: '12', title: '旧数据' }, { id: '13', title: '第二页' }];
+  const pending = page.onShow();
+  assert.equal(page.data.items.length, 2);
+  assert.equal(page.data.items[0].title, '旧数据');
+  resolveFeed({ items: [{ id: '12', title: '新数据' }], total: 2, page: 1, pageSize: 20, hasMore: true });
+  await pending;
+  assert.equal(page.data.items[0].title, '新数据');
+  assert.equal(page.data.items[1].title, '第二页');
+});
