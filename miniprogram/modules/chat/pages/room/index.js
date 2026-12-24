@@ -198,7 +198,7 @@ Page({
   statusListener: null,
   historyRequestId: 0,
   latestHistoryId: '',
-  loadingOlder: false,
+  olderRequestId: 0,
   pendingSeq: 0,
   pendingByRequest: {},
   pendingPayloads: {},
@@ -257,12 +257,15 @@ Page({
     clearTimeout(this.photoTimer);
     this.hidden = true;
     this.historyRequestId++;
+    this.olderRequestId++;
     this.loadingHistory = false;
   },
 
   onShow() {
     if (!this.hidden) return;
     this.hidden = false;
+    // 离开页面时已作废上翻请求，返回后允许从原游标重试。
+    if (this.data.loadingOlder) this.setData({ loadingOlder: false });
     return this.loadHistory();
   },
 
@@ -367,21 +370,21 @@ Page({
   },
 
   async loadOlderHistory() {
-    if (this.loadingOlder || !this.data.hasMoreHistory || this.hidden) return;
+    if (this.data.loadingOlder || !this.data.hasMoreHistory || this.hidden) return;
     const messages = this.data.messages || [];
     const oldest = messages.find(msg => /^\d+$/.test(String(msg.id || '')));
     if (!oldest) return;
     const beforeId = String(oldest.id);
-    this.loadingOlder = true;
+    // 轮询、重连只刷新最新消息，不应使正在加载的历史页失效。
+    const requestId = ++this.olderRequestId;
     this.setData({ loadingOlder: true });
     const { http } = getServices();
-    const requestId = this.historyRequestId;
     try {
       const res = await http.request({
         path: `/chats/conversations/${this.data.conversationId}/messages?pageSize=20&beforeId=${beforeId}`,
         method: 'GET'
       });
-      if (requestId !== this.historyRequestId || this.hidden) return;
+      if (requestId !== this.olderRequestId || this.hidden) return;
       const older = res.items || [];
       // 请求期间可能有新消息到达，按实时消息列表合并，避免旧快照覆盖掉新消息。
       const currentMessages = this.data.messages || [];
@@ -395,15 +398,13 @@ Page({
         loadingOlder: false,
         scrollIntoView: ''
       }, () => {
+        if (requestId !== this.olderRequestId || this.hidden) return;
         this.setData({ scrollIntoView: `msg-${beforeId}` });
       });
     } catch (err) {
-      if (requestId === this.historyRequestId) {
-        this.setData({ loadingOlder: false });
-        wx.showToast({ title: '加载更早消息失败', icon: 'none' });
-      }
-    } finally {
-      if (requestId === this.historyRequestId) this.loadingOlder = false;
+      if (requestId !== this.olderRequestId || this.hidden) return;
+      this.setData({ loadingOlder: false });
+      wx.showToast({ title: '加载更早消息失败', icon: 'none' });
     }
   },
 

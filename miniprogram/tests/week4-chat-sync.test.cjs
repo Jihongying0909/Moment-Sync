@@ -190,3 +190,73 @@ test('恢复实时连接后忽略旧轮询结果并停止定时拉取', async ()
   assert.deepEqual(Array.from(room.page.data.messages, m => m.id), ['4']);
   assert.equal(room.frames.filter(f => f.type === 'READ').at(-1).lastReadMessageId, '4');
 });
+
+test('上翻遇到轮询和恢复连接时，保留新消息并能继续翻到最早一页', async () => {
+  const older = Promise.withResolvers();
+  const room = await openRoom({
+    history({ path }) {
+      if (path.endsWith('&beforeId=3')) return older.promise;
+      if (path.endsWith('&beforeId=2')) return { items: [message('1')], hasMore: false };
+      return { items: [message('3')], hasMore: true, nextBeforeId: '3' };
+    }
+  });
+  const { page } = room;
+  const loading = page.onScrollToUpper();
+  await room.tick();
+  room.connect();
+  await flush();
+  room.socket.receive({ type: 'MESSAGE', data: message('4') });
+  older.resolve({ items: [message('2')], hasMore: true });
+  await loading;
+  assert.equal(page.data.loadingOlder, false);
+  assert.equal(page.data.scrollIntoView, 'msg-3');
+  await page.onScrollToUpper();
+  assert.deepEqual(Array.from(page.data.messages, m => m.id), ['1', '2', '3', '4']);
+  assert.equal(page.data.hasMoreHistory, false);
+});
+
+test('切页后能重新上翻，旧响应不能覆盖新请求或提前解除加载状态', async () => {
+  const stale = Promise.withResolvers();
+  const current = Promise.withResolvers();
+  let calls = 0;
+  const { page } = await openRoom({
+    online: true,
+    history({ path }) {
+      if (path.endsWith('&beforeId=3')) return ++calls === 1 ? stale.promise : current.promise;
+      return { items: [message('3')], hasMore: true, nextBeforeId: '3' };
+    }
+  });
+  const first = page.onScrollToUpper();
+  page.onHide();
+  await page.onShow();
+  assert.equal(page.data.loadingOlder, false);
+  const second = page.onScrollToUpper();
+  stale.resolve({ items: [message('1')], hasMore: false });
+  await first;
+  assert.equal(page.data.loadingOlder, true);
+  assert.equal(page.data.hasMoreHistory, true);
+  await page.onScrollToUpper();
+  assert.equal(calls, 2);
+  current.resolve({ items: [message('2')], hasMore: true });
+  await second;
+  assert.equal(page.data.loadingOlder, false);
+  assert.deepEqual(Array.from(page.data.messages, m => m.id), ['2', '3']);
+});
+
+test('轮询期间上翻失败可重试，不跳过失败的那一页', async () => {
+  const older = Promise.withResolvers();
+  let attempts = 0;
+  const { page, tick } = await openRoom({
+    history({ path }) {
+      if (!path.endsWith('&beforeId=2')) return { items: [message('2')], hasMore: true, nextBeforeId: '2' };
+      return ++attempts === 1 ? older.promise : { items: [message('1')], hasMore: false };
+    }
+  });
+  const loading = page.onScrollToUpper();
+  await tick();
+  older.reject(new Error('请求超时'));
+  await loading;
+  assert.equal(page.data.loadingOlder, false);
+  await page.onScrollToUpper();
+  assert.deepEqual(Array.from(page.data.messages, m => m.id), ['1', '2']);
+});
