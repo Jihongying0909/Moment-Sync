@@ -11,6 +11,8 @@ const DEFAULT_BASE_RECONNECT_MS = 1000;
 const DEFAULT_MAX_RECONNECT_MS = 30000;
 const DEFAULT_MAX_RECONNECT_ATTEMPTS = 4;
 const DEFAULT_POLL_INTERVAL_MS = 15000;
+const CLOUD_RECOVERY_MS = 15000;
+const CLOUD_OPEN_TIMEOUT_MS = 20000;
 
 function parseFrame(raw) {
   if (raw && typeof raw === 'object') return raw;
@@ -63,6 +65,7 @@ function createWsClient(deps = {}) {
   let authTimer = null;
   let reconnectTimer = null;
   let pollTimer = null;
+  let cancelRecovery = null;
 
   function nextRequestId(prefix) {
     reqSeq += 1;
@@ -125,6 +128,7 @@ function createWsClient(deps = {}) {
   }
 
   function clearTimers() {
+    if (cancelRecovery) cancelRecovery();
     clearHeartbeatTimer();
     clearAuthTimer();
     if (reconnectTimer !== null) {
@@ -179,10 +183,7 @@ function createWsClient(deps = {}) {
   function enterPollingFallback() {
     clearHeartbeatTimer();
     clearAuthTimer();
-    if (pollTimer !== null) {
-      cancelInterval(pollTimer);
-      pollTimer = null;
-    }
+    if (pollTimer !== null) return;
     authenticated = false;
     setState('polling');
     triggerPoll();
@@ -200,14 +201,44 @@ function createWsClient(deps = {}) {
     return Math.min(maxReconnectMs, baseReconnectMs * Math.pow(2, exp));
   }
 
+  // 只在云连接异常且快速重试耗尽时恢复。缺少连接能力、连接数超限仍只轮询。
+  function scheduleCloudRecovery() {
+    if (manualClose || cancelRecovery || state !== 'polling') return;
+    const api = getWx();
+    const listening = api && typeof api.onNetworkStatusChange === 'function'
+      && typeof api.offNetworkStatusChange === 'function';
+    const timer = scheduleTimeout(retry, CLOUD_RECOVERY_MS);
+
+    function retry() {
+      if (cancelRecovery !== cancel) return;
+      cancel();
+      openSocket();
+    }
+    function onNetwork(status) {
+      if (status && status.isConnected) retry();
+    }
+    function cancel() {
+      cancelRecovery = null;
+      cancelTimeout(timer);
+      if (listening) {
+        try { api.offNetworkStatusChange(onNetwork); } catch (_) { /* 过期回调由 retry 忽略 */ }
+      }
+    }
+    cancelRecovery = cancel;
+    if (listening) {
+      try { api.onNetworkStatusChange(onNetwork); } catch (_) { /* 保留定时重试 */ }
+    }
+  }
+
   function scheduleReconnect() {
     if (manualClose) return;
     if (auth && typeof auth.getToken === 'function' && !auth.getToken()) {
-      setState('closed');
+      disconnect('missing_token');
       return;
     }
     if (reconnectAttempts >= maxReconnectAttempts) {
       enterPollingFallback();
+      if (deps.container && maxReconnectAttempts > 0) scheduleCloudRecovery();
       return;
     }
     reconnectAttempts += 1;
@@ -255,8 +286,7 @@ function createWsClient(deps = {}) {
   function openSocket() {
     const token = auth && typeof auth.getToken === 'function' ? auth.getToken() : '';
     if (!token) {
-      authenticated = false;
-      setState('closed');
+      disconnect('missing_token');
       return false;
     }
 
@@ -272,7 +302,8 @@ function createWsClient(deps = {}) {
 
     manualClose = false;
     authenticated = false;
-    setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
+    // 恢复期间仍走 HTTP 收发、已读和轮询，直到服务端确认 AUTH_OK。
+    if (pollTimer === null) setState(reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
 
     if (container) {
       // 云托管异步返回 socketTask，退出或切换账号后丢弃过期连接。
@@ -284,7 +315,7 @@ function createWsClient(deps = {}) {
         clearAuthTimer();
         scheduleReconnect();
       }
-      authTimer = scheduleTimeout(failed, 20000);
+      authTimer = scheduleTimeout(failed, CLOUD_OPEN_TIMEOUT_MS);
       try {
         api.cloud.connectContainer({
           config: { env: container.env }, service: container.service, path: '/ws/chat'
@@ -292,6 +323,10 @@ function createWsClient(deps = {}) {
           const task = result && result.socketTask;
           if (socketTask !== pending || manualClose) {
             closeTaskSilently(task, 1000, 'cancelled');
+            return;
+          }
+          if (!task || typeof task.onOpen !== 'function') {
+            failed();
             return;
           }
           clearAuthTimer();
@@ -319,6 +354,15 @@ function createWsClient(deps = {}) {
     }
 
     socketTask = task;
+    if (deps.container) {
+      // connectContainer 已返回任务但迟迟不触发 onOpen 时，也要能继续恢复。
+      authTimer = scheduleTimeout(() => {
+        if (socketTask !== task || authenticated) return;
+        socketTask = null;
+        closeTaskSilently(task, 1000, 'open_timeout');
+        scheduleReconnect();
+      }, CLOUD_OPEN_TIMEOUT_MS);
+    }
 
     task.onOpen(() => {
       if (socketTask !== task) return;
@@ -327,7 +371,7 @@ function createWsClient(deps = {}) {
         disconnect('missing_token');
         return;
       }
-      setState('authenticating');
+      if (pollTimer === null) setState('authenticating');
       clearAuthTimer();
       authTimer = scheduleTimeout(() => {
         if (socketTask !== task || authenticated) return;
@@ -428,8 +472,12 @@ function createWsClient(deps = {}) {
   }
 
   function connect() {
-    if (state === 'connected' || state === 'connecting' || state === 'authenticating') {
+    if (socketTask || state === 'connected' || state === 'connecting' || state === 'authenticating') {
       return true;
+    }
+    if (cancelRecovery) {
+      cancelRecovery();
+      return openSocket();
     }
     manualClose = false;
     reconnectAttempts = 0;
