@@ -189,13 +189,16 @@ Page({
     inputHeight: 72,
     status: 'connecting',
     myId: '',
-    scrollIntoView: ''
+    scrollIntoView: '',
+    hasMoreHistory: true,
+    loadingOlder: false
   },
 
   wsListener: null,
   statusListener: null,
   historyRequestId: 0,
   latestHistoryId: '',
+  olderRequestId: 0,
   pendingSeq: 0,
   pendingByRequest: {},
   pendingPayloads: {},
@@ -254,12 +257,15 @@ Page({
     clearTimeout(this.photoTimer);
     this.hidden = true;
     this.historyRequestId++;
+    this.olderRequestId++;
     this.loadingHistory = false;
   },
 
   onShow() {
     if (!this.hidden) return;
     this.hidden = false;
+    // 离开页面时已作废上翻请求，返回后允许从原游标重试。
+    if (this.data.loadingOlder) this.setData({ loadingOlder: false });
     return this.loadHistory();
   },
 
@@ -313,6 +319,7 @@ Page({
     try {
       const history = [];
       let beforeId = '';
+      let lastHasMore = false;
       do {
         const res = await http.request({
           path: beforeId ? `${path}&beforeId=${beforeId}` : path,
@@ -320,6 +327,7 @@ Page({
         });
         if (requestId !== this.historyRequestId) return;
         history.push(...(res.items || []));
+        lastHasMore = Boolean(res.hasMore);
         if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) break;
         beforeId = String(res.nextBeforeId);
       } while (compareMessageIds(beforeId, previousHistoryId) > 0);
@@ -336,7 +344,10 @@ Page({
       }
       const messages = [...messagesById.values()]
         .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
-      this.setData({ messages }, () => {
+      const historyPatch = { messages };
+      // 只有后端明确没有更早消息时才标记加载完；增量同步覆盖到已加载最小 ID 不代表没有更早历史。
+      if (!previousHistoryId || !lastHasMore) historyPatch.hasMoreHistory = lastHasMore;
+      this.setData(historyPatch, () => {
         this.markAsRead();
         this.scrollToBottom();
         // 头像名册不影响消息链路，首屏加载完再取，避免占用历史分页请求顺序。
@@ -350,6 +361,50 @@ Page({
       wx.showToast({ title: '加载历史失败', icon: 'none' });
     } finally {
       if (requestId === this.historyRequestId) this.loadingHistory = false;
+    }
+  },
+
+  // 上翻到顶部时按 beforeId 拉取更早一页，并锚定到原第一条消息，避免视图跳位。
+  onScrollToUpper() {
+    return this.loadOlderHistory();
+  },
+
+  async loadOlderHistory() {
+    if (this.data.loadingOlder || !this.data.hasMoreHistory || this.hidden) return;
+    const messages = this.data.messages || [];
+    const oldest = messages.find(msg => /^\d+$/.test(String(msg.id || '')));
+    if (!oldest) return;
+    const beforeId = String(oldest.id);
+    // 轮询、重连只刷新最新消息，不应使正在加载的历史页失效。
+    const requestId = ++this.olderRequestId;
+    this.setData({ loadingOlder: true });
+    const { http } = getServices();
+    try {
+      const res = await http.request({
+        path: `/chats/conversations/${this.data.conversationId}/messages?pageSize=20&beforeId=${beforeId}`,
+        method: 'GET'
+      });
+      if (requestId !== this.olderRequestId || this.hidden) return;
+      const older = res.items || [];
+      // 请求期间可能有新消息到达，按实时消息列表合并，避免旧快照覆盖掉新消息。
+      const currentMessages = this.data.messages || [];
+      const messagesById = new Map(currentMessages.map(msg => [String(msg.id), msg]));
+      older.forEach(msg => messagesById.set(String(msg.id), this.decorateChatMessage(msg)));
+      const merged = [...messagesById.values()]
+        .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
+      this.setData({
+        messages: merged,
+        hasMoreHistory: Boolean(res.hasMore),
+        loadingOlder: false,
+        scrollIntoView: ''
+      }, () => {
+        if (requestId !== this.olderRequestId || this.hidden) return;
+        this.setData({ scrollIntoView: `msg-${beforeId}` });
+      });
+    } catch (err) {
+      if (requestId !== this.olderRequestId || this.hidden) return;
+      this.setData({ loadingOlder: false });
+      wx.showToast({ title: '加载更早消息失败', icon: 'none' });
     }
   },
 
