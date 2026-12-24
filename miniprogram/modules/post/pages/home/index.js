@@ -21,8 +21,20 @@ Page({
 
   onLoad: function () {
     this._generation = 0;
+    this._hasShown = false;
+    this._loadedPage = 0;
     this.refresh();
     this.loadResonances();
+  },
+
+  // 从详情页回复/点赞/收藏后返回首页时同步最新列表与留言预览，
+  // 否则首页会一直停留在旧数据，直到发布下一条印记触发 reLaunch 重建首页。
+  onShow: function () {
+    if (!this._hasShown) {
+      this._hasShown = true;
+      return;
+    }
+    return this.refreshSilently();
   },
 
   onUnload: function () {
@@ -51,8 +63,59 @@ Page({
   refresh: function () {
     this._generation += 1;
     this._retryPage = 1;
+    this._loadedPage = 0;
+    this._retrySilently = false;
     this.setData({ items: [], total: 0, page: 0, hasMore: false, error: '', loaded: false });
     return this.fetchPage(1, this._generation);
+  },
+
+  // 静默刷新：不清空已展示卡片，也不丢失已翻页加载的后续数据；
+  // 用最新第 1 页覆盖同 ID 卡片，并同步浅灰留言框与共振条。
+  // 注意：只刷新了第 1 页，已加载页码必须保持不变，否则下次触底会重复拼接中间页。
+  refreshSilently: function () {
+    var self = this;
+    var generation = this._generation = (this._generation || 0) + 1;
+    this._retrySilently = false;
+    var list = typeof api.listFeed === 'function' ? api.listFeed : api.listPosts;
+    var resonances = typeof api.loadResonances === 'function'
+      ? api.loadResonances().catch(function () { return null; })
+      : Promise.resolve(null);
+    this.setData({ loading: true });
+    return Promise.all([
+      list({ tab: this.data.tab, page: 1, pageSize: PAGE_SIZE }),
+      resonances
+    ]).then(function (results) {
+      if (generation !== self._generation) return;
+      var result = results[0] || {};
+      var fresh = Array.isArray(result.items) ? result.items : [];
+      var seen = {};
+      var merged = [];
+      // 第 1 页新数据优先，已翻页的旧卡片按原顺序补齐并按 ID 去重。
+      fresh.concat(self.data.items || []).forEach(function (item) {
+        var key = item && String(item.id);
+        if (!key || seen[key]) return;
+        seen[key] = true;
+        merged.push(item);
+      });
+      var total = Number(result.total);
+      var hasMore = !isNaN(total) && result.total !== ''
+        ? merged.length < total
+        : !!result.hasMore;
+      var loadedPage = self._loadedPage || self.data.page || 1;
+      self.setData({
+        items: merged, total: result.total, page: loadedPage,
+        hasMore: hasMore, loaded: true, error: ''
+      });
+      if (Array.isArray(results[1])) {
+        self.setData({ resonances: results[1].slice(0, 3), resonanceLoaded: true });
+      }
+      return self.loadCommentPreviews(merged, generation);
+    }).catch(function () {
+      // 静默刷新失败保留现有列表，重试时继续走静默刷新，避免丢掉已翻页数据。
+      if (generation === self._generation) self._retrySilently = true;
+    }).then(function () {
+      if (generation === self._generation) self.setData({ loading: false });
+    });
   },
 
   fetchPage: function (page, generation) {
@@ -63,9 +126,19 @@ Page({
     var list = typeof api.listFeed === 'function' ? api.listFeed : api.listPosts;
     return list({ tab: this.data.tab, page: page, pageSize: PAGE_SIZE }).then(function (result) {
       if (generation !== self._generation) return;
-      var items = page === 1 ? result.items : self.data.items.concat(result.items);
+      var incoming = Array.isArray(result.items) ? result.items : [];
+      var combined = page === 1 ? incoming : (self.data.items || []).concat(incoming);
+      // 分页期间有新印记发布时，offset 可能重叠；按 ID 去重，避免重复卡片。
+      var seen = {};
+      var items = combined.filter(function (item) {
+        var key = item && String(item.id);
+        if (!key || seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
+      self._loadedPage = page === 1 ? 1 : Math.max(self._loadedPage || 0, result.page || page);
       self.setData({
-        items: items, total: result.total, page: result.page,
+        items: items, total: result.total, page: self._loadedPage,
         hasMore: result.hasMore, loaded: true
       });
       // 浅灰留言框：每条印记取最新两条评论；接口不可用或失败时静默跳过，不阻断列表。
@@ -101,8 +174,10 @@ Page({
       var byId = {};
       previews.forEach(function (entry) { byId[entry.id] = entry.comments; });
       var patch = {};
-      source.forEach(function (item, index) {
-        if (item && byId[String(item.id)] && byId[String(item.id)].length) {
+      // 按当前列表 ID 定位下标，避免异步期间列表变化导致预览写错卡片。
+      (self.data.items || []).forEach(function (item, index) {
+        // 留言被删除后也要把浅灰留言框清空，不能保留旧预览。
+        if (item && Object.prototype.hasOwnProperty.call(byId, String(item.id))) {
           patch['items[' + index + '].commentPreviews'] = byId[String(item.id)];
         }
       });
@@ -112,11 +187,12 @@ Page({
 
   onMore: function () {
     if (this.data.loading || !this.data.hasMore) return;
-    return this.fetchPage(this.data.page + 1, this._generation);
+    return this.fetchPage((this._loadedPage || this.data.page) + 1, this._generation);
   },
 
   onRetry: function () {
     if (this.data.loading) return;
+    if (this._retrySilently) return this.refreshSilently();
     return this.fetchPage(this._retryPage || 1, this._generation);
   },
 
@@ -174,6 +250,12 @@ Page({
     }
     if (index < 0) return;
     return api.toggleReaction(id, 'FAVORITE', active).then(function () {
+      // 异步期间可能触发静默刷新，重新按 ID 定位，避免写错卡片。
+      index = -1;
+      for (var i = 0; i < self.data.items.length; i += 1) {
+        if (String(self.data.items[i].id) === id) { index = i; break; }
+      }
+      if (index < 0) return;
       var reactions = (self.data.items[index].reactions || []).slice();
       if (active) reactions = reactions.filter(function (item) { return item !== 'FAVORITE'; });
       else if (reactions.indexOf('FAVORITE') === -1) reactions.push('FAVORITE');

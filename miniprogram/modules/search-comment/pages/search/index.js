@@ -100,7 +100,14 @@ Page({
       const raw = Array.isArray(result.items) ? result.items : [];
       const normalize = typeof week2.normalizePost === 'function' ? week2.normalizePost : (item => item);
       const incoming = raw.map(item => normalize(item) || item);
-      const items = page === 1 ? incoming : this.data.items.concat(incoming);
+      // 分页期间排序/新结果可能导致 offset 重叠；按 ID 去重，避免重复卡片。
+      const seen = {};
+      const items = (page === 1 ? incoming : this.data.items.concat(incoming)).filter(item => {
+        const key = item && String(item.id);
+        if (!key || seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
       // 不依赖后端 hasMore，按已取条数与总数判断，兼容旧接口响应。
       const hasMore = typeof result.hasMore === 'boolean'
         ? result.hasMore
@@ -132,9 +139,12 @@ Page({
       const byId = {};
       previews.forEach(entry => { byId[entry.id] = entry.comments; });
       const patch = {};
-      source.forEach((item, index) => {
-        const comments = item && byId[String(item.id)];
-        if (comments && comments.length) patch['items[' + index + '].commentPreviews'] = comments;
+      (this.data.items || []).forEach((item, index) => {
+        const key = String(item && item.id);
+        // 留言被删除后也要清空浅灰留言框，按当前列表 ID 定位避免下标漂移。
+        if (Object.prototype.hasOwnProperty.call(byId, key)) {
+          patch['items[' + index + '].commentPreviews'] = byId[key];
+        }
       });
       if (Object.keys(patch).length) this.setData(patch);
     });

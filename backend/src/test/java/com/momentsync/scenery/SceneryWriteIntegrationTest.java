@@ -573,4 +573,29 @@ class SceneryWriteIntegrationTest {
             pool.shutdownNow();
         }
     }
+
+    @Test
+    void reusingAnotherSpotAfterFirstStampKeepsSelectedSpotAndName() throws Exception {
+        var first = publish(postBody().put("scenerySpotId", "1").put("campusLocation", "文山湖荷影"));
+        assertThat(first.at("/newlyUnlockedStamp/spotId").asText()).isEqualTo("1");
+
+        // 首次点亮后再次选用别的风物发布：关联、地点和名称都必须是本次选定的，不能停在「文山湖荷影」。
+        var second = publish(postBody().put("scenerySpotId", "2").put("campusLocation", "至月岭荔枝林"));
+        assertThat(second.path("scenerySpotId").asText()).isEqualTo("2");
+        assertThat(second.path("scenerySpotName").asText()).isEqualTo("至月岭荔枝林");
+        assertThat(second.path("campusLocation").asText()).isEqualTo("至月岭荔枝林");
+        assertThat(second.at("/newlyUnlockedStamp/spotId").asText()).isEqualTo("2");
+        assertThat(second.at("/newlyUnlockedStamp/spotName").asText()).isEqualTo("至月岭荔枝林");
+
+        // 已点亮的风物再次发布时不再弹盖章，但关联与地点仍是本次选定的值。
+        var third = publish(postBody().put("scenerySpotId", "2").put("campusLocation", "至月岭荔枝林"));
+        assertThat(third.path("newlyUnlockedStamp").isNull()).isTrue();
+        assertThat(third.path("scenerySpotId").asText()).isEqualTo("2");
+        assertThat(third.path("scenerySpotName").asText()).isEqualTo("至月岭荔枝林");
+
+        var detail = data(as(2, get("/api/posts/" + third.path("id").asText())));
+        assertThat(detail.path("scenerySpotId").asText()).isEqualTo("2");
+        assertThat(detail.path("scenerySpotName").asText()).isEqualTo("至月岭荔枝林");
+        assertThat(detail.path("campusLocation").asText()).isEqualTo("至月岭荔枝林");
+    }
 }

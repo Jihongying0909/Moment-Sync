@@ -57,6 +57,7 @@ test('normalizePost keeps scenery spot fields for detail back-link', () => {
 test('publish page prefills scenery options and shows first-unlock celebration', async () => {
   const created = { id: '99', newlyUnlockedStamp: { spotId: '3', spotName: '杜鹃山落羽杉', stampLabel: '杉红' } };
   let postedPayload = null;
+  let homeCalls = 0;
   const api = {
     loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
     loadCircles: () => Promise.resolve([]),
@@ -66,7 +67,7 @@ test('publish page prefills scenery options and shows first-unlock celebration',
     }),
     uploadMedia: () => Promise.resolve({ url: 'https://cdn.test/a.jpg' }),
     createPost: payload => { postedPayload = payload; return Promise.resolve(created); },
-    openHome: () => {}
+    openHome: () => { homeCalls += 1; }
   };
   const page = mount('pages/publish/index.js', { api });
   page._generation = 0;
@@ -93,6 +94,44 @@ test('publish page prefills scenery options and shows first-unlock celebration',
   assert.equal(page.data.unlockedStamp.spotName, '杜鹃山落羽杉');
   // 发布成功提示改为顶部自定义提示条，不应再用原生 toast 盖住盖章弹窗。
   assert.equal(page.data.successToastVisible, true);
+  // 盖章弹窗展示期间不提前返回首页；收下印章后必须真正返回，且只跳一次。
+  assert.equal(homeCalls, 0);
+  await page.onCloseStampModal();
+  assert.equal(homeCalls, 1);
+  assert.equal(page.data.stampVisible, false);
+  await page.onCloseStampModal();
+  assert.equal(homeCalls, 1);
+});
+
+test('stamp modal close returns locked capsule posts to capsules', async () => {
+  const created = {
+    id: '100', locked: true,
+    newlyUnlockedStamp: { spotId: '5', spotName: '荔湖', stampLabel: '湖绿' }
+  };
+  let capsuleCalls = 0;
+  let homeCalls = 0;
+  const page = mount('pages/publish/index.js', {
+    api: {
+      loadConfig: () => Promise.resolve({ tags: [], moods: [], locations: [] }),
+      loadCircles: () => Promise.resolve([]),
+      listScenerySpots: () => Promise.resolve({ items: [] }),
+      createPost: () => Promise.resolve(created),
+      openCapsules: () => { capsuleCalls += 1; },
+      openHome: () => { homeCalls += 1; }
+    }
+  });
+  page._generation = 0;
+  page.setData({
+    title: '胶囊', content: '留给未来', isCapsule: true,
+    eventDate: '2026-12-01', unlockAt: '2026-12-31', status: 'idle'
+  });
+  await page.onSubmit();
+  assert.equal(page.data.stampVisible, true);
+  assert.equal(capsuleCalls, 0);
+  assert.equal(homeCalls, 0);
+  await page.onCloseStampModal();
+  assert.equal(capsuleCalls, 1);
+  assert.equal(homeCalls, 0);
 });
 
 test('event date cannot be in the future and capsule unlock cannot be today or past', () => {
@@ -977,4 +1016,229 @@ test('eventDate is optional for plain posts but required for capsule', () => {
   }));
   assert.equal(capsule.unlockAt, '2026-12-24');
   assert.equal(capsule.eventDate, '2026-12-20');
+});
+
+test('switching scenery spot updates campusLocation, while manual location stays', () => {
+  const page = mount('pages/publish/index.js', { model: require('../services/post-model') });
+  // 首次从「文山湖荷影」风物详情进入：地点预填为该风物名。
+  page.applySceneryOptions({
+    scenerySpotId: '1', scenerySpotName: '文山湖荷影', sceneryCampus: 'YUEHAI', campusLocation: '文山湖荷影'
+  });
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+  page.data.spotOptions = [
+    { value: '1', label: '文山湖荷影', campus: 'YUEHAI' },
+    { value: '2', label: '至月岭荔枝林', campus: 'YUEHAI' }
+  ];
+  // picker 的 detail.value 是选项索引：再次发布时改选另一风物，
+  // 地点必须同步为新风物，不能停在旧的「文山湖荷影」。
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.scenerySpotId, '1');
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+  page.onScenerySpotChange({ detail: { value: 1 } });
+  assert.equal(page.data.scenerySpotId, '2');
+  assert.equal(page.data.scenerySpotName, '至月岭荔枝林');
+  assert.equal(page.data.campusLocation, '至月岭荔枝林');
+
+  // 用户手动选择更具体的校园地点后，再换风物仍保留手填地址。
+  page.onLocationChange({ detail: { value: '荔枝林小径' } });
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.scenerySpotId, '1');
+  assert.equal(page.data.campusLocation, '荔枝林小径');
+
+  // 从风物详情重新进入，清除手动地点标记，地点重新跟随所选风物。
+  page.applySceneryOptions({
+    scenerySpotId: '2', scenerySpotName: '至月岭荔枝林', sceneryCampus: 'YUEHAI', campusLocation: '至月岭荔枝林'
+  });
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.campusLocation, '文山湖荷影');
+});
+
+test('home onShow refreshes feed and comment previews after reply or reaction', async () => {
+  let feedCalls = 0;
+  let comments = [{ id: '201', author: { id: '9', nickname: '作者' }, content: '刚回复的留言' }];
+  let feed = () => ({
+    items: [{ id: '12', title: '印记', reactions: [], reactionCount: 2, commentCount: 0 }],
+    total: 1, page: 1, pageSize: 20, hasMore: false
+  });
+  const page = mount('pages/home/index.js', {
+    api: {
+      listFeed: () => { feedCalls += 1; return Promise.resolve(feed()); },
+      loadResonances: () => Promise.resolve([]),
+      request: () => Promise.resolve({ items: comments })
+    },
+    wx: { showToast() {} }
+  });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  assert.equal(feedCalls, 1);
+  // 首次 onShow 紧随 onLoad，不重复拉取。
+  page.onShow();
+  assert.equal(feedCalls, 1);
+
+  // 详情页回复、点赞后返回首页：数字、点亮态与浅灰留言框需立即同步。
+  feed = () => ({
+    items: [{ id: '12', title: '印记', reactions: ['FAVORITE', 'RESONATE'], reactionCount: 3, commentCount: 1 }],
+    total: 1, page: 1, pageSize: 20, hasMore: false
+  });
+  await page.onShow();
+  assert.equal(feedCalls, 2);
+  assert.equal(page.data.items[0].reactionCount, 3);
+  assert.deepEqual(page.data.items[0].reactions, ['FAVORITE', 'RESONATE']);
+  assert.equal(page.data.items[0].commentPreviews[0].content, '刚回复的留言');
+
+  // 留言被删除后浅灰留言框同步清空，不能残留旧预览。
+  comments = [];
+  await page.onShow();
+  assert.equal(feedCalls, 3);
+  assert.equal(page.data.items[0].commentPreviews.length, 0);
+});
+
+test('home onShow silent refresh keeps visible cards while loading and ignores stale pages', async () => {
+  let resolveFeed;
+  const api = {
+    listFeed: () => new Promise(resolve => { resolveFeed = resolve; }),
+    loadResonances: () => Promise.resolve([])
+  };
+  const page = mount('pages/home/index.js', { api });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  page._hasShown = true;
+  page._generation = 0;
+  page.data.items = [{ id: '12', title: '旧数据' }, { id: '13', title: '第二页' }];
+  const pending = page.onShow();
+  assert.equal(page.data.items.length, 2);
+  assert.equal(page.data.items[0].title, '旧数据');
+  resolveFeed({ items: [{ id: '12', title: '新数据' }], total: 2, page: 1, pageSize: 20, hasMore: true });
+  await pending;
+  assert.equal(page.data.items[0].title, '新数据');
+  assert.equal(page.data.items[1].title, '第二页');
+});
+
+function mountHomeWithFeed(feed) {
+  const calls = [];
+  const api = {
+    listFeed: query => {
+      calls.push(query.page);
+      return Promise.resolve(feed(query.page));
+    },
+    loadResonances: () => Promise.resolve([])
+  };
+  const page = mount('pages/home/index.js', { api });
+  page.setData = patch => {
+    Object.keys(patch).forEach(key => {
+      const match = /^items\[(\d+)\]\.(\w+)$/.exec(key);
+      if (match) page.data.items[Number(match[1])][match[2]] = patch[key];
+      else page.data[key] = patch[key];
+    });
+  };
+  return { page, calls };
+}
+
+test('home after reaching bottom does not duplicate pages when returning from detail', async () => {
+  const makePage = (page, updated) => {
+    const start = (page - 1) * 20 + 1;
+    const items = [];
+    for (let i = start; i < Math.min(start + 20, 46); i += 1) {
+      items.push({ id: String(i), title: updated && i === 12 ? '刚回复过的印记' : '印记' + i });
+    }
+    return { items, total: 45, page, pageSize: 20, hasMore: page * 20 < 45 };
+  };
+  let updated = false;
+  const { page, calls } = mountHomeWithFeed(p => makePage(p, updated));
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  assert.equal(page.data.items.length, 20);
+  await page.onMore();
+  await page.onMore();
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+
+  // 详情页点赞/回复后返回，静默刷新只拉第 1 页，不能把 page 重置为 1。
+  updated = true;
+  page._hasShown = true;
+  await page.onShow();
+  assert.deepEqual(calls, [1, 2, 3, 1]);
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+  assert.equal(page.data.items[11].title, '刚回复过的印记');
+  assert.equal(new Set(page.data.items.map(item => item.id)).size, 45);
+
+  // 继续往下滑到底：已翻到底时不应再发请求，更不能重复拼接后续卡片。
+  await page.onReachBottom();
+  assert.deepEqual(calls, [1, 2, 3, 1]);
+  assert.equal(page.data.items.length, 45);
+});
+
+test('home silent refresh keeps pagination when total grows and retries without losing pages', async () => {
+  let total = 45;
+  let failOnce = true;
+  let failSilent = false;
+  const makePage = (p, start) => {
+    const first = start !== undefined ? start : Math.min((p - 1) * 20 + 1, total);
+    const items = [];
+    for (let i = first; i < Math.min(first + 20, total + 1); i += 1) {
+      items.push({ id: String(i), title: '印记' + i });
+    }
+    return { items, total, page: p, pageSize: 20, hasMore: p * 20 < total };
+  };
+  const { page, calls } = mountHomeWithFeed(p => {
+    if (p === 1 && failSilent) { failSilent = false; return Promise.reject(new Error('静默刷新失败')); }
+    if (p === 3 && failOnce) { failOnce = false; return Promise.reject(new Error('分页失败')); }
+    return Promise.resolve(makePage(p));
+  });
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  await page.onMore();
+  await page.onMore(); // 第 3 页失败，可重试
+  assert.equal(page.data.items.length, 40);
+  assert.equal(page.data.page, 2);
+  await page.onRetry();
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+
+  page._hasShown = true;
+  failSilent = true;
+  await page.onShow(); // 静默刷新第 1 页失败，保留已翻页数据
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  await page.onRetry(); // 重试应继续静默刷新，而不是把列表重置成第 1 页
+  assert.equal(page.data.items.length, 45);
+  assert.equal(page.data.page, 3);
+  assert.equal(page.data.hasMore, false);
+
+  // 发布新印记后总数增长，继续触底应从下一页接着拉，不重拉第 2/3 页。
+  total = 46;
+  await page.onShow();
+  assert.equal(page.data.hasMore, true);
+  await page.onMore();
+  assert.equal(calls[calls.length - 1], 4);
+  assert.equal(page.data.items.length, 46);
+  assert.equal(new Set(page.data.items.map(item => item.id)).size, 46);
+});
+
+test('home dedupes overlapping pages when new posts shift pagination offsets', async () => {
+  // 第 1 页拉取后新发布一条 id=100，导致第 2 页起点后移并与已有卡片重叠。
+  const pages = {
+    1: { items: [1, 2].map(id => ({ id: String(id) })), total: 5, page: 1, hasMore: true },
+    2: { items: [2, 3, 4].map(id => ({ id: String(id) })), total: 5, page: 2, hasMore: false }
+  };
+  const { page } = mountHomeWithFeed(p => pages[p]);
+  page.onLoad();
+  await new Promise(r => setImmediate(r));
+  await page.onMore();
+  assert.deepEqual(page.data.items.map(item => item.id), ['1', '2', '3', '4']);
 });

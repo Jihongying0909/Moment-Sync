@@ -19,7 +19,13 @@ Page({
         path: '/social/resonances/posts',
         data: { kind: this.kind, label, eventDay, page }
       });
-      const combined = items.concat(result.items);
+      const seen = {};
+      const combined = items.concat(result.items).filter(item => {
+        const key = item && String(item.id);
+        if (!key || seen[key]) return false;
+        seen[key] = true;
+        return true;
+      });
       this.setData({ items: combined, page, hasMore: combined.length < result.total });
     } catch (err) {
       this.setData({ error: err.message });

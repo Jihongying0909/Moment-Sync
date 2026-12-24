@@ -87,7 +87,7 @@
 
   <view wx:if="{{status === 'uploading'}}" class="status-line muted">正在上传图片和视频…</view>
   <view wx:if="{{status === 'submitting'}}" class="status-line muted">正在保存这段时光…</view>
-  <view wx:if="{{status === 'success'}}" class="status-line muted">{{mode === 'edit' ? '已保存' : '发布成功'}}，正在返回…</view>
+  <view wx:if="{{status === 'success' && !stampVisible}}" class="status-line muted">{{mode === 'edit' ? '已保存' : '发布成功'}}，正在返回…</view>
   <view wx:if="{{error}}" class="paper state error">{{error}}</view>
 
   <!-- 发布成功提示：固定在页面顶部，避免遮挡首次点亮风物的盖章弹窗 -->
