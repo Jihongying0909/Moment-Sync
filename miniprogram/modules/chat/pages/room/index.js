@@ -317,7 +317,6 @@ Page({
       const history = [];
       let beforeId = '';
       let lastHasMore = false;
-      let reachedHistoryStart = false;
       do {
         const res = await http.request({
           path: beforeId ? `${path}&beforeId=${beforeId}` : path,
@@ -326,16 +325,9 @@ Page({
         if (requestId !== this.historyRequestId) return;
         history.push(...(res.items || []));
         lastHasMore = Boolean(res.hasMore);
-        if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) {
-          reachedHistoryStart = Boolean(previousHistoryId) && !lastHasMore;
-          break;
-        }
+        if (!previousHistoryId || !res.hasMore || !res.nextBeforeId) break;
         beforeId = String(res.nextBeforeId);
-        if (compareMessageIds(beforeId, previousHistoryId) <= 0) {
-          reachedHistoryStart = true;
-          break;
-        }
-      } while (true);
+      } while (compareMessageIds(beforeId, previousHistoryId) > 0);
 
       // 首次打开空会话后也要补齐下一次轮询前的多页消息。
       this.latestHistoryId = history.length ? String(history[0].id) : '0';
@@ -350,8 +342,8 @@ Page({
       const messages = [...messagesById.values()]
         .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
       const historyPatch = { messages };
-      if (!previousHistoryId) historyPatch.hasMoreHistory = lastHasMore;
-      else if (reachedHistoryStart) historyPatch.hasMoreHistory = false;
+      // 只有后端明确没有更早消息时才标记加载完；增量同步覆盖到已加载最小 ID 不代表没有更早历史。
+      if (!previousHistoryId || !lastHasMore) historyPatch.hasMoreHistory = lastHasMore;
       this.setData(historyPatch, () => {
         this.markAsRead();
         this.scrollToBottom();
@@ -391,7 +383,9 @@ Page({
       });
       if (requestId !== this.historyRequestId || this.hidden) return;
       const older = res.items || [];
-      const messagesById = new Map(messages.map(msg => [String(msg.id), msg]));
+      // 请求期间可能有新消息到达，按实时消息列表合并，避免旧快照覆盖掉新消息。
+      const currentMessages = this.data.messages || [];
+      const messagesById = new Map(currentMessages.map(msg => [String(msg.id), msg]));
       older.forEach(msg => messagesById.set(String(msg.id), this.decorateChatMessage(msg)));
       const merged = [...messagesById.values()]
         .sort((first, second) => compareMessageIds(String(first.id), String(second.id)));
