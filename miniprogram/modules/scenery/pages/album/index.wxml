@@ -176,12 +176,70 @@
       <button class="button primary mini-btn" bindtap="onOpenPostcardWorkshop">＋ 制作明信片</button>
     </view>
 
+    <view wx:if="{{myPostcards.length > 0}}" class="postcard-layout-bar">
+      <text class="postcard-layout-label">呈现形式</text>
+      <radio-group class="postcard-layout-radios" bindchange="onPostcardLayoutChange">
+        <label class="layout-radio {{postcardLayout === 'grid' ? 'checked' : ''}}">
+          <radio value="grid" checked="{{postcardLayout === 'grid'}}" color="#8c3b28" />网格
+        </label>
+        <label class="layout-radio {{postcardLayout === 'carousel' ? 'checked' : ''}}">
+          <radio value="carousel" checked="{{postcardLayout === 'carousel'}}" color="#8c3b28" />旋转
+        </label>
+      </radio-group>
+    </view>
+
     <view wx:if="{{myPostcards.length === 0}}" class="paper state">
       <view class="state-title">还没有制作过校园明信片</view>
       <view class="muted">挑一张深大实拍图，加上钢笔淡彩滤镜、复古红章和拾光寄语吧。</view>
       <button class="button primary state-btn" bindtap="onOpenPostcardWorkshop">前往明信片工坊</button>
     </view>
 
+    <!-- 旋转呈现：3D 渐变旋转木马，滑动切换时仅轻微偏转 -->
+    <view wx:elif="{{postcardLayout === 'carousel'}}" class="carousel-section">
+      <view
+        class="carousel-stage"
+        bindtouchstart="onCarouselTouchStart"
+        bindtouchmove="onCarouselTouchMove"
+        bindtouchend="onCarouselTouchEnd"
+        bindtouchcancel="onCarouselTouchCancel"
+      >
+        <view class="carousel-glow" style="background: {{carouselGlow}}"></view>
+        <view class="carousel-track" style="transform: translateX({{carouselDrag}}px);">
+          <view
+            wx:for="{{carouselCards}}"
+            wx:key="id"
+            class="carousel-card {{item.center ? 'is-center' : ''}}"
+            style="transform: {{item.transform}}; opacity: {{item.opacity}}; z-index: {{item.zIndex}}; filter: {{item.filter}};"
+            data-index="{{index}}"
+            bindtap="onCarouselCardTap"
+          >
+            <view class="paper postcard-item carousel-postcard">
+              <cloud-image
+                class="postcard-img carousel-img"
+                src="{{item.imageUrl}}"
+                mode="aspectFill"
+                data-url="{{item.imageUrl}}"
+                catchtap="onPreviewPostcard"
+              />
+              <view class="postcard-meta">
+                <view class="postcard-head">
+                  <view class="postcard-spot">{{item.spotName}}</view>
+                  <text wx:if="{{item.statusLabel}}" class="postcard-status {{item.statusClass}}">{{item.statusLabel}}</text>
+                </view>
+                <view wx:if="{{item.blessingText}}" class="muted postcard-blessing">{{item.blessingText}}</view>
+                <view class="postcard-foot">
+                  <text class="stamp-seal">{{item.stampLabel}}</text>
+                  <text wx:if="{{item.spotId}}" class="spot-jump" data-id="{{item.spotId}}" bindtap="onOpenSpotDetail">看风物墙 →</text>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view class="muted carousel-hint">{{carouselIndex + 1}} / {{myPostcards.length}} · 左右轻滑切换明信片</view>
+    </view>
+
+    <!-- 网格呈现：原两列明信片廊 -->
     <view wx:else class="postcard-grid">
       <view wx:for="{{myPostcards}}" wx:key="id" class="paper postcard-item">
         <cloud-image
