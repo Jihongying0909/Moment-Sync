@@ -513,3 +513,91 @@ test('postcard workshop keeps Canvas 2D offscreen and previews renderedTempPath 
   assert.match(wxml, /<canvas[^>]*id="postcardCanvas"[^>]*class="offscreen-canvas"/, 'Canvas 2D must use offscreen-canvas class');
   assert.match(wxss, /\.offscreen-canvas[\s\S]*left:\s*-9999px/, 'offscreen-canvas must be positioned off viewport');
 });
+
+test('album postcards keep grid by default and offer gentle 3D gradient carousel via radio switch', async () => {
+  const dir = path.join(__dirname, '../modules/scenery/pages/album');
+  const wxml = fs.readFileSync(path.join(dir, 'index.wxml'), 'utf8');
+  const wxss = fs.readFileSync(path.join(dir, 'index.wxss'), 'utf8');
+  assert.match(wxml, /<radio-group[^>]*bindchange="onPostcardLayoutChange"/);
+  assert.match(wxml, /value="grid"[^<]*网格/);
+  assert.match(wxml, /value="carousel"[^<]*旋转/);
+  assert.match(wxml, /class="postcard-grid"/, 'original grid presentation must be kept');
+  assert.match(wxml, /class="carousel-stage"/);
+  assert.doesNotMatch(wxml, /上一张|下一张|carousel-controls/, 'carousel must rely on swipe only, without prev/next buttons');
+  assert.match(wxss, /\.carousel-stage[\s\S]*perspective:/);
+  assert.doesNotMatch(/\.carousel-stage\s*\{[^}]*border:/.exec(wxss) || '', /border:/, 'carousel stage must not have an outer frame');
+  assert.match(wxss, /\.carousel-card[\s\S]*transform-style:\s*preserve-3d/);
+  assert.match(wxml, /margin-left:\s*\{\{item\.marginLeft\}\}rpx/, 'side cards must move their hit box with layout');
+  assert.doesNotMatch(wxml, /carousel-img[\s\S]*catchtap="onPreviewPostcard"/, 'carousel image tap must go through card handler');
+
+  let definition;
+  const postcards = ['文山湖', '至月岭', '杜鹃山', '荔湖'].map((name, index) => ({
+    id: String(index + 1), spotName: name, stampLabel: name, imageUrl: '/uploads/' + index + '.jpg'
+  }));
+  const previews = [];
+  const context = {
+    require: (id) => {
+      if (id.indexOf('app') !== -1) return {
+        getServices: () => ({ scenery: { listMyPostcards: async () => ({ items: postcards }) } })
+      };
+      if (id.indexOf('services/scenery') !== -1) return { CAMPUSES: [], CATEGORIES: [] };
+      if (id.indexOf('cloud-images') !== -1) return { preview: (args) => previews.push(args) };
+      return {};
+    },
+    Page: (def) => { definition = def; },
+    wx: { previewImage() {}, showToast() {} },
+    console, Promise, Math, Date, Object, Number, String, Array, JSON
+  };
+  vm.runInNewContext(fs.readFileSync(path.join(dir, 'index.js'), 'utf8'), context);
+  const page = Object.assign({}, definition);
+  page.data = JSON.parse(JSON.stringify(definition.data));
+  page.setData = (patch) => Object.assign(page.data, patch);
+  assert.equal(page.data.postcardLayout, 'grid');
+
+  await page.loadMyPostcards();
+  assert.equal(page.data.myPostcards.length, 4);
+  assert.equal(page.data.carouselCards.length, 4);
+
+  page.onPostcardLayoutChange({ detail: { value: 'carousel' } });
+  assert.equal(page.data.postcardLayout, 'carousel');
+  const cards = page.data.carouselCards;
+  assert.match(cards[0].transform, /rotateY\(0deg\)/);
+  assert.match(cards[0].transform, /scale\(1\.00\)/);
+  // 侧卡摆幅控制在 ±14° 内，避免滑动时大幅晃动
+  cards.forEach((card) => {
+    const deg = Math.abs(Number(/rotateY\((-?\d+)deg\)/.exec(card.transform)[1]));
+    assert.ok(deg <= 14, 'carousel rotation must stay gentle, got ' + deg);
+  });
+  assert.match(cards[1].transform, /rotateY\(-9deg\)/);
+  assert.doesNotMatch(cards[0].transform, /translateX\(/, 'horizontal placement must not rely on transform hit testing');
+  assert.equal(cards[0].marginLeft, -230);
+  assert.equal(cards[1].marginLeft, 100);
+  assert.equal(cards[2].marginLeft, 430);
+  assert.equal(cards[0].pointerEvents, 'auto');
+  assert.equal(cards[3].pointerEvents, 'none');
+  assert.ok(page.data.carouselGlow.indexOf('radial-gradient') === 0);
+
+  // 左滑切换下一张，并同步中心卡渐变光晕
+  const firstGlow = page.data.carouselGlow;
+  page.onCarouselTouchStart({ touches: [{ clientX: 200, clientY: 100 }] });
+  page.onCarouselTouchMove({ touches: [{ clientX: 100, clientY: 102 }] });
+  assert.ok(Math.abs(page.data.carouselDrag) <= 36, 'drag feedback must be capped');
+  page.onCarouselTouchEnd({ changedTouches: [{ clientX: 100, clientY: 102 }] });
+  assert.equal(page.data.carouselIndex, 1);
+  assert.equal(page.data.carouselDrag, 0);
+  assert.equal(page.data.carouselCards[1].center, true);
+  assert.equal(page.data.carouselGlow !== firstGlow || postcards[0].spotName === postcards[1].spotName, true);
+
+  // 点击侧卡居中，点击中心卡预览；滑动到边界不越界
+  page.onCarouselCardTap({ currentTarget: { dataset: { index: '3' } } });
+  assert.equal(page.data.carouselIndex, 3);
+  page.onCarouselTouchStart({ touches: [{ clientX: 200, clientY: 100 }] });
+  page.onCarouselTouchEnd({ changedTouches: [{ clientX: 100, clientY: 102 }] });
+  assert.equal(page.data.carouselIndex, 3);
+  page.onCarouselCardTap({ currentTarget: { dataset: { index: '3' } } });
+  assert.equal(previews.length, 1);
+  assert.equal(previews[0].current, postcards[3].imageUrl);
+
+  page.onPostcardLayoutChange({ detail: { value: 'grid' } });
+  assert.equal(page.data.postcardLayout, 'grid');
+});

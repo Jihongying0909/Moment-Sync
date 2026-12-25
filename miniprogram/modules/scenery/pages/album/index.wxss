@@ -375,3 +375,116 @@
   color: #506346;
 }
 .map-style-switch{display:flex;gap:12rpx;margin-bottom:18rpx}.map-style-switch button{font-size:24rpx;padding:8rpx 24rpx;margin:0;background:#fffdf6;color:#7f8c6e;border-radius:12rpx}.map-style-switch button.chosen{background:#dce7cf;color:#4c6239}
+
+/* 明信片呈现形式单选按钮框 */
+.postcard-layout-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+  padding: 14rpx 20rpx;
+  background: #fffdf6;
+  border: 2rpx solid #4d5146;
+  border-radius: 14rpx 8rpx 14rpx 8rpx;
+}
+.postcard-layout-label {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: #302d28;
+}
+.postcard-layout-radios {
+  display: flex;
+  gap: 12rpx;
+}
+.layout-radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 8rpx 18rpx;
+  border: 2rpx solid #4d5146;
+  border-radius: 999rpx;
+  background: #f7f3e8;
+  color: #506346;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+.layout-radio.checked {
+  background: #f2e4ad;
+  color: #302d28;
+  box-shadow: 2rpx 2rpx 0 #4d5146;
+}
+.layout-radio radio {
+  margin: 0;
+  padding: 0;
+}
+.layout-radio radio .wx-radio-input {
+  width: 30rpx;
+  height: 30rpx;
+  border: 2rpx solid #4d5146;
+  background: #fffdf6;
+}
+.layout-radio radio .wx-radio-input.wx-radio-input-checked {
+  border-color: #8c3b28;
+  background: #8c3b28;
+}
+
+/* 3D 渐变旋转木马：小幅摆动，保留手账纸感 */
+.carousel-section {
+  margin-bottom: 20rpx;
+}
+.carousel-stage {
+  position: relative;
+  height: 660rpx;
+  overflow: hidden;
+  perspective: 1400rpx;
+  perspective-origin: 50% 45%;
+}
+.carousel-glow {
+  position: absolute;
+  left: -12%;
+  top: -12%;
+  width: 124%;
+  height: 124%;
+  filter: blur(44rpx);
+  opacity: 0.72;
+  pointer-events: none;
+  animation: carousel-glow-drift 12s ease-in-out infinite alternate;
+}
+@keyframes carousel-glow-drift {
+  0% { transform: translate3d(-18rpx, -10rpx, 0) scale(1); }
+  100% { transform: translate3d(18rpx, 14rpx, 0) scale(1.06); }
+}
+.carousel-track {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 0.18s ease-out;
+}
+.carousel-card {
+  position: absolute;
+  left: 50%;
+  top: 44rpx;
+  width: 460rpx;
+  margin-left: -230rpx;
+  transform-style: preserve-3d;
+  transition: margin-left 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.34s ease, filter 0.34s ease;
+}
+.carousel-postcard {
+  width: 100%;
+  box-sizing: border-box;
+  border: 2rpx solid #4d5146;
+  border-radius: 18rpx;
+  box-shadow: 0 12rpx 26rpx rgba(48, 45, 40, 0.16);
+}
+.carousel-card.is-center .carousel-postcard {
+  box-shadow: 0 20rpx 44rpx rgba(48, 45, 40, 0.28);
+}
+.carousel-img {
+  height: 430rpx;
+}
+.carousel-hint {
+  margin-top: 4rpx;
+  text-align: center;
+  font-size: 21rpx;
+}

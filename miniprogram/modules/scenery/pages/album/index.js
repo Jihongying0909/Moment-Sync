@@ -3,6 +3,70 @@ const sceneryModel = require('../../../../services/scenery');
 
 const MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
+// 3D 渐变旋转木马参数：相较默认 28° 主动收小摆幅，滑动切换时明信片只轻微偏转。
+const CAROUSEL = {
+  stepRpx: 330,
+  maxRotationDeg: 9,
+  clampRotationDeg: 14,
+  depthRpx: 44,
+  scaleStep: 0.05,
+  minScale: 0.9,
+  visibleOffset: 2,
+  dragMaxPx: 36,
+  dragFactor: 0.18,
+  swipeThresholdPx: 40
+};
+const GLOW_PALETTES = [
+  { from: '#f2d7a0', to: '#f7e9cc' },
+  { from: '#d7e4c5', to: '#eef2e2' },
+  { from: '#f3cdc4', to: '#fae7df' },
+  { from: '#cadde8', to: '#e7f0f5' },
+  { from: '#e3d5ec', to: '#f3eaf8' }
+];
+
+function glowPaletteFor(postcard) {
+  const key = String((postcard && (postcard.spotName || postcard.stampLabel || postcard.id)) || '');
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return GLOW_PALETTES[hash % GLOW_PALETTES.length];
+}
+
+function buildCarouselCards(postcards, activeIndex) {
+  const list = Array.isArray(postcards) ? postcards : [];
+  const center = Math.max(0, Math.min(Number(activeIndex) || 0, list.length - 1));
+  return list.map((card, index) => {
+    const offset = index - center;
+    const abs = Math.abs(offset);
+    const visible = abs <= CAROUSEL.visibleOffset;
+    const rotation = Math.max(-CAROUSEL.clampRotationDeg,
+      Math.min(CAROUSEL.clampRotationDeg, -offset * CAROUSEL.maxRotationDeg));
+    const scale = Math.max(CAROUSEL.minScale, 1 - abs * CAROUSEL.scaleStep);
+    const translateX = offset * CAROUSEL.stepRpx;
+    const translateZ = -abs * CAROUSEL.depthRpx;
+    const opacity = !visible ? 0 : (abs === 2 ? 0.42 : (abs === 1 ? 0.78 : 1));
+    return Object.assign({}, card, {
+      center: offset === 0,
+      offset,
+      // 水平位移走布局，避免微信里 transform 只改画面、点击区域仍叠在中间。
+      marginLeft: -230 + translateX,
+      transform: 'translateZ(' + translateZ + 'rpx) rotateY('
+        + rotation + 'deg) scale(' + scale.toFixed(2) + ')',
+      opacity,
+      zIndex: visible ? 20 - abs : 0,
+      filter: abs >= 2 ? 'blur(2px)' : 'none',
+      pointerEvents: visible ? 'auto' : 'none'
+    });
+  });
+}
+
+function glowStyleFor(postcard) {
+  const palette = glowPaletteFor(postcard);
+  return 'radial-gradient(circle at 50% 48%, ' + palette.from + ' 0%, '
+    + palette.to + ' 50%, rgba(247, 243, 232, 0) 78%)';
+}
+
 Page({
   data: {
     mapStyle: '3d', map3dAvailable: true,
@@ -23,6 +87,11 @@ Page({
     selectedSpot: null,
     myPostcards: [],
     postcardsLoaded: false,
+    postcardLayout: 'grid', // grid | carousel，默认保留原网格呈现
+    carouselIndex: 0,
+    carouselCards: [],
+    carouselGlow: '',
+    carouselDrag: 0,
     loading: false,
     error: ''
   },
@@ -146,10 +215,15 @@ Page({
     this.setData({ loading: true, error: '' });
     return scenery.listMyPostcards({ page: 1, size: 30 })
       .then((res) => {
+        const items = Array.isArray(res.items) ? res.items : [];
+        const carouselIndex = Math.min(this.data.carouselIndex, Math.max(0, items.length - 1));
         this.setData({
-          myPostcards: res.items,
-          postcardsLoaded: true
+          myPostcards: items,
+          postcardsLoaded: true,
+          carouselIndex,
+          carouselDrag: 0
         });
+        this.updateCarousel();
       })
       .catch((err) => {
         this.setData({ error: (err && err.message) || '加载我的明信片失败，请稍后重试' });
@@ -189,9 +263,85 @@ Page({
 
   onPreviewPostcard(event) {
     const url = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.url;
+    this.previewPostcardAt(url);
+  },
+
+  previewPostcardAt(url) {
     if (!url || typeof wx === 'undefined' || !wx.previewImage) return;
     const urls = this.data.myPostcards.map((p) => p.imageUrl).filter(Boolean);
     require('../../../../services/cloud-images').preview({ current: url, urls: urls.length ? urls : [url] });
+  },
+
+  // 明信片呈现方式：网格（原样保留） / 旋转（3D 渐变旋转木马）
+  onPostcardLayoutChange(event) {
+    const value = event && event.detail && event.detail.value;
+    if (value !== 'grid' && value !== 'carousel') return;
+    if (value === this.data.postcardLayout) return;
+    this.setData({ postcardLayout: value, carouselDrag: 0 });
+    if (value === 'carousel') this.updateCarousel();
+  },
+
+  updateCarousel() {
+    const cards = buildCarouselCards(this.data.myPostcards, this.data.carouselIndex);
+    const center = cards[this.data.carouselIndex] || cards[0] || null;
+    this.setData({
+      carouselCards: cards,
+      carouselGlow: center ? glowStyleFor(center) : ''
+    });
+  },
+
+  setCarouselIndex(index) {
+    const max = Math.max(0, this.data.myPostcards.length - 1);
+    const next = Math.max(0, Math.min(max, Number(index) || 0));
+    if (next === this.data.carouselIndex) return;
+    this.setData({ carouselIndex: next });
+    this.updateCarousel();
+  },
+
+  onCarouselCardTap(event) {
+    const index = Number(event.currentTarget.dataset.index);
+    if (index !== this.data.carouselIndex) {
+      this.setCarouselIndex(index);
+      return;
+    }
+    const card = this.data.myPostcards[index];
+    if (card) this.previewPostcardAt(card.imageUrl);
+  },
+
+  onCarouselTouchStart(event) {
+    const touch = event.touches && event.touches[0];
+    if (!touch) return;
+    this._carouselTouch = { x: touch.clientX, y: touch.clientY };
+  },
+
+  onCarouselTouchMove(event) {
+    const start = this._carouselTouch;
+    const touch = event.touches && event.touches[0];
+    if (!start || !touch) return;
+    const dx = touch.clientX - start.x;
+    const dy = touch.clientY - start.y;
+    if (Math.abs(dx) <= Math.abs(dy)) return;
+    const drag = Math.max(-CAROUSEL.dragMaxPx, Math.min(CAROUSEL.dragMaxPx, dx * CAROUSEL.dragFactor));
+    if (Math.abs(drag - this.data.carouselDrag) > 0.5) this.setData({ carouselDrag: drag });
+  },
+
+  onCarouselTouchEnd(event) {
+    const start = this._carouselTouch;
+    this._carouselTouch = null;
+    const touch = event.changedTouches && event.changedTouches[0];
+    if (start && touch) {
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= CAROUSEL.swipeThresholdPx) {
+        this.setCarouselIndex(this.data.carouselIndex + (dx < 0 ? 1 : -1));
+      }
+    }
+    if (this.data.carouselDrag !== 0) this.setData({ carouselDrag: 0 });
+  },
+
+  onCarouselTouchCancel() {
+    this._carouselTouch = null;
+    if (this.data.carouselDrag !== 0) this.setData({ carouselDrag: 0 });
   },
 
   onAskSeasonAgent() {
