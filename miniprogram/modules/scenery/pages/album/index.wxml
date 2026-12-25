@@ -209,7 +209,7 @@
             wx:for="{{carouselCards}}"
             wx:key="id"
             class="carousel-card {{item.center ? 'is-center' : ''}}"
-            style="transform: {{item.transform}}; opacity: {{item.opacity}}; z-index: {{item.zIndex}}; filter: {{item.filter}};"
+            style="margin-left: {{item.marginLeft}}rpx; transform: {{item.transform}}; opacity: {{item.opacity}}; z-index: {{item.zIndex}}; filter: {{item.filter}}; pointer-events: {{item.pointerEvents}};"
             data-index="{{index}}"
             bindtap="onCarouselCardTap"
           >
@@ -218,8 +218,6 @@
                 class="postcard-img carousel-img"
                 src="{{item.imageUrl}}"
                 mode="aspectFill"
-                data-url="{{item.imageUrl}}"
-                catchtap="onPreviewPostcard"
               />
               <view class="postcard-meta">
                 <view class="postcard-head">
@@ -229,7 +227,7 @@
                 <view wx:if="{{item.blessingText}}" class="muted postcard-blessing">{{item.blessingText}}</view>
                 <view class="postcard-foot">
                   <text class="stamp-seal">{{item.stampLabel}}</text>
-                  <text wx:if="{{item.spotId}}" class="spot-jump" data-id="{{item.spotId}}" bindtap="onOpenSpotDetail">看风物墙 →</text>
+                  <text wx:if="{{item.spotId}}" class="spot-jump" data-id="{{item.spotId}}" catchtap="onOpenSpotDetail">看风物墙 →</text>
                 </view>
               </view>
             </view>

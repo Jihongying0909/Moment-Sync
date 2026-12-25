@@ -527,6 +527,8 @@ test('album postcards keep grid by default and offer gentle 3D gradient carousel
   assert.match(wxss, /\.carousel-stage[\s\S]*perspective:/);
   assert.doesNotMatch(/\.carousel-stage\s*\{[^}]*border:/.exec(wxss) || '', /border:/, 'carousel stage must not have an outer frame');
   assert.match(wxss, /\.carousel-card[\s\S]*transform-style:\s*preserve-3d/);
+  assert.match(wxml, /margin-left:\s*\{\{item\.marginLeft\}\}rpx/, 'side cards must move their hit box with layout');
+  assert.doesNotMatch(wxml, /carousel-img[\s\S]*catchtap="onPreviewPostcard"/, 'carousel image tap must go through card handler');
 
   let definition;
   const postcards = ['文山湖', '至月岭', '杜鹃山', '荔湖'].map((name, index) => ({
@@ -567,6 +569,12 @@ test('album postcards keep grid by default and offer gentle 3D gradient carousel
     assert.ok(deg <= 14, 'carousel rotation must stay gentle, got ' + deg);
   });
   assert.match(cards[1].transform, /rotateY\(-9deg\)/);
+  assert.doesNotMatch(cards[0].transform, /translateX\(/, 'horizontal placement must not rely on transform hit testing');
+  assert.equal(cards[0].marginLeft, -230);
+  assert.equal(cards[1].marginLeft, 100);
+  assert.equal(cards[2].marginLeft, 430);
+  assert.equal(cards[0].pointerEvents, 'auto');
+  assert.equal(cards[3].pointerEvents, 'none');
   assert.ok(page.data.carouselGlow.indexOf('radial-gradient') === 0);
 
   // 左滑切换下一张，并同步中心卡渐变光晕

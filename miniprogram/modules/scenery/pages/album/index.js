@@ -49,11 +49,14 @@ function buildCarouselCards(postcards, activeIndex) {
     return Object.assign({}, card, {
       center: offset === 0,
       offset,
-      transform: 'translateX(' + translateX + 'rpx) translateZ(' + translateZ + 'rpx) rotateY('
+      // 水平位移走布局，避免微信里 transform 只改画面、点击区域仍叠在中间。
+      marginLeft: -230 + translateX,
+      transform: 'translateZ(' + translateZ + 'rpx) rotateY('
         + rotation + 'deg) scale(' + scale.toFixed(2) + ')',
       opacity,
       zIndex: visible ? 20 - abs : 0,
-      filter: abs >= 2 ? 'blur(2px)' : 'none'
+      filter: abs >= 2 ? 'blur(2px)' : 'none',
+      pointerEvents: visible ? 'auto' : 'none'
     });
   });
 }
