@@ -254,7 +254,7 @@ test('好友页：申请列表显示申请者昵称，好友列表可解除与�
       request: async (options) => {
         calls.push({ path: options.path, method: options.method });
         if (options.path.startsWith('/friends/requests')) {
-          return { items: [{ id: '12', senderId: '2', message: '一起学习吧' }] };
+          return { items: [{ id: '12', senderId: '2', senderName:'小光', message: '一起学习吧' }] };
         }
         if (options.path === '/users/2/profile') return { nickname: '小光' };
         if (options.path === '/friends?page=1&pageSize=50') return { items: [{ id: '3', nickname: '小频' }] };
@@ -268,6 +268,7 @@ test('好友页：申请列表显示申请者昵称，好友列表可解除与�
   page.setData({ activeTab: 'requests' });
   await page.loadData();
   assert.equal(page.data.requestsList[0].senderName, '小光');
+  assert.equal(calls.some(c=>c.path==='/users/2/profile'),false);
 
   page.setData({ activeTab: 'friends' });
   await page.loadData();
@@ -283,7 +284,7 @@ test('好友页粉丝：已关注仅显示状态，取关只在关注页', async
       request: async (options) => {
         calls.push({ path: options.path, method: options.method });
         if (options.path === '/users/4/followers?page=1&pageSize=50') {
-          return { items: [{ id: '3', nickname: '小频' }, { id: '5', nickname: '小明' }], total: 2 };
+          return { items: [{ id: '3', nickname: '小频', followed:true }, { id: '5', nickname: '小明', followed:false }], total: 2 };
         }
         if (options.path.startsWith('/users/4/following?')) {
           return { items: [{ id: '3', nickname: '小频' }], total: 1 };
@@ -299,7 +300,7 @@ test('好友页粉丝：已关注仅显示状态，取关只在关注页', async
   await page.loadData();
   assert.equal(page.data.followersList[0].followed, true);
   assert.equal(page.data.followersList[1].followed, false);
-  assert.ok(calls.some((c) => c.path === '/users/4/following?page=1&pageSize=50'));
+  assert.ok(!calls.some((c) => c.path.startsWith('/users/4/following?')));
 
   // 粉丝页点「已关注」不应触发取关
   await page.toggleFollow({ currentTarget: { dataset: { id: '3', followed: true, source: 'followers' } } });
@@ -315,3 +316,56 @@ test('好友页粉丝：已关注仅显示状态，取关只在关注页', async
   await page.toggleFollow({ currentTarget: { dataset: { id: '3', followed: true } } });
   assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === '/users/3/follow'));
 });
+
+test('两个通知入口加载第二页去重，点击单条刷新已读状态',async()=>{
+  for(const path of ['pages/notifications/index.js','modules/chat/pages/inbox/index.js']){
+    const read=[]
+    const services={auth:{isAuthenticated:()=>true},http:{request:async({path})=>{
+      const ids=path.includes('page=2')?['1','2']:['1']
+      return {items:ids.map(id=>({id,isRead:false})),total:21}
+    }},unread:{markNotificationRead:async id=>read.push(id)}}
+    const p=loadPage(path,services)
+    if(p.loadActiveList){
+      p.data.activeTab='notifications'
+      await p.loadActiveList()
+      await p.loadMoreNotifications()
+    }else{
+      await p.loadNotifications()
+      await p.loadMore()
+    }
+    assert.equal(p.data.notifications.length,2)
+    p.onTapNotification({currentTarget:{dataset:{item:p.data.notifications[1]}}})
+    await new Promise(resolve=>setImmediate(resolve))
+    assert.deepEqual(read,['2'])
+    assert.equal(p.data.notifications[0].isRead,false)
+    assert.equal(p.data.notifications[1].isRead,true)
+  }
+})
+test('单条通知重复点击合并，退出账号后迟到的响应不改角标',async()=>{
+  const {createUnreadService}=require('../services/unread')
+  const tasks=[]
+  const unread=createUnreadService({auth:{isAuthenticated:()=>true},http:{request:({path})=>new Promise(resolve=>tasks.push({path,resolve}))}})
+  const one=unread.markNotificationRead('42')
+  assert.equal(one,unread.markNotificationRead('42'))
+  assert.equal(tasks[0].path,'/notifications/42/read')
+  tasks[0].resolve({unreadCount:2});await one
+  assert.equal(unread.getState().notificationUnread,2)
+  const two=unread.markNotificationRead('43')
+  unread.reset();tasks[1].resolve({unreadCount:1});await two
+  assert.equal(unread.getState().notificationUnread,0)
+})
+
+test('已读后迟到的轮询不会恢复旧红点',async()=>{
+  const {createUnreadService}=require('../services/unread')
+  let release
+  const unread=createUnreadService({auth:{isAuthenticated:()=>true},http:{request:async({path})=>{
+    if(path.endsWith('unread-count'))return new Promise(resolve=>release=resolve)
+    if(path.endsWith('/read'))return {unreadCount:0}
+    return {items:[],total:0}
+  }}})
+  const polling=unread.refresh()
+  await unread.markNotificationRead('71')
+  release({count:1})
+  await polling
+  assert.equal(unread.getState().notificationUnread,0)
+})

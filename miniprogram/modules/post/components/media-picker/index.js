@@ -2,6 +2,7 @@ var LIMITS = require('../../services/week2-model').LIMITS;
 
 Component({
   properties: {
+    imageOnly:{type:Boolean,value:false},
     // 第二周改为媒体数组：[{ path, type: 'IMAGE'|'VIDEO', url }]
     media: { type: Array, value: [] },
     // 兼容第一周单图调用方
@@ -62,7 +63,7 @@ Component({
       }
       choose({
         count: remain,
-        mediaType: ['image', 'video'],
+        mediaType: self.data.imageOnly ? ['image'] : ['image', 'video'],
         sourceType: ['album', 'camera'],
         sizeType: ['compressed'],
         success: function (res) {

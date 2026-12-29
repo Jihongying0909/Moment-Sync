@@ -28,7 +28,7 @@ public record PostResponse(
         boolean canEdit,
         boolean canDelete,
         String scenerySpotId,
-        String scenerySpotName) {
+        String scenerySpotName, long likeCount) {
     public record Tag(String id, String name) {}
 
     public record Media(String type, String url, int sortOrder) {}
@@ -73,6 +73,6 @@ public record PostResponse(
                 false,
                 false,
                 null,
-                null);
+                null, 0);
     }
 }

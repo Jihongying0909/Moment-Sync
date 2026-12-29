@@ -35,6 +35,7 @@ const NOTIFICATION_TITLES = {
 const NOTIFICATION_CATEGORIES = [
   { label: '全部', value: '' },
   { label: '互动', value: 'INTERACTION' },
+    { label: '评论', value: 'COMMENT' },
   { label: '社交', value: 'RELATION' },
   { label: '系统', value: 'SYSTEM' },
   { label: '胶囊', value: 'CAPSULE' }
@@ -104,6 +105,10 @@ function formatNotificationTitle(item) {
 }
 
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
   data: {
     activeTab: 'conversations',
     notificationCategory: '',
@@ -113,7 +118,8 @@ Page({
     wsLabel: '待连接',
     chatUnread: 0,
     notificationUnread: 0,
-    conversations: [],
+    conversations: [], visibleRooms: [], roomQuery:'', roomMode:'all',
+    filters:[{key:'all',label:'全部'},{key:'unread',label:'未读'},{key:'GROUP',label:'群聊'},{key:'DIRECT',label:'私聊'}],
     notifications: [],
     loading: false,
     error: ''
@@ -137,7 +143,7 @@ Page({
         }
       } else if (type === 'NOTIFICATION_UNREAD_COUNT') {
         if (this.data.activeTab === 'notifications') {
-          this.loadActiveList();
+          this.loadActiveList(true);
         }
       } else if (type === 'AUTH_OK') {
         this.loadAll();
@@ -158,10 +164,12 @@ Page({
   },
 
   onHide() {
+    this._groupVersion=(this._groupVersion||0)+1;
     this._visible = false;
   },
 
   onUnload() {
+    this._groupVersion=(this._groupVersion||0)+1;
     this._visible = false;
     if (this._unsubWs) this._unsubWs();
     if (this._unsubWsMsg) this._unsubWsMsg();
@@ -174,6 +182,11 @@ Page({
     this._visible = true;
     const { auth, ws, unread } = getServices();
     const authenticated = auth.isAuthenticated();
+    const account=authenticated && auth.getUser && (auth.getUser()||{}).id;
+    if(this.account!==account){
+      this.account=account;
+      this.setData({conversations:[],visibleRooms:[],roomQuery:'',roomMode:'all',notifications:[]});
+    }
     this.setData({ authenticated });
     if (ws) {
       const status = ws.getStatus();
@@ -227,28 +240,42 @@ Page({
     }
   },
 
-  loadActiveList(background = false) {
+  loadMoreNotifications() {
+    if(this.data.loading || this.data.loadingMore || !this.data.moreNotifications)return;
+    return this.loadActiveList(false,true);
+  },
+  loadActiveList(background = false, append = false) {
+    if(background && this.data.loadingMore)return;
+    const page = append ? this.notificationPage+1 : 1;
     const { auth, http } = getServices();
     if (!auth.isAuthenticated()) return Promise.resolve();
 
     const request = {};
     this._listRequest = request;
     if (background) this._pollingList = true;
-    else this.setData({ loading: true, error: '' });
+    else this.setData({ loading: !append, loadingMore:append, error: '' });
     const reqPath = this.data.activeTab === 'notifications'
       ? (this.data.notificationCategory
-        ? `/notifications?page=1&pageSize=20&category=${this.data.notificationCategory}`
-        : '/notifications?page=1&pageSize=20')
+        ? `/notifications?page=${page}&pageSize=20&category=${this.data.notificationCategory}`
+        : `/notifications?page=${page}&pageSize=20`)
       : '/chats/conversations';
 
     return http.request({ path: reqPath, method: 'GET', authRequired: true })
-      .then((res) => {
+      .then(async (res) => {
+        if(reqPath==='/chats/conversations' && res && res.total){
+          const rows=normalizeList(res).slice();
+          for(let page=2;rows.length && rows.length<res.total && request===this._listRequest;page++){
+            const batch=normalizeList(await http.request({path:reqPath+'?page='+page+'&pageSize=20',method:'GET',authRequired:true}));
+            if(!batch.length)break;
+            rows.push(...batch);
+          }
+          res=Array.from(new Map(rows.map(r=>[String(r.id),r])).values());
+        }
         if (request !== this._listRequest || (background && !this._visible)) return;
         if (background && this.data.error) this.setData({ error: '' });
         const list = normalizeList(res);
         if (this.data.activeTab === 'notifications') {
-          this.setData({
-            notifications: list.map((item) => ({
+          const incoming = list.map((item) => ({
               id: String(item.id || ''),
               title: formatNotificationTitle(item),
               content: String(item.content || ''),
@@ -257,8 +284,14 @@ Page({
               type: String(item.type || ''),
               targetType: String(item.targetType || item.target_type || ''),
               targetId: String(item.targetId || item.target_id || '')
-            }))
-          });
+            }));
+          const preserve = background && this.notificationPage>1;
+          const merged = new Map();
+          const rows=append ? this.data.notifications.concat(incoming)
+            : preserve ? incoming.concat(this.data.notifications) : incoming;
+          for(const row of rows)if(!merged.has(row.id))merged.set(row.id,row);
+          if(!preserve)this.notificationPage=page;
+          this.setData({notifications:Array.from(merged.values()),moreNotifications:this.notificationPage*20<res.total});
         } else {
           this.setData({
             conversations: list.map((item) => ({
@@ -268,21 +301,28 @@ Page({
               name: String(item.name || ''),
               ownerId: String(item.ownerId || ''),
               peerName: item.peer && item.peer.nickname ? String(item.peer.nickname) : '',
+              faces: item.type==='GROUP' && this._groupCache && this._groupCache.get(String(item.id))?.faces || [],
               peerAvatar: item.peer && item.peer.avatarUrl ? String(item.peer.avatarUrl) : '',
               lastMessage: formatLastMessage(item),
+              initial:formatConversationTitle(item).slice(0,1),
+              time:String(item.lastMessageAt||'').slice(5,16),
               unreadCount: Number(item.unreadCount ?? item.unread_count ?? 0)
             }))
           });
+          this.filterRooms();
+          this.loadGroupFaces(http);
         }
       })
       .catch((err) => {
-        if (request === this._listRequest && !background) {
+        if (request === this._listRequest && append) {
+          wx.showToast({title:"加载失败，请重试",icon:"none"});
+        } else if (request === this._listRequest && !background) {
           this.setData({ error: (err && err.message) || '消息接口暂未就绪，请稍后重试' });
         }
       })
       .finally(() => {
         if (background) this._pollingList = false;
-        else if (request === this._listRequest) this.setData({ loading: false });
+        else if (request === this._listRequest) this.setData({ loading: false, loadingMore:false });
       });
   },
 
@@ -297,8 +337,9 @@ Page({
 
   onMarkAllRead() {
     const { unread } = getServices();
-    if (!unread) return;
-    unread.markAllNotificationsRead()
+    if (!unread || this._marking) return;
+    this._marking = true;
+    return unread.markAllNotificationsRead()
       .then(() => {
         if (typeof wx !== 'undefined' && wx.showToast) {
           wx.showToast({ title: '已全部标为已读', icon: 'none' });
@@ -309,7 +350,7 @@ Page({
         if (typeof wx !== 'undefined' && wx.showToast) {
           wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
         }
-      });
+      }).finally(()=>{this._marking=false;});
   },
 
   onGoLogin() {
@@ -320,8 +361,15 @@ Page({
 
   onTapNotification(event) {
     const item = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.item;
+    const { unread } = getServices();
+    if (item && !item.isRead && unread && unread.markNotificationRead) {
+      unread.markNotificationRead(item.id).then(()=>{
+        this.setData({notifications:this.data.notifications.map(n=>n.id===item.id?{...n,isRead:true}:n)});
+      }).catch(()=>wx.showToast({title:'已读状态未同步，请重试',icon:'none'}));
+    }
     if (!item || !item.targetType || !item.targetId) return;
     const { router } = getServices();
+    if (item.targetType === 'SCENERY_SPOT') return router.openScenerySpot(item.targetId);
     if (item.targetType === 'POST') {
       return router.openDetail(item.targetId);
     }
@@ -354,6 +402,66 @@ Page({
 
   goGroupCreate() {
     return getServices().router.openGroupCreate();
+  },
+
+  moreActions(){
+    wx.showActionSheet({itemList:['查找同学 / 加好友','发起群聊','好友申请'],success:({tapIndex})=>{
+      if(tapIndex===0)this.findPeople();
+      if(tapIndex===1)this.goGroupCreate();
+      if(tapIndex===2)this.goFriendRequests();
+    }});
+  },
+  findPeople() {
+    wx.navigateTo({url:'/pages/friends/index?tab=friends&q='+encodeURIComponent(this.data.roomQuery.trim())});
+  },
+  searchRooms(e){this.setData({roomQuery:e.detail.value});this.filterRooms();},
+  pickMode(e){this.setData({roomMode:e.currentTarget.dataset.mode});this.filterRooms();},
+  getPins(){
+    try {const value=wx.getStorageSync('chat.pins.'+this.account);return Array.isArray(value)?value:[];}catch(_){return [];}
+  },
+  togglePin(e){
+    if(!this.account)return;
+    const id=e.currentTarget.dataset.id,pins=this.getPins();
+    try{
+      wx.setStorageSync('chat.pins.'+this.account,pins.includes(id)?pins.filter(x=>x!==id):pins.concat(id));
+      this.filterRooms();
+    }catch(_){wx.showToast({title:'置顶未保存',icon:'none'});}
+  },
+  storedDraft(id){
+    if(!this.account)return '';
+    try{const value=wx.getStorageSync('draft.'+this.account+':'+id);return typeof value==='string'?value:'';}catch(_){return '';}
+  },
+  async loadGroupFaces(http){
+    const version=this._groupVersion=(this._groupVersion||0)+1;
+    const cache=this._groupCache || (this._groupCache=new Map());
+    const queue=this.data.conversations.filter(r=>r.type==='GROUP' && r.id &&
+      (!cache.has(r.id)||Date.now()-cache.get(r.id).time>60000));
+    const next=async()=>{
+      while(queue.length && version===this._groupVersion){
+        const room=queue.shift();
+        try {
+          const data=await http.request({path:'/chats/conversations/'+room.id+'/members',method:'GET',authRequired:true});
+          if(version!==this._groupVersion)return;
+          const faces=normalizeList(data.members||data).slice(0,9).map(row=>{
+            const person=row.user||row;
+            return {id:String(person.id||row.userId),photo:person.avatarUrl||'',initial:Array.from(person.nickname||'友')[0]};
+          });
+          cache.set(room.id,{faces,time:Date.now()});
+          this.setData({conversations:this.data.conversations.map(r=>r.id===room.id?{...r,faces}:r)});
+          this.filterRooms();
+        }catch(_){/* Member lookup must not block opening a chat. */}
+      }
+    };
+    await Promise.all([next(),next()]);
+  },
+  filterRooms(){
+    const pins=this.getPins(),mode=this.data.roomMode,q=this.data.roomQuery.trim().toLowerCase();
+    const drafts=this.account && typeof getApp==='function' && getApp().chatDrafts || {};
+    const visibleRooms=this.data.conversations.filter(r=>mode==='all'||(mode==='unread'?r.unreadCount>0:r.type===mode))
+      .map(r=>({...r,pinned:pins.includes(r.id),draft:drafts[this.account+':'+r.id]||this.storedDraft(r.id)}))
+      .filter(r=>[r.title,r.lastMessage,r.draft].some(s=>s.toLowerCase().includes(q)))
+      .sort((a,b)=>Number(b.pinned)-Number(a.pinned));
+    this.setData({visibleRooms});
   },
 
   goFriendRequests() {

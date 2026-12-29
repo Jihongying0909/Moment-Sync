@@ -488,3 +488,21 @@
   text-align: center;
   font-size: 21rpx;
 }
+
+.visit-panel{margin:20rpx 0}.visit-choices{display:flex;gap:12rpx;margin-bottom:16rpx}.visit-choices text{flex:1;text-align:center;padding:14rpx 0;border-radius:30rpx;background:#fffdf6;font-size:26rpx;color:#58664e}.visit-choices .chosen{background:#dce7cf;color:#32432b;font-weight:bold}.visit-scroll{white-space:nowrap;width:100%}.visit-chip{display:inline-block;margin-right:14rpx;padding:14rpx 22rpx;border-radius:12rpx;border:2rpx dashed #ba735e;background:#fffaf0;font-size:26rpx}.visit-chip text{font-size:22rpx;color:#914833}
+
+@keyframes seal-in{0%{opacity:0;transform:scale(1.32) rotate(-12deg)}65%{opacity:1;transform:scale(.93) rotate(3deg)}100%{opacity:1}}
+@keyframes sun-ring{0%{box-shadow:0 0 0 0 rgba(205,142,59,.52)}100%{box-shadow:0 0 0 9px rgba(205,142,59,0)}}
+
+.progress-fill{transition:width .65s ease}
+ .stamp-seal,.spot-card:nth-child(-n+6) .spot-stamp-circle.lit{animation:seal-in .4s ease-out}
+ .pin-selected .pin-season-dot{animation:sun-ring 1.8s ease-out 3}
+ .spot-card:active{transform:scale(.98)}
+ .spot-card{transition:transform .16s}
+@media (prefers-reduced-motion: reduce){.progress-fill,.stamp-seal,.spot-card:nth-child(-n+6) .spot-stamp-circle.lit,.pin-selected .pin-season-dot,.spot-card:active,.spot-card{animation:none;transition:none}}
+
+.passport,.seal-page{padding:22rpx;background:#fff9e8;border:2rpx dashed #c9b88b;border-radius:22rpx;margin:14rpx 0;color:#465836;font-size:26rpx}
+.seal-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16rpx;margin-bottom:24rpx}
+.seal{padding:22rpx 0;text-align:center;border:2rpx dashed #adba9a;border-radius:32rpx;font-size:26rpx}
+.seal view{font-size:19rpx}.seal.inked{border:6rpx double #bc684e;color:#a14c37;transform:rotate(-5deg);border-radius:50%}
+.route-stop{padding:16rpx;border-bottom:1px dashed #dfd0b8}.map-style-switch{flex-wrap:wrap}

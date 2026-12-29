@@ -34,7 +34,7 @@ test('退出后才完成的云连接立即关闭', async () => {
   done({socketTask:{close(){closed=true}}}); await Promise.resolve();
   assert.equal(closed,true);assert.equal(ws.getStatus().state,'closed');
 });
-test('22 张校园图均解析到联调项目内的真实文件',t=>{
+test('34 张校园图均解析到联调项目内的真实文件',t=>{
  const fs=require('node:fs');
  const path=require('node:path');
  const root=path.resolve(__dirname,'../..');
@@ -49,7 +49,7 @@ test('22 张校园图均解析到联调项目内的真实文件',t=>{
  assert.equal(env.wsBaseUrl,'/ws/chat');
  const scenery=require('../services/scenery');
  const images=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^(map-|szu-)/.test(n));
- assert.equal(images.length,22);
+ assert.equal(images.length,34);
  for(const file of images) {
   const url=scenery.resolveAssetUrl('/uploads/scenery/'+file,'/api');
   assert.ok(url.startsWith('/modules/scenery/maps/')||url.startsWith('/assets/scenery/'));

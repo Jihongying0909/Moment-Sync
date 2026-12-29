@@ -23,14 +23,16 @@
     <view class="muted">先到「我的 → 我的好友」通过好友申请，再来拉群聊。</view>
   </view>
   <view wx:else class="msg-list">
+    <input class="member-filter" maxlength="64" value="{{filterText}}" placeholder="搜好友昵称或拾光号" bindinput="filterFriends"/>
     <view
       wx:for="{{friends}}"
+      hidden="{{item.hidden}}"
       wx:key="id"
       class="paper friend-card {{item.selected ? 'selected' : ''}}"
       data-id="{{item.id}}"
       bindtap="toggleFriend"
     >
-      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
+      <cloud-image catchtap="openPerson" data-person="{{item.id}}" class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <text class="friend-name">{{item.nickname}}</text>
       <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
     </view>

@@ -10,37 +10,22 @@ function normalizeList(payload) {
   return [];
 }
 
-// 粉絲列表接口只回 id/nickname/avatarUrl，不含「我是否已回關」；
-// 改由「我的關注列表」建立 ID 集合來判斷按鈕狀態。
-async function loadFollowingIdSet(http, myId) {
-  const ids = new Set();
-  if (!myId) return ids;
-  const pageSize = 50;
-  for (let page = 1; page <= 100; page += 1) {
-    const res = await http.request({
-      path: `/users/${myId}/following?page=${page}&pageSize=${pageSize}`,
-      method: 'GET'
-    });
-    const items = normalizeList(res);
-    items.forEach((u) => ids.add(String(u.id || u.userId || '')));
-    const total = Number(res && res.total);
-    if (!items.length || !Number.isFinite(total) || ids.size >= total) break;
-  }
-  return ids;
-}
-
 Page({
   data: {
-    activeTab: 'friends',
+    activeTab: 'friends', keyword:'', results:[], searched:false, searching:false, searchError:'', more:false,
     friendsList: [],
     requestsList: [],
     followingList: [],
     followersList: [],
-    loading: false,
+    busy:{}, loading: false,
     error: ''
   },
 
   onLoad(options) {
+    if(options && options.q){
+      try {this.initialQuery=decodeURIComponent(options.q).slice(0,64);}
+      catch(_){this.initialQuery=String(options.q).slice(0,64);}
+    }
     const tab = (options && options.tab) || '';
     if (['friends', 'requests', 'following', 'followers'].includes(tab)) {
       this.setData({ activeTab: tab });
@@ -48,135 +33,223 @@ Page({
   },
 
   onShow() {
-    this.loadData();
+    const account = String((getServices().auth.getUser() || {}).id || '');
+    if (this.account !== account) {
+      this.account = account;
+      this.setData({searched:false});
+      this.clearSearch();
+      this.setData({friendsList:[], requestsList:[], followingList:[], followersList:[], hasNext:false});
+    }
+    if(this.initialQuery){
+      this.setData({keyword:this.initialQuery});
+      this.initialQuery='';
+      return this.searchPeople();
+    }
+    const visited = this.visited;
+    this.visited = null;
+    if (!this.data.searched) this.loadData();
+    else if (visited && visited.account === account) this.refreshPerson(visited.id);
   },
 
+  async refreshPerson(id) {
+    const version = this.searchVersion;
+    try {
+      const person = await getServices().http.request({path:'/users/'+id+'/profile',method:'GET'});
+      if (version !== this.searchVersion || typeof person.friend !== 'boolean') return;
+      this.setData({results:this.data.results.map(row=>String(row.id)===id
+        ? {...row,friend:person.friend,nickname:person.nickname || row.nickname,
+           avatarUrl:person.avatarUrl === undefined ? row.avatarUrl : person.avatarUrl}
+        : row)});
+    } catch (_) {
+      if (version === this.searchVersion) this.setData({searchError:'好友状态未更新，请重新搜索'});
+    }
+  },
+
+  changeKeyword(e) {
+    if (this.data.searched && !e.detail.value) this.loadData();
+    this.searchVersion=(this.searchVersion||0)+1;
+    this.setData({keyword:e.detail.value,results:[],searched:false,searching:false,more:false,searchError:''});
+  },
+  clearSearch(){this.changeKeyword({detail:{value:''}});},
+  async searchPeople(e) {
+    const keyword=this.data.keyword.trim();
+    if(!keyword || this.data.searching)return;
+    const append=!!(e && e.currentTarget && e.currentTarget.dataset.more);
+    const page=append?this.searchPage+1:1;
+    const version=this.searchVersion=(this.searchVersion||0)+1;
+    this.setData({searching:true,searchError:'',searched:true});
+    try {
+      const res=await getServices().http.request({path:'/users/search?keyword='+encodeURIComponent(keyword)+'&page='+page,method:'GET'});
+      if(version!==this.searchVersion)return;
+      this.searchPage=page;
+      this.setData({results:mergeRows(append?this.data.results:[],res.items),more:res.hasMore});
+    } catch(err){if(version===this.searchVersion)this.setData({searchError:err.message||'搜索失败，请重试'});}
+    finally{if(version===this.searchVersion)this.setData({searching:false});}
+  },
   switchTab(e) {
+    this.setData({searched:false});
+    this.clearSearch();
     this.setData({ activeTab: e.currentTarget.dataset.tab }, () => {
       this.loadData();
     });
   },
 
-  async loadData() {
-    this.setData({ loading: true, error: '' });
-    const { http, auth } = getServices();
-    const myId = String(((auth.getUser() || {}).id) || '');
-
+  loadMore(){return this.loadData(true);},
+  async loadData(append=false) {
+    const tab=this.data.activeTab;
+    if(append && (!this.data.hasNext || this.data.loadingMore))return;
+    const version=this.listVersion=(this.listVersion||0)+1;
+    const {http,auth}=getServices();
+    const myId=String((auth.getUser()||{}).id||'');
+    const page=append?this.listPage+1:1;
+    const paths={friends:'/friends?',requests:'/friends/requests?direction=incoming&status=PENDING&',
+      following:'/users/'+myId+'/following?',followers:'/users/'+myId+'/followers?'};
+    this.setData({loading:!append,loadingMore:append,error:''});
     try {
-      if (this.data.activeTab === 'friends') {
-        const res = await http.request({ path: '/friends?page=1&pageSize=50', method: 'GET' });
-        this.setData({ friendsList: normalizeList(res).map(toUser) });
-      } else if (this.data.activeTab === 'requests') {
-        const res = await http.request({ path: '/friends/requests?direction=incoming&status=PENDING', method: 'GET' });
-        const items = normalizeList(res);
-        const requestsList = await Promise.all(items.map(async (item) => {
-          const senderId = String(item.senderId || item.userId || '');
-          let nickname = '';
-          try {
-            const profile = await http.request({ path: `/users/${senderId}/profile`, method: 'GET' });
-            nickname = profile && profile.nickname ? String(profile.nickname) : '';
-          } catch (_) {}
-          return {
-            id: String(item.id || ''),
-            senderId,
-            senderName: nickname || `用户 ${senderId}`,
-            message: String(item.message || ''),
-            createdAt: String(item.createdAt || '')
-          };
-        }));
-        this.setData({ requestsList });
-      } else if (this.data.activeTab === 'following') {
-        const res = await http.request({ path: `/users/${myId}/following?page=1&pageSize=50`, method: 'GET' });
-        this.setData({ followingList: normalizeList(res).map((u) => Object.assign(toUser(u), { followed: true })) });
-      } else if (this.data.activeTab === 'followers') {
-        const res = await http.request({ path: `/users/${myId}/followers?page=1&pageSize=50`, method: 'GET' });
-        const followingIds = await loadFollowingIdSet(http, myId);
-        this.setData({
-          followersList: normalizeList(res).map((u) => Object.assign(toUser(u), {
-            followed: followingIds.has(String(u.id || u.userId || ''))
-          }))
-        });
+      const res=await http.request({path:paths[tab]+'page='+page+'&pageSize=50',method:'GET'});
+      if(version!==this.listVersion)return;
+      const items = normalizeList(res);
+      let legacy;
+      if (tab==='followers' && items.some(item=>typeof item.followed !== 'boolean')) {
+        if (!append || !this.legacyFollowing) {
+          const ids = new Set();
+          for (let n=1; ; n++) {
+            const data = await http.request({path:'/users/'+myId+'/following?page='+n+'&pageSize=50',method:'GET'});
+            if (version!==this.listVersion) return;
+            const batch = normalizeList(data);
+            const before = ids.size;
+            batch.forEach(item=>ids.add(toUser(item).id));
+            if (n*50>=data.total || (!data.hasMore && batch.length<50)) break;
+            if (ids.size===before) throw Error('关注列表加载异常，请重试');
+          }
+          this.legacyFollowing = ids;
+        }
+        legacy = this.legacyFollowing;
       }
-    } catch (err) {
-      this.setData({
-        friendsList: [],
-        requestsList: [],
-        followingList: [],
-        followersList: [],
-        error: (err && err.message) || '加载失败'
+      const rows=items.map(item=>{
+        if(tab==='requests')return {...item,senderName:item.senderName||'用户 '+item.senderId};
+        const person=toUser(item);
+        person.followed=tab==='following'||(typeof item.followed==='boolean'?item.followed:!!legacy && legacy.has(person.id));
+        return person;
       });
+      const key=tab+'List';
+      const list=mergeRows(append?this.data[key]:[],rows);
+      this.listPage=page;
+      this.setData({[key]:list,hasNext:rows.length>0 && (res.hasMore||page*50<res.total||false)});
+    } catch(err) {
+      if(version!==this.listVersion)return;
+      if(append)wx.showToast({title:'加载失败，请重试',icon:'none'});
+      else this.setData({error:err.message||'加载失败'});
     } finally {
-      this.setData({ loading: false });
+      if(version===this.listVersion)this.setData({loading:false,loadingMore:false});
     }
   },
 
+  lockRow(e) {
+    const id = e.currentTarget.dataset.id;
+    const key = this.data.activeTab + '_' + id;
+    if (!id || this.data.busy[key]) return;
+    this.setData({busy:{...this.data.busy, [key]:true}});
+    return key;
+  },
+  unlockRow(key) {
+    const busy = {...this.data.busy};
+    delete busy[key];
+    this.setData({busy});
+  },
+
   async handleRequest(e) {
-    const { id, action } = e.currentTarget.dataset;
-    const { http } = getServices();
+    const key = this.lockRow(e);
+    if (!key) return;
     try {
-      await http.request({ path: `/friends/requests/${id}`, method: 'PATCH', data: { action } });
-      wx.showToast({ title: action === 'ACCEPT' ? '已通过' : '已拒绝', icon: 'success' });
-      this.loadData();
-    } catch (err) {
-      wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+      const { id, action } = e.currentTarget.dataset;
+      const { http } = getServices();
+      try {
+        await http.request({ path: `/friends/requests/${id}`, method: 'PATCH', data: { action } });
+        wx.showToast({ title: action === 'ACCEPT' ? '已通过' : '已拒绝', icon: 'success' });
+        await this.loadData();
+      } catch (err) {
+        wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+      }
+    } finally {
+      this.unlockRow(key);
     }
   },
 
   async removeFriend(e) {
-    const { id } = e.currentTarget.dataset;
-    if (!id) return;
-    const { http } = getServices();
-    const confirmed = await confirmModal('解除好友', '确定解除与 TA 的好友关系吗？');
-    if (!confirmed) return;
+    const key = this.lockRow(e);
+    if (!key) return;
     try {
-      await http.request({ path: `/friends/${id}`, method: 'DELETE' });
-      wx.showToast({ title: '已解除好友', icon: 'none' });
-      this.loadData();
-    } catch (err) {
-      wx.showToast({ title: (err && err.message) || '解除失败', icon: 'none' });
+      const { id } = e.currentTarget.dataset;
+      if (!id) return;
+      const { http } = getServices();
+      const confirmed = await confirmModal('解除好友', '确定解除与 TA 的好友关系吗？');
+      if (!confirmed) return;
+      try {
+        await http.request({ path: `/friends/${id}`, method: 'DELETE' });
+        wx.showToast({ title: '已解除好友', icon: 'none' });
+        await this.loadData();
+      } catch (err) {
+        wx.showToast({ title: (err && err.message) || '解除失败', icon: 'none' });
+      }
+    } finally {
+      this.unlockRow(key);
     }
   },
 
   async toggleFollow(e) {
-    const { id, followed, source } = e.currentTarget.dataset;
-    if (!id) return;
-    const isFollowed = followed === true || followed === 'true';
-    // 粉絲頁的「已关注」只是狀態標示；取關只允許在「关注」頁進行。
-    if (source === 'followers' && isFollowed) return;
-    const { http } = getServices();
+    const key = this.lockRow(e);
+    if (!key) return;
     try {
-      await http.request({ path: `/users/${id}/follow`, method: isFollowed ? 'DELETE' : 'POST' });
-      wx.showToast({ title: isFollowed ? '已取消关注' : '已关注', icon: 'none' });
-      this.loadData();
-    } catch (err) {
-      wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+      const { id, followed, source } = e.currentTarget.dataset;
+      if (!id) return;
+      const isFollowed = followed === true || followed === 'true';
+      // 粉絲頁的「已关注」只是狀態標示；取關只允許在「关注」頁進行。
+      if (source === 'followers' && isFollowed) return;
+      const { http } = getServices();
+      try {
+        await http.request({ path: `/users/${id}/follow`, method: isFollowed ? 'DELETE' : 'POST' });
+        wx.showToast({ title: isFollowed ? '已取消关注' : '已关注', icon: 'none' });
+        await this.loadData();
+      } catch (err) {
+        wx.showToast({ title: (err && err.message) || '操作失败', icon: 'none' });
+      }
+    } finally {
+      this.unlockRow(key);
     }
   },
 
   async startChat(e) {
-    const { id } = e.currentTarget.dataset;
-    if (!id) return;
-    const { http, router } = getServices();
-    wx.showLoading({ title: '创建会话...' });
+    const key = this.lockRow(e);
+    if (!key) return;
     try {
-      const res = await http.request({
-        path: '/chats/conversations',
-        method: 'POST',
-        data: { type: 'DIRECT', userId: String(id) }
-      });
-      const conversationId = String((res && (res.id || res.conversationId)) || '');
-      if (!conversationId) throw new Error('无法打开会话');
-      wx.hideLoading();
-      router.openChatRoom(conversationId, { type: 'DIRECT', peerName: (e.currentTarget.dataset.nickname || '') });
-    } catch (err) {
-      wx.hideLoading();
-      wx.showToast({ title: (err && err.message) || '无法发起聊天，必须是好友', icon: 'none' });
+      const { id } = e.currentTarget.dataset;
+      if (!id) return;
+      const { http, router } = getServices();
+      wx.showLoading({ title: '创建会话...' });
+      try {
+        const res = await http.request({
+          path: '/chats/conversations',
+          method: 'POST',
+          data: { type: 'DIRECT', userId: String(id) }
+        });
+        const conversationId = String((res && (res.id || res.conversationId)) || '');
+        if (!conversationId) throw new Error('无法打开会话');
+        wx.hideLoading();
+        router.openChatRoom(conversationId, { type: 'DIRECT', peerName: (e.currentTarget.dataset.nickname || '') });
+      } catch (err) {
+        wx.hideLoading();
+        wx.showToast({ title: (err && err.message) || '无法发起聊天，必须是好友', icon: 'none' });
+      }
+    } finally {
+      this.unlockRow(key);
     }
   },
 
   goUserProfile(e) {
     const { id } = e.currentTarget.dataset;
     if (!id) return;
+    if (this.data.searched) this.visited = {id:String(id),account:this.account};
     wx.navigateTo({ url: `/pages/user-profile/index?id=${id}` });
   },
 
@@ -184,6 +257,12 @@ Page({
     wx.navigateTo({ url: '/pages/notifications/index' });
   }
 });
+
+function mergeRows(previous, incoming) {
+  const rows = new Map();
+  for (const item of previous.concat(incoming)) rows.set(String(item.id), item);
+  return Array.from(rows.values());
+}
 
 function toUser(item) {
   return {

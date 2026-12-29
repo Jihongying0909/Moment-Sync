@@ -4,9 +4,10 @@
       <view class="eyebrow">拾光同频 / 即时消息</view>
       <view class="heading">消息<text class="marker">信箱</text></view>
     </view>
+    <button wx:if="{{authenticated && activeTab==='conversations'}}" class="mail-plus" aria-label="加好友、发起群聊与好友申请" bindtap="moreActions">＋</button>
     <view class="ws-pill ws-{{wsState}}">{{wsLabel}}</view>
   </view>
-  <view class="subtitle">好友单聊、拉群对话与站内互动、胶囊到期通知都在这里汇合。</view>
+  <view class="subtitle">点右上角 ＋ 找同学、建群或处理好友申请。</view>
 
   <view class="segment-bar">
     <view
@@ -32,11 +33,6 @@
   </view>
 
   <block wx:else>
-    <view wx:if="{{activeTab === 'conversations'}}" class="inbox-actions">
-      <button class="button mini-btn" bindtap="goGroupCreate">＋ 发起群聊</button>
-      <button class="button mini-btn" bindtap="goFriendRequests">好友申请</button>
-    </view>
-
     <block wx:if="{{activeTab === 'notifications'}}">
       <view class="category-bar">
         <view
@@ -63,13 +59,16 @@
     </view>
 
     <block wx:elif="{{activeTab === 'conversations'}}">
-      <view wx:if="{{conversations.length === 0}}" class="paper state">
-        <view class="state-title">还没有聊天会话</view>
+      <input class="mail-query" maxlength="64" placeholder="搜会话、最近消息或草稿" value="{{roomQuery}}" bindinput="searchRooms"/>
+      <view class="mail-tabs"><text wx:for="{{filters}}" wx:key="key" class="{{roomMode===item.key?'picked':''}}" data-mode="{{item.key}}" bindtap="pickMode">{{item.label}}</text></view>
+      <view class="lookup" wx:if="{{roomQuery}}" bindtap="findPeople">全校找人 · {{roomQuery}} ›</view>
+      <view wx:if="{{visibleRooms.length === 0}}" class="paper state">
+        <view class="state-title">{{conversations.length?'没有匹配的会话':'还没有聊天会话'}}</view>
         <view class="muted">和好友建立联系后即可在此发起单聊或拉群聊。</view>
       </view>
       <view wx:else class="msg-list">
         <view
-          wx:for="{{conversations}}"
+          wx:for="{{visibleRooms}}"
           wx:key="id"
           class="paper msg-card"
           data-id="{{item.id}}"
@@ -80,11 +79,22 @@
           data-peer-avatar="{{item.peerAvatar}}"
           bindtap="goToChatRoom"
         >
+          <view class="room-line">
+          <view wx:if="{{item.type==='GROUP' && item.faces.length}}" class="room-icon group-grid {{item.faces.length<=4?'small':''}} {{item.faces.length===1?'single':''}}">
+            <view class="face-cell" wx:for="{{item.faces}}" wx:for-item="face" wx:key="id">
+              <cloud-image wx:if="{{face.photo}}" class="member-photo" src="{{face.photo}}" mode="aspectFill"/>
+              <text wx:else>{{face.initial}}</text>
+            </view>
+          </view>
+          <cloud-image wx:elif="{{item.peerAvatar}}" class="room-icon" src="{{item.peerAvatar}}" mode="aspectFill"/>
+          <view wx:else class="room-icon">{{item.type==='GROUP'?'群':item.initial}}</view>
+          <view class="room-info">
           <view class="msg-head">
             <text class="msg-title">{{item.type === 'GROUP' ? '群 · ' : ''}}{{item.title}}</text>
             <text wx:if="{{item.unreadCount > 0}}" class="unread-badge">{{item.unreadCount}}</text>
           </view>
-          <view class="muted msg-preview">{{item.lastMessage}}</view>
+          <view class="muted msg-preview"><text wx:if="{{item.draft}}" class="draft">[草稿] {{item.draft}}</text><text wx:else>{{item.lastMessage}}</text></view></view>
+          <view class="pin-area" data-id="{{item.id}}" catchtap="togglePin" aria-label="{{item.pinned?'取消置顶':'置顶会话'}}">{{item.time}}<view>{{item.pinned?'★ 已置顶':'☆ 置顶'}}</view></view></view>
         </view>
       </view>
     </block>
@@ -109,6 +119,9 @@
           <view class="muted msg-preview">{{item.content}}</view>
         </view>
       </view>
+      <button wx:if="{{moreNotifications}}" bindtap="loadMoreNotifications" loading="{{loadingMore}}" disabled="{{loadingMore}}">查看更多通知</button>
     </block>
   </block>
 </view>
+
+<camera-pal id="xiaoshi"/>

@@ -263,3 +263,10 @@
 .share-type {
   font-size: 22rpx;
 }
+
+.share-sheet .share-list{height:38vh;min-height:0}
+.share-sheet .share-target{margin:14rpx 0;color:#385039;overflow-wrap:anywhere}
+.share-sheet .share-name{white-space:normal;overflow-wrap:anywhere}
+.share-sheet .share-row>text{flex:none;color:#566942}
+.share-sheet .button[disabled]{opacity:.55}
+.share-sheet{max-height:85vh;overflow-y:auto}

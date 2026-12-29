@@ -28,3 +28,10 @@
 @media(max-width:1100px){.campus-atlas .atlas-layout--3d{grid-template-columns:minmax(0,1fr) 250px}.campus-atlas{--atlas-height:560px}}
 @media(max-width:900px){.campus-atlas .atlas-layout--3d{grid-template-columns:1fr}.campus-atlas .paper-stage{height:480px}.campus-atlas .atlas-layout--3d .atlas-notes{height:auto;max-height:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 18px}.campus-atlas .atlas-notes-heading{grid-column:1/-1}.campus-atlas .atlas-spot-card,.campus-atlas .atlas-spot-empty{grid-column:1;grid-row:2/4;margin:0}.campus-atlas .atlas-index-heading{grid-column:2;grid-row:2}.campus-atlas .atlas-notes .atlas-index{grid-column:2;grid-row:3;max-height:260px}.campus-atlas .atlas-spot-card>img{height:130px}}
 @media(max-width:580px){.campus-atlas .paper-stage{height:420px}.campus-atlas .atlas-layout--3d .atlas-notes{display:flex;height:auto;padding:12px}.campus-atlas .atlas-spot-card,.campus-atlas .atlas-spot-empty{margin-bottom:14px}.campus-atlas .atlas-spot-card{display:flex}.campus-atlas .atlas-spot-card>img{width:90px;height:auto;min-height:130px;object-fit:cover}.campus-atlas .atlas-spot-copy{flex:1;min-width:0}.campus-atlas .atlas-notes .atlas-index{max-height:220px}.campus-atlas .stage-help{bottom:20px;font-size:9px;max-width:130px}}
+
+.passport-book{padding:18px 22px;background:linear-gradient(115deg,#fffaec,#f4eedc);border:1px dashed #cab897;border-radius:18px;margin-bottom:16px}
+.passport-book>div{display:flex;gap:12px;flex-wrap:wrap}
+.passport-book button{background:transparent;padding:9px 12px;font-size:14px;color:#65715e;border:1px dashed #abb29c}
+.passport-book small{display:block;margin-top:4px}
+.passport-book .inked{border:3px double #b46143;border-radius:50%;color:#a3432d;transform:rotate(-6deg)}
+.atlas-mode{flex-wrap:wrap}

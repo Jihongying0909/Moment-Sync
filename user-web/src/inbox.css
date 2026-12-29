@@ -1,0 +1,90 @@
+.shell main[data-page=chat]>.inbox{grid-template-columns:clamp(265px,24vw,340px) minmax(0,1fr);grid-template-rows:minmax(0,1fr);border:1px solid #d5dacb;box-shadow:0 9px 28px #35442e0c;background:#fffef8;border-radius:20px;padding:0;gap:0}
+.inbox-side{display:flex;flex-direction:column;min-height:0;min-width:0;background:#f9f9f1;border-right:1px solid #dadfd1;padding:18px 12px 0;gap:11px}
+.inbox-top,.inbox-row,.inbox-item,.inbox-actions,.inbox-modes,.group-member,.name-change,.inbox-dialog .group-member button,.record-finder>div,.room-compose>div{display:flex;align-items:center;gap:8px}
+.inbox-top,.group-member,.room-compose>div{justify-content:space-between}
+.inbox .inbox-top h2{font-size:21px;letter-spacing:.06em;color:#294534;margin:0 6px}
+.inbox-side b{background:#b8593e;color:#fffef5;border-radius:14px;display:inline-block;min-width:18px;font:600 11px/18px system-ui;vertical-align:middle;text-align:center;padding:0 4px}
+.inbox-side button,.inbox .chat-heading button,.quick-friends button,.record-finder button,.group-member button{background:none;border:0;padding:6px 9px;min-width:0;box-shadow:none;color:#3d5442;font-size:13px;white-space:nowrap}
+.inbox-side button:hover,.inbox .chat-heading button:hover,.inbox .chat-heading button[aria-pressed=true],.quick-friends button:hover,.record-finder button:hover{background:#e6ebde;transform:none}
+.inbox-side .inbox-top button{font-size:20px;line-height:1}
+.inbox-actions button{flex:1;border:1px solid #d2dcc6;background:#fffef9;font-weight:600;border-radius:10px;padding:9px 3px}
+.inbox-actions button:last-child,.inbox-side .inbox-actions button:last-child:hover,.inbox .room-compose .primary,.inbox-welcome .primary,.inbox-dialog .primary{background:#41644e;color:white;border-color:#41644e;box-shadow:none}
+.inbox-side .inbox-search,.record-finder :is(input,select),.inbox-dialog input:not([type=checkbox]){background:#fffef9;width:100%;font-size:14px;padding:10px 12px;border:1px solid #d5dbcd;border-radius:11px;min-width:0}
+.inbox-modes{gap:3px;padding:3px;background:#eeefe5;border-radius:11px}
+.inbox-modes button{flex:1;padding:6px 0;border-radius:8px}
+.inbox-modes button[aria-pressed=true]{font-weight:600;background:#fffefa;box-shadow:0 1px 4px #253f241c}
+.inbox-side .requests-link{text-align:left;background:#f4edda;padding:9px 12px;color:#745330;border-radius:10px}
+.requests-link span{float:right}
+.inbox-scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;padding-bottom:10px;flex:1}
+.inbox-scroll p,.inbox-error,.room-readonly{font-size:13px;line-height:1.6;margin:8px;color:#767e6b}
+.inbox-error{color:#a44229;overflow-wrap:anywhere}
+.inbox-row{border-radius:12px;gap:0;margin-bottom:3px;padding-right:3px}
+.inbox-row.pinned{background:#edeee5}
+.inbox-row:hover,.inbox-row .inbox-item:hover{background:#eff2e8}
+.inbox-row.active,.inbox-row.active .inbox-item{background:#dfebd6}
+.inbox-side .inbox-item{flex:1;gap:10px;text-align:left;padding:13px 6px 13px 9px;border-radius:12px}
+.inbox-face{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:13px;background:#f3e4c4;color:#965d39;font-size:17px;flex:none;overflow:hidden}
+.inbox-face.group{background:#cedfcb;color:#3e6246}
+.inbox-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.inbox-item>span:nth-child(2){flex:1;min-width:0}
+.inbox-item strong,.inbox-item small,.inbox-side .lookup-all{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;max-width:100%}
+.inbox-item strong{font-size:15px;color:#2d3e33}
+.inbox-item small{font-size:12px;margin-top:5px;color:#737968}
+.inbox-meta{display:grid;align-self:stretch;justify-items:end;gap:3px}
+.inbox-meta time{font-size:10px;color:#727b69}
+.inbox-side .pin-toggle{font-size:15px;padding:6px 3px;color:#7a806e}
+.inbox-side .pin-toggle[aria-pressed=true]{color:#b67c25}
+.inbox-welcome{display:grid;place-items:center;text-align:center;overflow:auto;padding:24px;background:radial-gradient(ellipse at center,#fffef9 35%,#f3f4e9);color:#334936}
+.inbox-welcome>div>span{font:54px/1.4 serif;color:#80966c;display:block;transform:rotate(-8deg)}
+.inbox-welcome h2{font-size:23px;margin:14px 0}
+.inbox-welcome p{color:#747966;font-size:14px}
+.quick-friends{display:flex;justify-content:center;flex-wrap:wrap;margin:18px 0 26px;gap:4px}
+.quick-friends button{display:grid;justify-items:center;gap:7px;max-width:78px;overflow:hidden}
+.inbox .inbox-dialog{width:min(460px,94vw);max-height:86dvh;overflow:auto;position:relative;padding:26px;border-radius:18px;box-shadow:0 12px 44px #25241924;background:#fffef8;color:#364e3b}
+.inbox-dialog h2{font-size:20px;margin:0 35px 20px 0}
+.inbox-dialog .close{position:absolute;right:14px;top:14px}
+.inbox-dialog label,.inbox-dialog summary,.inbox-dialog button{font-size:14px}
+.inbox-dialog summary{cursor:pointer;margin:18px 0;font-weight:bold}
+.invite-box{margin:14px 0;display:grid;gap:9px}
+.invite-options{max-height:34dvh;overflow:auto}
+.invite-options label{display:flex;align-items:center;gap:10px;cursor:pointer;margin:0;padding:8px;border-radius:9px;overflow-wrap:anywhere}
+.invite-options label:has(:checked){background:#e7efd9}
+.invite-options input[type=checkbox]{width:16px;height:16px;accent-color:#476b43;flex:none}
+.invite-options .inbox-face,.group-member .inbox-face{height:32px;width:32px;border-radius:10px}
+.request-row,.group-member{padding:10px 0;border-top:1px dashed #d1d6c9;overflow-wrap:anywhere}
+.group-member button{white-space:normal;overflow-wrap:anywhere}
+.group-member button+button,.inbox-dialog .leave-room{color:#aa4934;flex:none}
+.name-change button{flex:none}
+.inbox .chat-heading{padding:11px 14px;gap:6px;border-color:#dce1d2}
+.inbox .chat-heading .room-title{display:grid;text-align:left;gap:4px;margin-right:auto;white-space:normal}
+.room-title strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px}
+.room-title small{color:#708369}
+.inbox .chat-heading .room-back{font-size:26px;line-height:1}
+.record-finder{background:#fffdf6;padding:8px 16px;border-bottom:1px solid #dce1d2;max-height:40%;overflow:auto;flex:none}
+.record-finder select{width:auto;flex:none}
+.record-finder small{font-size:12px;color:#747966}
+.record-finder .record-hit{display:block;width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;padding:8px}
+.record-hit small{display:block;margin-bottom:2px}
+.inbox .chat-tools .tabs{margin:0;display:flex}
+.emoji-tray{display:flex;flex-wrap:wrap}
+.emoji-tray button{font-size:20px;padding:4px;background:transparent;border:0;box-shadow:none}
+.inbox .chat-room>.room-compose{display:grid;gap:5px;grid-template-columns:minmax(0,1fr);padding:6px 16px 12px}
+.inbox .room-compose textarea{resize:none;min-height:54px;width:100%;padding:7px 8px;font-size:15px;line-height:1.5;background:#fffef9;border:1px solid transparent}
+.inbox .room-compose textarea:focus{outline:1px solid #c0cfb2}
+.inbox .room-compose small{font-size:11px;color:#89917d}
+.inbox .room-compose button{min-width:82px;border-radius:10px;font-size:14px}
+@media(max-width:800px){
+ .shell main[data-page=chat]>.inbox{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+ .inbox.room-active .inbox-side,.inbox-welcome{display:none}
+ .inbox .chat-heading{padding:6px;gap:2px}
+ .inbox .chat-heading button{padding:6px}
+ .inbox .chat-room>.room-compose{padding:4px 10px 8px}
+ .inbox .inbox-dialog{padding:20px}
+}
+
+.inbox .latest-strip{align-self:center;background:#42674e;color:#fffef9;border:none;border-radius:20px;padding:6px 16px;font-size:13px}.clear-guide{align-self:flex-end;font-size:12px}
+.archive-tabs{margin-bottom:9px;flex-wrap:wrap}.archive-tabs input{width:auto;max-width:100%;padding:6px;font-size:14px}
+.archive-tabs button[aria-pressed=true]{background:#dfead6}
+.archive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
+.record-finder article{overflow-wrap:anywhere;padding-bottom:8px;font-size:14px}
+.record-finder article img{display:block;width:100%;aspect-ratio:1;object-fit:cover;max-width:190px;border-radius:10px}

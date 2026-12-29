@@ -89,6 +89,16 @@ class ChatController {
                 beforeId == null ? null : ChatInput.id(beforeId), pageSize));
     }
 
+    @GetMapping("/{id}/archive")
+    ApiResponse<ChatHistory> archive(@PathVariable String id, @RequestParam(required=false) String beforeId,
+            @RequestParam(required=false) String day, @RequestParam(defaultValue="false") boolean images) {
+        java.time.LocalDate date;
+        try { date = day == null ? null : java.time.LocalDate.parse(day); }
+        catch (java.time.DateTimeException invalid) { throw ApiException.invalid("日期格式应为 yyyy-MM-dd"); }
+        return ApiResponse.success(messages.archive(currentUser.requireUserId(), ChatInput.id(id),
+                beforeId == null ? null : ChatInput.id(beforeId), date, images));
+    }
+
     @PostMapping("/{id}/messages")
     ApiResponse<ChatMessage> send(@PathVariable String id, @RequestBody StrictJsonBody body) {
         var command = ChatInput.message(body.value(), null);

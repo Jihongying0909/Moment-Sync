@@ -17,6 +17,28 @@
     </view>
   </view>
 
+  <block wx:if="{{viewMode!=='postcards' && !loading && !error}}">
+    <view class="passport" bindtap="togglePassport">校园护照 · 当前筛选 {{footprints.length}} / {{stampRows.length}}　{{passport?'收起 ↑':'翻开 ↓'}}</view>
+    <view wx:if="{{passport}}" class="seal-page">
+      <view class="seal-grid">
+        <view class="seal {{item.stamped?'inked':''}}" wx:for="{{stampRows}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenSpotDetail">{{item.label}}<view>{{item.stamped?item.date:'待探索'}}</view></view>
+      </view>
+      <view class="muted">小拾摄影路线 · 优先当季和未打卡地点，仅作游览参考</view>
+      <view class="route-stop" wx:for="{{stops}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenSpotDetail">{{index+1}}　{{item.name}}　›</view>
+    </view>
+  </block>
+  <view class="visit-panel" wx:if="{{viewMode!=='postcards' && !loading && !error}}">
+    <view class="visit-choices">
+      <text class="{{!visits || visits==='all'?'chosen':''}}" data-visits="all" bindtap="filterVisits">全部地点</text>
+      <text class="{{visits==='visited'?'chosen':''}}" data-visits="visited" bindtap="filterVisits">我的足迹</text>
+      <text class="{{visits==='next'?'chosen':''}}" data-visits="next" bindtap="filterVisits">未打卡</text>
+    </view>
+    <scroll-view wx:if="{{visits==='visited' && footprints.length}}" scroll-x class="visit-scroll">
+      <view class="visit-chip" wx:for="{{footprints}}" wx:key="id" bindtap="onSelectPin" data-id="{{item.id}}">
+        <view>{{item.name}}</view><text>{{item.date || '已打卡'}}</text>
+      </view>
+    </scroll-view>
+  </view>
   <!-- 顶部视图切换 -->
   <view class="scenery-tabs">
     <view class="scenery-tab {{viewMode === 'map' ? 'active' : ''}}" data-mode="map" bindtap="onSwitchView">手账地图</view>
@@ -76,7 +98,7 @@
   <!-- 视图一：双校区 3:4 手账地图 + 交互图钉 -->
   <block wx:elif="{{viewMode === 'map'}}">
     <view class="paper map-frame">
-      <view class="map-style-switch"><button class="{{mapStyle === '3d' ? 'chosen' : ''}}" data-style="3d" disabled="{{!map3dAvailable}}" bindtap="onMapStyle">立体纸艺</button><button class="{{mapStyle === 'flat' ? 'chosen' : ''}}" data-style="flat" bindtap="onMapStyle">手绘平面</button></view><campus-3d wx:if="{{mapStyle === '3d'}}" campus="{{campus}}" spots="{{spots}}" selected-id="{{selectedSpot.id}}" bindselect="on3dSelect" bindunavailable="on3dUnavailable"/><view wx:else class="map-canvas-box">
+      <view class="map-style-switch"><button wx:if="{{mapStyle==='3d'}}" bindtap="toggleNight">{{night?'☀ 日景':'☾ 夜景'}}</button><button class="{{mapStyle === '3d' ? 'chosen' : ''}}" data-style="3d" disabled="{{!map3dAvailable}}" bindtap="onMapStyle">立体纸艺</button><button class="{{mapStyle === 'flat' ? 'chosen' : ''}}" data-style="flat" bindtap="onMapStyle">手绘平面</button></view><campus-3d night="{{night}}" wx:if="{{mapStyle === '3d'}}" campus="{{campus}}" spots="{{spots}}" selected-id="{{selectedSpot.id}}" bindselect="on3dSelect" bindunavailable="on3dUnavailable"/><view wx:else class="map-canvas-box">
         <image
           wx:if="{{!mapLoadError && mapUrl}}"
           class="map-bg"
@@ -133,7 +155,7 @@
     </view>
 
     <view wx:elif="{{spots.length === 0}}" class="paper state">
-      <view class="state-title">当前筛选下暂无风物点位</view>
+      <view class="state-title">{{visits==='visited' ? '当前筛选下还没有足迹' : visits==='next' ? '当前筛选下没有待打卡地点' : '当前筛选下暂无风物点位'}}</view>
       <view class="muted">可以切回「全部月份」或另一校区看看。</view>
     </view>
   </block>
@@ -141,7 +163,7 @@
   <!-- 视图二：双列风物图鉴卡片 -->
   <block wx:elif="{{viewMode === 'grid'}}">
     <view wx:if="{{spots.length === 0}}" class="paper state">
-      <view class="state-title">暂无符合条件的风物点位</view>
+      <view class="state-title">{{visits==='visited' ? '当前筛选下还没有足迹' : visits==='next' ? '当前筛选下没有待打卡地点' : '暂无符合条件的风物点位'}}</view>
       <view class="muted">换个分类或月份再试试看。</view>
     </view>
     <view wx:else class="spot-grid">
@@ -262,3 +284,5 @@
     </view>
   </block>
 </view>
+
+<camera-pal id="xiaoshi"/>

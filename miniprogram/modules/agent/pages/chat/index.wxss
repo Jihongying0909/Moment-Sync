@@ -214,3 +214,24 @@
   line-height: 72rpx;
   flex-shrink: 0;
 }
+
+.ink-dots{display:inline-flex;vertical-align:middle;gap:.32em;margin-left:.65em;align-items:center}
+.ink-dot{display:block;width:.45em;height:.45em;border-radius:50%;background:#719775;animation:ink-hop 1.2s ease-in-out infinite}
+.ink-dot:nth-child(2){animation-delay:.13s;background:#d5a440}
+.ink-dot:nth-child(3){animation-delay:.26s;background:#d97f67}
+@keyframes ink-hop{0%,50%,100%{transform:none}25%{transform:translateY(-.46em)}}
+@media (prefers-reduced-motion: reduce){.ink-dot{animation:none}}
+
+.pal-heading{display:flex;align-items:center;gap:18rpx}
+.pal-heading image{width:102rpx;height:100rpx;animation:pal-nod 3s ease-in-out infinite}
+@keyframes pal-nod{50%{transform:rotate(-5deg) translateY(-5rpx)}}
+
+.chat-stream .msg-row{align-items:flex-start;gap:14rpx}
+.chat-stream .msg-user{flex-direction:row-reverse;justify-content:flex-start}
+.talk-face{display:flex;align-items:center;justify-content:center;background:#dce8d0;color:#395540;overflow:hidden;font-weight:600;border-radius:50%;flex:none;width:68rpx;height:68rpx}
+.talk-face .face-image{display:block;width:68rpx;height:68rpx}
+.pal-photo{background:#fbefcc}
+.msg-row .bubble{min-width:0;max-width:calc(100% - 82rpx);box-shadow:none;border:1rpx solid #d9e1ce;border-radius:6rpx 24rpx 24rpx 24rpx;word-break:break-all;padding:18rpx 22rpx}
+.msg-row .bubble-user{border-radius:24rpx 6rpx 24rpx 24rpx}
+.msg-row .bubble-assistant{width:auto}
+.msg-row .mini-card{padding:18rpx 0;background:transparent;box-shadow:none;border:0;border-top:1rpx solid #dae1d1;border-radius:0}

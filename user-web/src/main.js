@@ -1,3 +1,11 @@
+import {UserCard} from './user-card.js'
+import {mergeRows} from './people.js'
+import './people.css'
+import './reader.css'
+const people=ref([])
+function showPerson(id){
+  if(id)people.value.push(String(id))
+}
 import { mediaSrc } from './media.js'
 import {FeedBar} from './feed-bar.js'
 import {PostDetail} from './post-detail.js'
@@ -11,45 +19,358 @@ import './brand.css'
 import './polish.css'
 import './workflow.css'
 import './detail.css'
+import './journal.css'
+import './motion.css'
+import './chat.css'
+import './layout.css'
+import {Inbox} from './inbox.js'
+import {preview,roomName} from './inbox-data.js'
+import {MailPrint} from './mail.js'
+import {feed} from './friend-feed.js'
+import {archivePage} from './notebook.js'
+import {CameraPal} from './camera.js'
+import {Companion} from './companion.js'
+import './pal.css'
+import './inbox.css'
+import './campus-ui.css'
+import {chatRows} from './chat-rows.js'
 import {NotebookIcon} from './icons.js'
 import {BrandLogo,FeaturePanel} from './features.js'
 
-const app = createApp({components:{FeedBar,PostDetail,BrandLogo,FeaturePanel,NotebookIcon,ChatTools,PostEditor,PostActions},setup(){
+const app = createApp({components:{Inbox,MailPrint,CameraPal,Companion,UserCard,FeedBar,PostDetail,BrandLogo,FeaturePanel,NotebookIcon,ChatTools,PostEditor,PostActions},setup(){
  const token=ref(sessionStorage.getItem('moment_web_token')||''),user=ref(null),page=ref(location.hash.slice(1)||'home'),rows=ref([]),loading=ref(false),error=ref(''),notice=ref(''),keyword=ref(''),auth=ref({username:'',password:''}),register=ref(false),busy=ref(false),selected=ref(null),comments=ref([]),comment=ref(''),conversation=ref(null),messages=ref([]),text=ref(''),chatState=ref('轮询同步'),agentMessages=ref([]),question=ref(''),draft=ref({title:'',content:'',mood:'',campusLocation:'',visibility:'PUBLIC',tagIds:[]}),image=ref(null),publishSpot=ref(null),memory=ref('timeline')
  const nav=[['home','此刻的光','✦'],['social','同频广场','◎'],['chat','消息信箱','✉'],['scenery','校园风物','❀'],['memory','拾光记忆馆','▤'],['agent','拾光助手','✧'],['profile','我的扉页','○']]
- const title=computed(()=>nav.find(n=>n[0]===page.value)?.[1]||'校园时光')
+ const title=computed(()=>nav.find(n=>n[0]===page.value)?.[1]||(page.value==='publish'?'写下印记':'校园时光'))
+ let friendCache={}
+ const publishDate=ref('')
  const feedQuery=ref({}),feedPage=ref(1),feedTotal=ref(0);const older=ref(''),moreHistory=ref(false);let timer,socket,epoch=0
  function go(p){location.hash=p}
- function logout(){sessionStorage.removeItem('moment_web_token');token.value='';user.value=null;conversation.value=null;messages.value=[];socket?.close();clearInterval(timer);epoch++}
+ function logout(){closeRoom();drafts.value={};friendCache={};publishDate.value='';feedQuery.value={};palOpen.value=false;question.value='';guideError.value='';thinking.value=false;publishSpot.value=null;agentMessages.value=[];people.value=[];selected.value=null;rows.value=[];sessionStorage.removeItem('moment_web_token');token.value='';user.value=null;conversation.value=null;messages.value=[];socket?.close();clearInterval(timer);epoch++}
  async function run(fn){busy.value=true;error.value='';try{return await fn()}catch(e){error.value=e.message}finally{busy.value=false}}
  async function login(){await run(async()=>{const r=register.value?await api('/auth/register',{method:'POST',data:{...auth.value,nickname:auth.value.username}}):await api('/auth/login',{method:'POST',data:auth.value});sessionStorage.setItem('moment_web_token',r.token);token.value=r.token;auth.value.password='';user.value=await api('/users/me');await load()})}
  const endpoints={home:'/posts',social:'/circles',chat:'/chats/conversations',scenery:'/scenery/spots',profile:'/friends'}
- async function load(append=false){append=append===true;if(!append)feedPage.value=1;const stamp=++epoch;selected.value=null;error.value='';if(!token.value)return;loading.value=true;try{const path=page.value==='memory'?(memory.value==='stories'?'/stories':`/memories/${memory.value}`):endpoints[page.value];if(path){const query=page.value==='home'?'?'+new URLSearchParams({...feedQuery.value,page:String(feedPage.value),pageSize:'20'}):'';const data=await api(path+query);if(stamp===epoch){rows.value=append?[...rows.value,...items(data)]:items(data);if(page.value==='home')feedTotal.value=data.total||0;if(page.value==='memory'&&!rows.value.length&&data&&!Array.isArray(data))rows.value=[data]}}if(page.value==='profile')user.value=await api('/users/me')}catch(e){if(stamp===epoch){if(append)feedPage.value=Math.max(1,feedPage.value-1);error.value=e.message}}finally{if(stamp===epoch)loading.value=false}}
- async function openPost(row){await run(async()=>{selected.value=await api(`/posts/${row.id}`);comments.value=items(await api(`/posts/${row.id}/comments`))})}
+ async function load(append=false){append=append===true;if(!append)feedPage.value=1;const stamp=++epoch;selected.value=null;error.value='';if(!token.value)return;loading.value=true;try{const path=['chat','social','memory','scenery','profile'].includes(page.value)?null:endpoints[page.value];if(path){const query=page.value==='home'?'?'+new URLSearchParams({...feedQuery.value,page:String(feedPage.value),pageSize:'20'}):'';if(!append)friendCache={};const data=page.value==='home'?await feed(api,query,friendCache):await api(path+query);if(stamp===epoch){rows.value=mergeRows(append?rows.value:[],items(data));if(page.value==='home')feedTotal.value=data.total||0;}}if(page.value==='profile')user.value=await api('/users/me')}catch(e){if(stamp===epoch){if(append)feedPage.value=Math.max(1,feedPage.value-1);error.value=e.message}}finally{if(stamp===epoch)loading.value=false}}
+ async function openPost(row){
+   if(busy.value)return
+   const stamp=epoch
+   await run(async()=>{const post=await api('/posts/'+row.id);if(stamp===epoch)selected.value=post})
+ }
+ const cloudHappy=ref(false)
+ let cloudTimer
+ function greetCloud(){
+   cloudHappy.value=true
+   clearTimeout(cloudTimer)
+   cloudTimer=setTimeout(()=>{cloudHappy.value=false},950)
+ }
+ onUnmounted(()=>clearTimeout(cloudTimer))
+ const reacting=ref({}),bursts=ref({})
+ async function toggleLike(row){
+   if(reacting.value[row.id])return
+   const active=row.reactions?.includes('RESONATE')
+   reacting.value[row.id]=true
+   try{
+     await api('/posts/'+row.id+'/reactions'+(active?'?type=RESONATE':''),active?{method:'DELETE'}:{method:'POST',data:{type:'RESONATE'}})
+     Object.assign(row,await api('/posts/'+row.id))
+     if(!active && row.reactions?.includes('RESONATE'))bursts.value[row.id]=true
+   }catch(e){error.value=e.message}
+   finally{delete reacting.value[row.id]}
+ }
  async function addComment(){await run(async()=>{await api(`/posts/${selected.value.id}/comments`,{method:'POST',data:{content:comment.value}});comment.value='';comments.value=items(await api(`/posts/${selected.value.id}/comments`))})}
  async function publish(){await run(async()=>{let imageUrl;if(image.value){const f=new FormData();f.append('file',image.value);f.append('purpose','POST');const r=await api('/files/images',{method:'POST',data:f});imageUrl=typeof r==='string'?r:r.url||r.imageUrl}await api('/posts',{method:'POST',data:{...draft.value,...(imageUrl?{imageUrl}:{})}});notice.value='印记已写入，手机端刷新即可查看';draft.value={title:'',content:'',mood:'',campusLocation:'',visibility:'PUBLIC',tagIds:[]};image.value=null;go('home')})}
- async function history(loadOlder=false){if(!conversation.value)return;const id=conversation.value.id;const r=await api('/chats/conversations/'+id+'/messages'+(loadOlder&&older.value?'?beforeId='+encodeURIComponent(older.value):''));if(conversation.value?.id!==id)return;const next=[...items(r)].reverse();if(loadOlder){messages.value=[...next,...messages.value];older.value=r.nextBeforeId;moreHistory.value=r.hasMore}else{const map=new Map([...messages.value,...next].map(m=>[String(m.id),m]));messages.value=[...map.values()].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);if(!older.value){older.value=r.nextBeforeId;moreHistory.value=r.hasMore}const last=next.at(-1);if(last)await api('/chats/conversations/'+id+'/messages',{method:'PUT',data:{lastReadMessageId:String(last.id)}})}await nextTick();if(!loadOlder)document.querySelector('.messages')?.scrollTo(0,999999)}
- async function openChat(row){messages.value=[];older.value='';moreHistory.value=false;conversation.value=row;clearInterval(timer);socket?.close();await run(history);timer=setInterval(()=>history().catch(()=>{chatState.value='网络异常，正在重试'}),5000);const ws=new WebSocket(`${location.protocol==='https:'?'wss:':'ws:'}//${location.host}/ws/chat`);socket=ws;ws.onopen=()=>ws.send(JSON.stringify({type:'AUTH',token:token.value}));ws.onmessage=e=>{try{const f=JSON.parse(e.data);if(f.type==='AUTH_OK')chatState.value='实时连接';else if(f.type==='ERROR')chatState.value='轮询同步';else history().catch(()=>{})}catch{chatState.value='轮询同步'}};ws.onclose=()=>chatState.value='轮询同步';ws.onerror=()=>chatState.value='轮询同步'}
- async function send(){const content=text.value.trim();if(!content||!conversation.value)return;await run(async()=>{await api(`/chats/conversations/${conversation.value.id}/messages`,{method:'POST',data:{messageType:'TEXT',content}});text.value='';await history()})}
+ const archive=ref([]),archiveDay=ref(''),album=ref(false),archiveBusy=ref(false),archiveError=ref(''),cursor=ref('')
+ let querySerial=0,legacy=false
+ function clearArchive(){
+   querySerial++;archive.value=[];archiveDay.value='';album.value=false;cursor.value='';archiveError.value='';archiveBusy.value=false
+ }
+ async function browseArchive(more=false){
+   const serial=++querySerial
+   if(!more){archive.value=[];cursor.value=''}
+   archiveError.value=''
+   if(!conversation.value||(!archiveDay.value&&!album.value)){archiveBusy.value=false;return}
+   const params=new URLSearchParams({images:String(album.value)})
+   if(archiveDay.value)params.set('day',archiveDay.value)
+   if(more&&cursor.value)params.set('beforeId',cursor.value)
+   archiveBusy.value=true
+   try{
+     const res=await archivePage(api,'/chats/conversations/'+conversation.value.id,params,archiveDay.value,album.value,more?cursor.value:'',legacy)
+     if(serial!==querySerial)return
+     legacy=!!res.legacy;archive.value=archive.value.concat(items(res))
+     cursor.value=res.nextBeforeId||''
+   }catch(e){if(serial===querySerial)archiveError.value=e.message}
+   finally{if(serial===querySerial)archiveBusy.value=false}
+ }
+ const newBelow=ref(0)
+ function jumpLatest(){
+   const box=document.querySelector('.messages')
+   if(box)box.scrollTop=box.scrollHeight
+   newBelow.value=0
+   history().catch(()=>{})
+ }
+ function checkBottom(e){
+   const el=e.target
+   if(newBelow.value&&el.scrollHeight-el.scrollTop-el.clientHeight<30)jumpLatest()
+ }
+ function persistDrafts(){
+   if(!user.value?.id)return
+   try{localStorage.setItem('chat.drafts.'+user.value.id,JSON.stringify(Object.fromEntries(Object.entries(drafts.value).filter(([,text])=>text).slice(-80))))}catch{}
+ }
+ let saveTimer
+ watch(()=>user.value?.id,id=>{
+   clearTimeout(saveTimer)
+   drafts.value={};agentMessages.value=[]
+   if(!id)return
+   try{
+     const cached=JSON.parse(localStorage.getItem('chat.drafts.'+id))
+     if(cached&&typeof cached==='object')drafts.value=Object.fromEntries(Object.entries(cached).filter(([k,v])=>/^\d+$/.test(k)&&typeof v==='string'))
+     const history=JSON.parse(localStorage.getItem('pal.history.'+id))
+     if(Array.isArray(history))agentMessages.value=history.slice(-40)
+   }catch{}
+ },{flush:'sync'})
+ function saveGuide(){
+   if(!user.value?.id)return
+   try{localStorage.setItem('pal.history.'+user.value.id,JSON.stringify(agentMessages.value.slice(-40).map(({role,content})=>({role,content}))))}catch{}
+ }
+ function clearGuide(){if(!thinking.value&&confirm('清除这台设备上当前账号的小拾对话？')){agentMessages.value=[];saveGuide()}}
+ window.addEventListener('pagehide',persistDrafts)
+ const inbox=ref(null),toolsPanel=ref(null),composer=ref(null),drafts=ref({}),finding=ref(false),searchText=ref(''),messageKind=ref('all'),sending=ref(false),failed=ref('')
+ const chatMembers=ref([])
+ let chatVersion=0,seen=''
+ function closeRoom(){
+   persistDrafts();newBelow.value=0
+   clearArchive();chatVersion++
+   clearInterval(timer)
+   socket?.close()
+   socket=null
+   conversation.value=null
+   messages.value=[]
+   chatMembers.value=[]
+   finding.value=false
+   searchText.value=''
+   messageKind.value='all'
+   failed.value=''
+   sending.value=false
+   text.value=''
+ }
+ watch(text,v=>{if(conversation.value){drafts.value[conversation.value.id]=v;clearTimeout(saveTimer);saveTimer=setTimeout(persistDrafts,v?350:0)}},{flush:'sync'})
+ function addEmoji(e){
+   const el=composer.value
+   if(!el)return
+   const start=el.selectionStart??text.value.length,end=el.selectionEnd??start
+   const next=text.value.slice(0,start)+e+text.value.slice(end)
+   if(next.length>2000)return
+   text.value=next
+   nextTick(()=>{el.focus();el.setSelectionRange(start+e.length,start+e.length)})
+ }
+ function enterSend(e){
+   if(e.shiftKey||e.isComposing||e.keyCode===229)return
+   e.preventDefault()
+   send()
+ }
+ const results=computed(()=>bubbles.value.filter(({m,name})=>
+   (messageKind.value==='all'||messageKind.value===m.messageType)&&
+   (name+' '+preview(m)).toLowerCase().includes(searchText.value.trim().toLowerCase())))
+ function jumpMessage(id){
+   finding.value=false
+   nextTick(()=>{
+     const el=document.getElementById('chat-message-'+id)
+     el?.scrollIntoView({block:'center'})
+     el?.animate?.([{background:'#f5de96'},{background:'transparent'}],{duration:1250})
+   })
+ }
+ const bubbles=computed(()=>chatRows(messages.value,user.value,conversation.value,chatMembers.value))
+ async function history(loadOlder=false,followSend=false){if(!conversation.value)return;const id=conversation.value.id,requestVersion=chatVersion;const r=await api('/chats/conversations/'+id+'/messages'+(loadOlder&&older.value?'?beforeId='+encodeURIComponent(older.value):''));if(requestVersion!==chatVersion||conversation.value?.id!==id)return;const firstLoad=!messages.value.length;const next=[...items(r)].reverse()
+ const panel=document.querySelector('.messages')
+ const previousHeight=panel?.scrollHeight||0
+ const nearBottom=!panel||!messages.value.length||previousHeight-panel.scrollTop-panel.clientHeight<72
+ const lastId=messages.value.at(-1)?.id
+ if(loadOlder){messages.value=[...next,...messages.value];older.value=r.nextBeforeId;moreHistory.value=r.hasMore}else{const map=new Map([...messages.value,...next].map(m=>[String(m.id),m]));messages.value=[...map.values()].sort((a,b)=>BigInt(a.id)<BigInt(b.id)?-1:1);if(firstLoad){older.value=r.nextBeforeId;moreHistory.value=r.hasMore}const last=next.at(-1);if(last&&last.id!==seen&&!document.hidden&&(nearBottom||followSend)&&!finding.value){await api('/chats/conversations/'+id+'/messages',{method:'PUT',data:{lastReadMessageId:String(last.id)}});if(conversation.value?.id===id){seen=last.id;inbox.value?.refresh()}}}await nextTick()
+ if(conversation.value?.id!==id)return
+ const box=document.querySelector('.messages')
+ if(!box)return
+ if(loadOlder){
+   if(box===panel)box.scrollTop+=box.scrollHeight-previousHeight
+   return
+ }
+ if(lastId===messages.value.at(-1)?.id)return
+ if((nearBottom&&!finding.value)||followSend){box.scrollTop=box.scrollHeight;newBelow.value=0}
+ else if(lastId)newBelow.value+=messages.value.filter(m=>BigInt(m.id)>BigInt(lastId)).length
+ if(lastId && !window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const row=box.querySelector('.message:last-child')
+   row?.animate?.([{opacity:0,transform:'translateY(9px) scale(.98)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'})
+ }}
+ async function openChat(row){
+   if(page.value!=='chat')return
+   closeRoom()
+   const version=chatVersion
+   older.value='';moreHistory.value=false;seen=''
+   conversation.value=row
+   text.value=drafts.value[row.id]||''
+   chatState.value='连接中'
+   const sync=()=>history().then(()=>{
+     if(chatVersion===version&&chatState.value==='网络异常，正在重试')chatState.value='轮询同步'
+   }).catch(()=>{if(chatVersion===version)chatState.value='网络异常，正在重试'})
+   await sync()
+   if(version!==chatVersion)return
+   timer=setInterval(sync,5000)
+   const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/chat')
+   socket=ws
+   ws.onopen=()=>{if(socket===ws)ws.send(JSON.stringify({type:'AUTH',token:token.value}))}
+   ws.onmessage=e=>{
+     if(socket!==ws)return
+     try{
+       const f=JSON.parse(e.data)
+       if(f.type==='AUTH_OK')chatState.value='实时连接'
+       if(f.type==='MESSAGE'&&String(f.data?.conversationId)===String(row.id))sync()
+       if(['CONVERSATIONS_CHANGED','MESSAGE'].includes(f.type))inbox.value?.refresh()
+       if(f.type==='ERROR')chatState.value='轮询同步'
+     }catch{chatState.value='轮询同步'}
+   }
+   ws.onclose=ws.onerror=()=>{if(socket===ws)chatState.value='轮询同步'}
+ }
+ async function send(){
+   const sentDrafts=drafts.value,content=text.value.trim(),id=conversation.value?.id,version=chatVersion
+   if(!content||!id||sending.value||conversation.value.readOnly)return
+   failed.value='';sending.value=true
+   try{
+     await api('/chats/conversations/'+id+'/messages',{method:'POST',data:{messageType:'TEXT',content}})
+     if(version!==chatVersion){
+       if(sentDrafts===drafts.value&&conversation.value?.id!==id&&sentDrafts[id]?.trim()===content)delete sentDrafts[id]
+       return
+     }
+     if(text.value.trim()===content)text.value=''
+     await history(false,true).catch(()=>{if(version===chatVersion)chatState.value='网络异常，正在重试'})
+   }catch(e){if(version===chatVersion)failed.value=e.message}
+   finally{if(version===chatVersion)sending.value=false}
+ }
  async function openConversation(c){if(page.value!=='chat'){go('chat');await new Promise(resolve=>window.addEventListener('hashchange',resolve,{once:true}))}await openChat(c)}
- async function direct(row){await run(async()=>{const c=await api('/chats/conversations',{method:'POST',data:{type:'DIRECT',userId:String(row.friendId||row.userId||row.id)}});if(page.value!=='chat'){go('chat');await new Promise(resolve=>window.addEventListener('hashchange',resolve,{once:true}))}await openChat(c)})}
- async function ask(){const q=question.value.trim();if(!q)return;await run(async()=>{const history=agentMessages.value.slice(-6);agentMessages.value.push({role:'user',content:q});question.value='';const r=await api('/agent/chat',{method:'POST',data:{message:q,history}});agentMessages.value.push({role:'assistant',content:r.reply||r.message||r.content||'暂无回复',result:r})})}
+ async function direct(row){if(busy.value)return;people.value=[];selected.value=null;await run(async()=>{const c=await api('/chats/conversations',{method:'POST',data:{type:'DIRECT',userId:String(row.friendId||row.userId||row.id)}});if(page.value!=='chat'){go('chat');await new Promise(resolve=>window.addEventListener('hashchange',resolve,{once:true}))}await openChat(c)})}
+ const thinking=ref(false)
+ function showLatestReply(){
+   nextTick(()=>{const log=document.querySelector('.guide-log');if(log)log.scrollTop=log.scrollHeight})
+ }
+ const palOpen=ref(false),palTrigger=ref(null),guideInput=ref(null),guideError=ref('')
+ function togglePal(){
+   palOpen.value=!palOpen.value
+   nextTick(()=> (palOpen.value?guideInput:palTrigger).value?.focus({preventScroll:true}))
+   if(palOpen.value) showLatestReply()
+ }
+ async function ask(){
+   const q=question.value.trim(),session=token.value
+   if(!q||thinking.value)return
+   thinking.value=true
+   guideError.value=''
+   const history=agentMessages.value.slice(-6)
+   agentMessages.value.push({role:'user',content:q})
+   question.value=''
+   showLatestReply()
+   try{
+     const r=await api('/agent/chat',{method:'POST',data:{message:q,history}})
+     if(session===token.value)agentMessages.value.push({role:'assistant',content:r.reply||r.message||r.content||'暂无回复',result:r});if(session===token.value)saveGuide()
+   }catch(e){
+     if(session!==token.value)return
+     agentMessages.value.pop()
+     question.value=q
+     guideError.value=e.message||'小拾暂时无法回复，请重试'
+   }finally{
+     if(session===token.value){thinking.value=false;showLatestReply()}
+   }
+ }
  async function join(row){await run(async()=>{await api(`/circles/${row.id}/members`,{method:'POST'});notice.value='已加入圈子'})}
  async function spot(row){await run(async()=>{selected.value=await api(`/scenery/spots/${row.id}`)})}
  async function confirmStory(m){await run(async()=>{const d=m.result.storyDraft;await api('/stories',{method:'POST',data:{title:d.title,description:d.description,visibility:'PRIVATE',postIds:d.postIds}});m.saved=true;notice.value='已保存为私密故事集'})}
- function hash(){page.value=location.hash.slice(1)||'home';keyword.value='';conversation.value=null;clearInterval(timer);socket?.close();load()}
+ function hash(){closeRoom();feedQuery.value={};if(location.hash!=='#publish')publishDate.value='';palOpen.value=false;people.value=[];rows.value=[];feedTotal.value=0;page.value=location.hash.slice(1)||'home';if(page.value!=='publish')publishSpot.value=null;keyword.value='';conversation.value=null;clearInterval(timer);socket?.close();load()}
  watch(memory,load)
+ function syncPost({detail}){
+   const row=rows.value.find(r=>String(r.id)===String(detail.id))
+   if(page.value==='home'&&row)Object.assign(row,detail)
+ }
+ onMounted(()=>window.addEventListener('post-change',syncPost))
+ onUnmounted(()=>window.removeEventListener('post-change',syncPost))
  onMounted(async()=>{window.addEventListener('hashchange',hash);window.addEventListener('session-expired',logout);if(token.value){await run(async()=>user.value=await api('/users/me'));await load()}})
  onUnmounted(()=>{clearInterval(timer);socket?.close();window.removeEventListener('hashchange',hash);window.removeEventListener('session-expired',logout)})
- return {openConversation,confirmStory,feedQuery,feedPage,feedTotal,publishSpot,moreHistory,postcard,api,run,token,user,page,rows,loading,error,notice,keyword,auth,register,busy,selected,comments,comment,conversation,messages,text,chatState,agentMessages,question,draft,image,memory,nav,title,go,logout,login,load,openPost,addComment,publish,openChat,history,send,direct,ask,join,spot}
+ return {archive,archiveDay,album,archiveBusy,archiveError,cursor,clearArchive,browseArchive,newBelow,jumpLatest,checkBottom,clearGuide,inbox,toolsPanel,composer,drafts,finding,searchText,messageKind,sending,failed,closeRoom,enterSend,addEmoji,results,jumpMessage,preview,roomName,publishDate,palOpen,palTrigger,guideInput,togglePal,guideError,bubbles,chatMembers,thinking,cloudHappy,greetCloud,bursts,toggleLike,reacting,people,openConversation,confirmStory,feedQuery,feedPage,feedTotal,publishSpot,moreHistory,postcard,api,run,token,user,page,rows,loading,error,notice,keyword,auth,register,busy,selected,comments,comment,conversation,messages,text,chatState,agentMessages,question,draft,image,memory,nav,title,go,logout,login,load,openPost,addComment,publish,openChat,history,send,direct,ask,join,spot}
 },template:`
-<div v-if="!token" class="login-shell"><section class="login-intro"><brand-logo/><span class="eyebrow">MOMENT SYNC / 校园时光笔记</span><h1>把日常，<br>写成值得<mark>珍藏</mark>的光。</h1><p>在电脑上继续你的校园故事。<br>同一账号，同一本笔记，同频的人一直都在。</p><div class="stamp">拾光<br>同频</div></section><form class="paper login-form" @submit.prevent="login"><span class="eyebrow">翻开你的时光本</span><h2>{{register?'注册拾光':'欢迎回来'}}</h2><label>账号<input v-model.trim="auth.username" required autocomplete="username" maxlength="50"></label><label>密码<input v-model="auth.password" required type="password" :autocomplete="register?'new-password':'current-password'"></label><p v-if="error" role="alert" class="error">{{error}}</p><button class="primary" :disabled="busy">{{busy?'正在连接…':register?'注册并登录':'登录进入拾光'}}</button><button type="button" class="link" @click="register=!register">{{register?'已有账号，返回登录':'第一次来？注册一个账号'}}</button><p class="muted">与微信小程序使用同一业务账号</p></form></div>
-<div v-else class="shell"><aside><a class="brand" href="#home"><brand-logo/><div><strong>拾光同频</strong><small>校园时光笔记</small></div></a><div class="nav-caption">我的校园手账</div><nav aria-label="主导航"><a v-for="n in nav" :href="'#'+n[0]" :class="{active:page===n[0]}" :aria-current="page===n[0]?'page':undefined"><notebook-icon :name="n[0]"/><div class="nav-copy"><strong>{{n[1]}}</strong><small>{{({home:'CAMPUS MOMENTS',social:'FIND YOUR PEOPLE',chat:'LETTERS & CHATS',scenery:'CAMPUS POSTCARDS',memory:'MEMORY COLLECTION',agent:'YOUR LITTLE GUIDE',profile:'MY NOTEBOOK'})[n[0]]}}</small></div></a></nav><div class="aside-bottom"><img v-if="user?.avatarUrl" :src="$mediaSrc(user.avatarUrl)" class="sidebar-avatar" alt="我的头像"><p>{{user?.nickname||user?.username||'校园同学'}}</p><button class="link" @click="logout">退出登录</button></div></aside><main :class="{'profile-page':page==='profile'}"><header><div><span class="eyebrow">拾光同频 / {{title}}</span><h1>{{page==='home'?'此刻的':title}}<mark v-if="page==='home'">光</mark></h1><p class="muted">记录校园里的小事，也与同频的人相遇。</p></div><button class="primary" @click="go('publish')">＋ 写下印记</button></header><p v-if="notice" class="notice" role="status">{{notice}} <button class="link" @click="notice=''">关闭</button></p><p v-if="error" class="error paper" role="alert">{{error}} <button @click="load">重试</button></p>
-<feature-panel v-if="['social','profile','memory','scenery'].includes(page)" :page="page" :user="user" @chat="openConversation" @publish="publishSpot=$event;go('publish')" @updated="user=$event" @logout="logout" @direct="direct"/>
-<post-editor v-else-if="page==='publish'" :spot="publishSpot" @saved="notice='印记已保存';publishSpot=null;go('home')" @cancel="go('home')"/>
-<template v-else-if="page==='agent'"><section class="paper assistant"><h2>拾光助手</h2><p class="muted">回顾记忆、整理故事，或者寻找当季校园风物。</p><article v-for="(m,i) in agentMessages" :key="i" :class="['agent-message',m.role]"><small>{{m.role==='user'?'我':'拾光助手'}}</small><p>{{m.content}}</p><div class="agent-results"><button v-for="p in m.result?.posts" :key="p.id" @click="openPost(p)">翻开 {{p.title}} →</button><button v-for="u in m.result?.similarUsers" :key="u.userId||u.id" @click="direct(u)">{{u.nickname}} · 发起对话</button><section v-if="m.result?.storyDraft" class="paper"><h3>{{m.result.storyDraft.title}}</h3><p>{{m.result.storyDraft.description}}</p><small>收录 {{m.result.storyDraft.postIds.length}} 条印记 · 仅自己可见</small><button :disabled="busy||m.saved" @click="confirmStory(m)">{{m.saved?'已保存':'确认创建故事集'}}</button></section></div></article><form @submit.prevent="ask" class="compose"><input v-model="question" maxlength="500" placeholder="想回顾哪一段校园时光？" required><button class="primary" :disabled="busy">{{busy?'思考中…':'发送'}}</button></form></section></template>
-<template v-else-if="page==='chat'"><div class="chat-grid paper"><section class="conversation-list"><h2>消息信箱</h2><button v-for="r in rows" :key="r.id" class="conversation" @click="openChat(r)"><strong>{{r.title||r.name||'校园会话'}}</strong><small>{{r.lastMessage?.content||r.lastMessage||'翻开对话'}} <b v-if="r.unreadCount">{{r.unreadCount}}</b></small></button><p v-if="!rows.length" class="muted">还没有会话，可以从好友列表发起聊天。</p></section><section class="chat-room" v-if="conversation"><div class="chat-heading"><strong>{{conversation.title||conversation.name||'校园会话'}}</strong><small>{{chatState}}</small></div><chat-tools :conversation="conversation" @sent="history" @left="conversation=null;load()"/><div class="messages"><button v-if="moreHistory" @click="run(()=>history(true))">查看更早消息</button><article v-for="m in messages" :key="m.id" :class="['message',String(m.senderId)===String(user?.id)?'self':'']"><small>{{m.senderNickname||m.senderName||'校园同学'}} · {{m.createdAt}}</small><img v-if="m.messageType==='IMAGE'" :src="$mediaSrc(m.content)" alt="聊天图片"><a v-else-if="m.messageType==='POSTCARD'&&postcard(m.content).imageUrl" :href="$mediaSrc(postcard(m.content).imageUrl)" target="_blank" rel="noopener"><img :src="$mediaSrc(postcard(m.content).imageUrl)" alt="校园明信片"><p>{{postcard(m.content).blessingText}}</p></a><article v-else-if="m.messageType==='POST_CARD'"><button v-if="m.cardAvailable" @click="openPost({id:m.refPostId})">{{m.postCard?.title||'查看印记'}}</button><span v-else>印记暂不可用</span></article><p v-else>{{m.messageType==='TEXT'?m.content:m.messageType==='POSTCARD'?'[校园明信片]':m.messageType==='POST_CARD'?'[分享印记]':m.content}}</p></article></div><form class="compose" @submit.prevent="send"><input v-model="text" placeholder="写一封即时来信…" maxlength="2000" required><button class="primary" :disabled="busy">发送</button></form></section><div v-else class="empty">选择一段对话，继续你们的故事。</div></div></template>
-<template v-else><feed-bar v-if="page==='home'" @search="feedQuery=$event;load()"/><div v-if="false" class="toolbar"><form @submit.prevent="load"><input v-model="keyword" placeholder="搜索校园里的记忆…"><button :disabled="loading">查找</button></form><span class="muted">校园时光 / 与小程序同步</span></div><div v-if="page==='memory'" class="tabs"><button v-for="m in [['timeline','时光轴'],['stories','故事集'],['capsules','时光胶囊'],['annual-report','年度报告']]" :class="{primary:memory===m[0]}" @click="memory=m[0]">{{m[1]}}</button></div><section v-if="page==='profile'&&user" class="paper profile"><span class="brand-icon">{{(user.nickname||user.username||'光').slice(0,1)}}</span><div><h2>{{user.nickname||user.username}}</h2><p class="muted">@{{user.username}} · 我的校园好友</p></div></section><p v-if="loading" class="paper empty" role="status">正在翻阅校园笔记…</p><p v-else-if="!rows.length" class="paper empty">这一页还没有记录，试着在小程序或这里写下第一条印记。</p><div v-else :class="['cards',page==='scenery'?'scenery-cards':'']"><article v-for="(r,i) in rows" :key="r.id||i" class="paper card"><img v-if="r.coverUrl||r.imageUrl" :src="$mediaSrc(r.coverUrl||r.imageUrl)" alt="校园记录" loading="lazy"><span class="eyebrow">{{r.campus==='LIHU'?'丽湖校区':r.campus==='YUEHAI'?'粤海校区':r.author?.nickname||r.authorNickname||'校园拾光'}}</span><h2>{{r.title||r.name||r.nickname||r.username||r.year+' 年的记忆'}}</h2><p>{{r.content||r.description||r.photoTip||r.summary||'一段值得珍藏的校园时光。'}}</p><footer><small class="muted">{{r.createdAt||r.bloomText||''}}</small><button v-if="page==='home'" @click="openPost(r)">翻开看看 →</button><button v-if="page==='social'" @click="join(r)" :disabled="busy">加入圈子</button><button v-if="page==='profile'" @click="direct(r)" :disabled="busy">发消息</button><button v-if="page==='scenery'" @click="spot(r)">查看风物</button></footer></article></div><button v-if="page==='home'&&rows.length<feedTotal" :disabled="loading" @click="feedPage++;load(true)">再翻一页</button></template>
-</main><post-detail v-if="selected" :key="selected.id" :post="selected" :user="user" @close="selected=null" @updated="load()" @direct="direct"/></div>`})
+<div v-if="!token" class="login-shell"><section class="login-intro"><brand-logo/><span class="eyebrow">MOMENT SYNC / 校园时光笔记</span><h1>把日常，<br>写成值得<mark>珍藏</mark>的光。</h1><p>在电脑上继续你的校园故事。<br>同一账号，同一本笔记，同频的人一直都在。</p><div class="welcome-lake" aria-hidden="true"><div class="stamp">拾光<br>同频</div></div></section><form class="paper login-form" @submit.prevent="login"><span class="eyebrow">翻开你的时光本</span><h2>{{register?'注册拾光':'欢迎回来'}}</h2><label>账号<input v-model.trim="auth.username" required autocomplete="username" maxlength="50"></label><label>密码<input v-model="auth.password" required type="password" :autocomplete="register?'new-password':'current-password'"></label><p v-if="error" role="alert" class="error">{{error}}</p><button class="primary" :disabled="busy">{{busy?'正在连接…':register?'注册并登录':'登录进入拾光'}}</button><button type="button" class="link" @click="register=!register">{{register?'已有账号，返回登录':'第一次来？注册一个账号'}}</button><p class="muted">与微信小程序使用同一业务账号</p></form></div>
+<div v-else class="shell"><aside><a class="brand" href="#home"><brand-logo/><div><strong>拾光同频</strong><small>校园时光笔记</small></div></a><div class="nav-caption">我的校园手账</div><nav aria-label="主导航"><a v-for="n in nav" :href="'#'+n[0]" :class="{active:page===n[0]}" :aria-current="page===n[0]?'page':undefined"><notebook-icon :name="n[0]"/><div class="nav-copy"><strong>{{n[1]}}</strong><small>{{({home:'CAMPUS MOMENTS',social:'FIND YOUR PEOPLE',chat:'LETTERS & CHATS',scenery:'CAMPUS POSTCARDS',memory:'MEMORY COLLECTION',agent:'YOUR LITTLE GUIDE',profile:'MY NOTEBOOK'})[n[0]]}}</small></div></a></nav><div class="aside-bottom"><button class="my-mini" @click="go('profile')"><span class="portrait"><span>{{(user?.nickname||user?.username||'我').slice(0,1)}}</span><img v-if="user?.avatarUrl" :key="user.avatarUrl" :src="$mediaSrc(user.avatarUrl)" @error="$event.target.hidden=true" alt=""></span><span>{{user?.nickname||user?.username||'校园同学'}}</span></button><button class="link" @click="logout">退出登录</button></div></aside><main :data-page="page" :class="{'profile-page':page==='profile','journal':page==='home'}"><header v-if="!['chat','publish','profile'].includes(page)" :key="page"><span v-if="page==='home'" class="paper-flight" aria-hidden="true"><span class="fold-plane"></span></span><button v-if="page==='home'" type="button" aria-label="和小云朵打招呼" class="sky-pal" :class="{happy:cloudHappy}" @click="greetCloud"><span class="puff"><span class="puff-eyes"></span><span class="puff-smile"></span><span class="puff-cheeks"></span><span class="puff-heart">♥</span></span><span class="sky-star star-one">✦</span><span class="sky-star star-two">✦</span></button><div><span class="eyebrow">{{page==='home'?'拾光同频  /  校园手账':'拾光同频  /  '+title}}</span><h1>{{page==='home'?'此刻的':title}}<mark v-if="page==='home'">光</mark></h1><p class="muted">{{({home:'记录校园里的小事，也与同频的人相遇。',social:'从共同的兴趣出发，找到一起做事的人。',chat:'翻开私信、群聊和最近的来信。',scenery:'沿着地图散步，把喜欢的风景寄出去。',memory:'按时间翻阅印记，重温一起写过的故事。',agent:'找回一段记忆，或为今天的印记找点灵感。',publish:'选一张照片，写下此刻的心情。'})[page]}}</p></div><button v-if="page!=='agent'" class="primary" @click="go('publish')">＋ 写下印记</button></header><p v-if="notice" class="notice" role="status">{{notice}} <button class="link" @click="notice=''">关闭</button></p><p v-if="error" class="error paper" role="alert">{{error}} <button @click="load">重试</button></p>
+<feature-panel v-if="user && ['social','profile','memory','scenery'].includes(page)" :page="page" :user="user" @chat="openConversation" @diary="publishDate=$event;go('publish')" @publish="publishSpot=$event;go('publish')" @updated="user=$event" @logout="logout" @direct="direct"/>
+<post-editor v-else-if="page==='publish' && user" :key="user.id" :user="user" :spot="publishSpot" :initial-date="publishDate" @saved="notice='印记已保存';publishSpot=null;go('home')" @cancel="go('home')"/>
+
+<template v-else-if="page==='chat'">
+<inbox v-if="user" ref="inbox" :current="conversation" :user="user" :drafts="drafts" @open="openChat" @direct="direct" @removed="closeRoom" @sync="conversation=$event">
+<section class="chat-room" v-if="conversation">
+<div class="chat-heading">
+ <button class="room-back" @click="closeRoom" aria-label="返回会话列表">‹</button>
+ <button class="room-title" @click="conversation.type==='GROUP'?toolsPanel?.settings():conversation.peer?.id&&$person(conversation.peer.id)">
+ <strong>{{roomName(conversation)}}{{conversation.type==='GROUP'?' ('+chatMembers.length+')':''}}</strong><small>{{chatState}}</small></button>
+ <button @click="finding=!finding" :aria-pressed="finding">查记录</button>
+ <button @click="toolsPanel?.settings()" v-if="conversation.type==='GROUP'">群设置</button>
+ <button v-else-if="conversation.peer?.id" @click="$person(conversation.peer.id)">资料</button>
+</div>
+<section class="record-finder" v-if="finding" @keydown.esc="finding=false">
+ <div class="archive-tabs"><button @click="clearArchive()" :aria-pressed="!archiveDay&&!album">会话内查找</button>
+ <input type="date" aria-label="按日期查找" v-model="archiveDay" @change="browseArchive()">
+ <button @click="album=!album;browseArchive()" :aria-pressed="album">聊天相册</button></div>
+ <template v-if="archiveDay||album">
+ <p v-if="archiveError" role="alert">{{archiveError}} <button @click="browseArchive()">重试</button></p>
+ <small v-else-if="!archiveBusy&&!archive.length&&!cursor">没有匹配的记录</small>
+ <section :class="{'archive-grid':album}">
+ <article v-for="m in archive" :key="m.id">
+ <small>{{m.createdAt}} · {{m.senderId===user.id?'我':chatMembers.find(u=>u.userId===m.senderId)?.nickname||conversation.peer?.nickname||'同学'}}</small>
+ <a v-if="m.messageType==='IMAGE'" :href="$mediaSrc(m.content)" target="_blank" rel="noopener"><img :src="$mediaSrc(m.content)" loading="lazy" alt="查看聊天图片"></a>
+ <div v-else>{{preview(m)}}</div></article></section>
+ <small v-if="archiveBusy">正在查找…</small><button v-else-if="cursor" @click="browseArchive(true)">更早的记录</button>
+ </template><template v-else>
+ <div><input type="search" v-model="searchText" placeholder="搜索内容或发送人" aria-label="搜索聊天记录"><select v-model="messageKind" aria-label="消息类型"><option value="all">全部类型</option><option value="TEXT">文字</option><option value="IMAGE">图片</option><option value="POSTCARD">明信片</option><option value="POST_CARD">印记</option></select></div>
+ <small>已加载 {{messages.length}} 条 · 匹配 {{results.length}} 条</small>
+ <button v-if="moreHistory" :disabled="busy" @click="run(()=>history(true))">继续向前查找</button>
+ <button class="record-hit" v-for="{m,name} in results.slice().reverse()" :key="m.id" @click="jumpMessage(m.id)"><small>{{name}} · {{m.createdAt}}</small>{{preview(m)}}</button></template>
+</section>
+<div class="messages" @scroll.passive="checkBottom" role="log" aria-label="聊天记录">
+  <button class="earlier" :disabled="busy" v-if="moreHistory" @click="run(()=>history(true))">查看更早消息</button>
+  <template v-for="{m,mine,name,avatar,stamp} in bubbles" :key="m.id">
+    <time v-if="stamp" class="chat-time" :title="m.createdAt">{{stamp}}</time>
+    <article class="message" :id="'chat-message-'+m.id" :class="{self:mine}" :aria-label="name" :title="m.createdAt">
+      <button v-if="m.senderId" class="chat-face" :aria-label="'查看'+name+'的资料'" :title="name" @click="$person(m.senderId)">
+        <span>{{name.slice(0,1)}}</span>
+        <img v-if="avatar" :key="avatar" :src="$mediaSrc(avatar)" alt="" @error="$event.target.hidden=true">
+      </button>
+      <div class="chat-body">
+        <small v-if="!mine && conversation.type==='GROUP'">{{name}}</small>
+        <a v-if="m.messageType==='IMAGE'" :href="$mediaSrc(m.content)" target="_blank" rel="noopener"><img class="chat-photo" :src="$mediaSrc(m.content)" alt="聊天图片"></a>
+        <mail-print v-else-if="m.messageType==='POSTCARD'&&postcard(m.content)?.imageUrl" :key="m.id" :card="postcard(m.content)"/>
+        <div v-else-if="m.messageType==='POST_CARD'" class="chat-bubble">
+          <button class="chat-post" v-if="m.cardAvailable" @click="openPost({id:m.refPostId})"><small>拾光同频 · 分享印记</small>{{m.postCard?.title||'查看印记'}} ↗</button>
+          <span v-else>印记暂不可用</span>
+        </div>
+        <div v-else class="chat-bubble">{{m.messageType==='POSTCARD'?'[校园明信片]':m.content}}</div>
+      </div>
+    </article>
+  </template>
+</div>
+<button v-if="newBelow" class="latest-strip" @click="finding=false;jumpLatest()">↓ {{newBelow}} 条新消息 · 回到底部</button>
+<chat-tools ref="toolsPanel" :key="conversation.id" :conversation="conversation" :user="user" @emoji="addEmoji" @members="chatMembers=$event" @sent="history(false,true).catch(()=>chatState='网络异常，正在重试')" @changed="inbox?.refresh()" @left="closeRoom();inbox?.refresh()"/>
+<div v-if="conversation.readOnly" class="room-readonly">此会话仅可查看历史消息</div>
+<form v-else class="compose room-compose" @submit.prevent="send">
+ <textarea rows="2" ref="composer" v-model="text" :readonly="sending" @keydown.enter="enterSend" @input="failed=''" maxlength="2000" placeholder="写消息，Shift + Enter 换行" aria-label="聊天输入框"></textarea>
+ <div><span v-if="failed" role="alert" class="inbox-error">{{failed}}</span><small v-else>{{text.length}} / 2000</small>
+ <button class="primary" :disabled="sending||!text.trim()">{{sending?'发送中…':failed?'重试':'发送'}}</button></div></form>
+</section></inbox></template>
+<template v-else-if="page!=='agent'"><feed-bar v-if="page==='home'" @search="feedQuery=$event;rows=[];load()"/><div v-if="false" class="toolbar"><form @submit.prevent="load"><input v-model="keyword" placeholder="搜索校园里的记忆…"><button :disabled="loading">查找</button></form><span class="muted">校园时光 / 与小程序同步</span></div><div v-if="page==='memory'" class="tabs"><button v-for="m in [['timeline','时光轴'],['stories','故事集'],['capsules','时光胶囊'],['annual-report','年度报告']]" :class="{primary:memory===m[0]}" @click="memory=m[0]">{{m[1]}}</button></div><section v-if="page==='profile'&&user" class="paper profile"><span class="brand-icon">{{(user.nickname||user.username||'光').slice(0,1)}}</span><div><h2>{{user.nickname||user.username}}</h2><p class="muted">@{{user.username}} · 我的校园好友</p></div></section><div v-if="loading&&!rows.length" role="status" class="cards loading-notes" aria-label="正在翻阅校园笔记"><div v-for="i in 2" :key="i" class="paper note-placeholder" aria-hidden="true"><i></i><i></i><i></i></div></div>
+<section v-else-if="!rows.length&&!error" class="paper blank-note"><brand-logo/><h2>{{feedQuery.keyword?'没有找到相关印记':'这一页还没有印记'}}</h2><p>{{feedQuery.keyword?'试试更短的关键词，或调整筛选条件。':'用一张照片或一句话，记下今天的校园生活。'}}</p><button v-if="!feedQuery.keyword" class="primary" @click="go('publish')">＋ 写下印记</button></section><div v-else-if="rows.length" :class="['cards',page==='scenery'?'scenery-cards':'']"><article v-for="(r,i) in rows" :key="r.id||i" class="paper card" :class="{'text-entry':!r.coverUrl&&!r.imageUrl}"><button v-if="r.coverUrl||r.imageUrl" class="entry-cover" @click="openPost(r)" :aria-label="'查看印记 '+r.title"><img :src="$mediaSrc(r.coverUrl||r.imageUrl)" alt="校园记录" loading="lazy"><span v-if="r.media?.length>1" class="note-count">{{r.media.length}} 项</span></button><button v-if="r.author?.id" class="person-link" @click="$person(r.author.id)"><img v-if="r.author.avatarUrl" :src="$mediaSrc(r.author.avatarUrl)" alt=""><span v-else class="initial">{{r.author.nickname?.slice(0,1)||'光'}}</span>{{r.author.nickname}}</button><span v-else class="eyebrow">{{r.campus==='LIHU'?'丽湖校区':r.campus==='YUEHAI'?'粤海校区':r.author?.nickname||r.authorNickname||'校园拾光'}}</span><span v-if="r.mood" class="note-mood">{{r.mood}}</span><h2><button class="entry-title"  @click="openPost(r)">{{r.title||r.name||r.nickname||r.username||'校园印记'}}</button></h2><p>{{r.content||r.description||r.photoTip||r.summary||'一段值得珍藏的校园时光。'}}</p><div v-if="r.campusLocation||r.tags?.length" class="entry-labels"><span v-if="r.campusLocation">{{r.campusLocation}}</span><span v-for="t in r.tags?.slice(0,3)" :key="t.id"># {{t.name}}</span></div><footer><small class="muted" :title="r.createdAt">{{r.createdAt?.slice(0,16)||r.bloomText||''}}</small><template v-if="page==='home'"><button class="love-control" :class="{'love-pop':bursts[r.id]}" @animationend.self="delete bursts[r.id]" :disabled="reacting[r.id]" :aria-pressed="!!r.reactions?.includes('RESONATE')" @click="toggleLike(r)">{{r.reactions?.includes('RESONATE')?'♥':'♡'}} 点赞 {{r.likeCount??''}}</button><button @click="openPost(r)">评论 {{r.commentCount||0}} →</button></template><button v-if="page==='social'" @click="join(r)" :disabled="busy">加入圈子</button><button v-if="page==='profile'" @click="direct(r)" :disabled="busy">发消息</button><button v-if="page==='scenery'" @click="spot(r)">查看风物</button></footer></article></div><button class="next-leaf" v-if="page==='home'&&feedPage*20<feedTotal" :disabled="loading" @click="feedPage++;load(true)">{{loading?'正在加载…':'再翻一页'}}<span aria-hidden="true">⌄</span></button></template>
+<section v-if="page==='agent'||palOpen" class="paper assistant" :class="{'pal-panel':page!=='agent'}" aria-label="拾光助手" @keydown.esc="palOpen&&togglePal()">
+<div v-if="palOpen" class="pal-bar"><camera-pal :pose="thinking?'read':'wave'"/><strong>小拾 · AI 助手</strong><a href="#agent">展开 ↗</a><button type="button" aria-label="收起小拾" @click="togglePal">×</button></div>
+<button v-if="agentMessages.length" class="link clear-guide" :disabled="thinking" @click="clearGuide">清空本机对话</button>
+<div class="guide-log" role="log" aria-label="助手对话">
+<div v-if="!agentMessages.length" class="guide-welcome">
+  <div class="guide-lake" aria-hidden="true"><camera-pal :pose="thinking?'read':'wave'"/></div>
+  <h2>我是小拾，今天想翻哪一页？</h2>
+  <div class="guide-options">
+    <button type="button" v-for="[icon,label,prompt] in [['☼','回顾印记','帮我回顾最近的校园印记'],['✧','整理故事','把我的印记整理成一个故事集'],['❀','探索风物','最近校园里有哪些当季风物？']]" :key="label" @click="question=prompt;$refs.guideInput.focus()"><span aria-hidden="true">{{icon}}</span>{{label}}</button>
+  </div>
+</div><article v-for="(m,i) in agentMessages" :key="i" :class="['pal-line',m.role]">
+<button v-if="m.role==='user'" class="my-mini" aria-label="我的扉页" @click="palOpen=false;go('profile')"><span class="portrait"><span>{{(user?.nickname||user?.username||'我').slice(0,1)}}</span><img v-if="user?.avatarUrl" :key="user.avatarUrl" :src="$mediaSrc(user.avatarUrl)" @error="$event.target.hidden=true" alt=""></span></button><img v-else class="pal-face" src="/xiaoshi-wave.svg" alt="小拾">
+<div :class="['agent-message',m.role]"><small>{{m.role==='user'?'我':'小拾'}}</small><p>{{m.content}}</p><div class="agent-results"><button v-for="p in m.result?.posts" :key="p.id" @click="palOpen=false;openPost(p)"><span>{{p.title||"未命名印记"}}</span><span>↗</span></button><button v-for="u in m.result?.similarUsers" :key="u.userId||u.id" @click="palOpen=false;direct(u)">{{u.nickname}} · 发起对话</button><section v-if="m.result?.storyDraft" class="paper"><h3>{{m.result.storyDraft.title}}</h3><p>{{m.result.storyDraft.description}}</p><small>收录 {{m.result.storyDraft.postIds.length}} 条印记 · 仅自己可见</small><button :disabled="busy||m.saved" @click="confirmStory(m)">{{m.saved?'已保存':'确认创建故事集'}}</button></section></div></div></article><div class="thinking-note" v-if="thinking" role="status">拾光助手正在翻阅记忆<span class="ink-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div><div v-if="guideError" role="alert" class="pal-error">{{guideError}}</div><form @submit.prevent="ask" class="compose"><input ref="guideInput" v-model="question" :readonly="thinking" maxlength="500" placeholder="想回顾哪一段校园时光？" required><button class="primary" :disabled="thinking||!question.trim()">{{thinking?'思考中…':'发送'}}</button></form></section>
+</main><teleport to="body"><companion ref="palTrigger" :page="page" :thinking="thinking" :hidden="page==='agent'||palOpen" @open="togglePal"/></teleport><post-detail v-if="selected" :key="selected.id" :post="selected" :user="user" @close="selected=null" @updated="load()" @direct="direct"/><user-card v-for="(id,i) in people" :key="i+'-'+id" :id="id" :user="user" @close="people.pop()" @direct="direct"/></div>`})
 app.config.globalProperties.$mediaSrc = mediaSrc
+app.config.globalProperties.$person=showPerson
 app.mount('#app')

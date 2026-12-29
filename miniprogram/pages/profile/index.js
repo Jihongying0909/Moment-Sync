@@ -1,6 +1,10 @@
 const { getServices } = require('../../app');
 
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
   data: {
     authenticated: false,
     user: null,
@@ -107,6 +111,13 @@ Page({
       router.openSceneryAlbum({ tab: 'postcards' })
     );
   },
+  onOpenMemoryView(event) {
+    const view = event.currentTarget.dataset.view;
+    if (!['calendar', 'footprint', 'badges', 'film'].includes(view)) return;
+    return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index?view=' + view,
+      router => router.openTimeline({ view }));
+  },
+
   onOpenTimeline() {
     return this.ensureAuthedNavigate('/modules/memory/pages/timeline/index', (router) => router.openTimeline());
   },

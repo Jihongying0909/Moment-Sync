@@ -1167,3 +1167,58 @@ td small {
 .ai-suggestion{margin-top:14px;padding:12px 14px;border-left:5px solid var(--sage-ink);background:var(--sage);border-radius:4px var(--radius-paper) var(--radius-paper) 4px}.ai-suggestion p{margin-top:6px;color:var(--ink)}
 .comment-thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.comment-thumb{width:56px;height:56px;display:block}
 @media(max-width:600px){.topbar__actions .environment-badge{display:none}.agent-trigger{padding:8px 10px;font-size:13px}.form-grid{grid-template-columns:1fr}.form-grid__wide{grid-column:auto}.report-card{align-items:stretch}.report-card__actions{flex-wrap:wrap}.heading-actions{flex-wrap:wrap}}
+
+/* Campus operations */
+:root{--ink:#25392e;--ink-strong:#213b2d;--bg:#f5f6ef;--border-soft:#d2dbcf;--radius-paper:18px;--radius-btn:10px;--radius-input:10px;--radius-chip:14px}
+.sidebar{background:#fcfbf4;border-right:1px solid #dfe4d7;overflow-y:auto}
+.nav-list{gap:5px;margin:28px 0 18px}
+.nav-list a{display:flex;align-items:center;gap:14px;padding:12px 15px;font-size:15px;font-weight:500;color:#4b5e50}
+.nav-list a svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.nav-list a.is-active{background:#345b48;color:white;box-shadow:0 4px 10px #37574215;border-color:transparent}
+.nav-list a:hover:not(.is-active){background:#ecf1e5;border-color:transparent}
+.app-shell .topbar{background:#fffef9;border-bottom:1px solid #dfe6d8}
+.app-shell .topbar h1{font-size:21px}
+.app-shell .topbar p,.section-heading .eyebrow{color:#587058;letter-spacing:.13em}
+.app-shell .section-heading{gap:12px;flex-wrap:wrap}
+.section-heading h2{color:#274233}
+.app-shell :is(.content-card,.stat-card,.table-card),.login-card{border:1px solid #dce4d8;box-shadow:0 5px 18px #2e4c3409;border-radius:18px;background:#fffef9;min-width:0}
+.stat-grid.stat-grid--four{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.stat-card{--accent:#52786a;--wash:#e3ede4;padding:20px 22px}
+.stat-card--green{--accent:#58794b;--wash:#e4eed5}
+.stat-card--violet{--accent:#616491;--wash:#eeedf8}
+.stat-card--amber{--accent:#a45031;--wash:#f9e4d3}
+.stat-grid .stat-card::after{inset:auto -24px -36px auto;border-radius:50%;width:110px;height:110px;background:var(--wash);box-shadow:0 0 0 12px #ffffff90,0 0 0 13px var(--wash)}
+.stat-grid .stat-card::before{content:"";display:inline-block;background:var(--accent);width:8px;height:8px;border-radius:50%;margin-right:8px}
+.stat-grid .stat-card span{display:inline;font-size:14px;color:#4d604f}
+.stat-grid .stat-card strong{display:block;color:var(--accent);font-size:clamp(24px,2.4vw,36px);font-variant-numeric:tabular-nums;position:relative;z-index:1;overflow-wrap:anywhere;margin-top:8px}
+.review-link .stat-card{height:100%}
+.review-link:hover .stat-card{border-color:var(--accent)}
+.chart-panel header h3{font-size:17px;color:#294536}
+.chart-panel header p{font-size:13px}
+.chart-panel .paper-tape{display:none}
+.app-shell .filter-bar{gap:10px;flex-wrap:wrap}
+.filter-bar input,.filter-bar select,.login-card input{background:#fafbf6;border:1px solid #cedac8;min-width:0}
+.table-scroll th{background:#edf2e9;color:#415942;white-space:nowrap}
+.table-scroll td{border-bottom:1px solid #e8ece3;line-height:1.65}
+.table-scroll tbody tr:hover{background:#f3f7ed}
+.login-page{background:radial-gradient(ellipse at 10% 80%,#d9e9d4,transparent 55%),#f7f4e9}
+.login-page .login-intro h1{font-size:clamp(30px,3.6vw,52px);line-height:1.4}
+.login-card{box-shadow:0 18px 54px #304f3515;padding:clamp(22px,3vw,40px)}
+.login-page .primary-button,.app-shell .primary-button{background:#345b48;border-color:#345b48;color:white;box-shadow:none}
+.login-page .primary-button:hover,.app-shell .primary-button:hover{background:#264635}
+@media(max-width:1150px){.stat-grid.stat-grid--four{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ .stat-grid.stat-grid--four{gap:10px}
+ .stat-grid .stat-card{padding:15px 12px}
+ .stat-grid .stat-card::after{width:76px;height:76px}
+ .stat-grid .stat-card span{font-size:12px}
+ .app-shell .topbar h1{font-size:16px}
+ .app-shell .topbar p{display:none}
+ .app-shell .topbar{gap:8px;flex-wrap:wrap}
+ .stat-grid .stat-card::before{display:none}
+ .filter-bar>*{max-width:100%}
+}
+
+.topbar .topbar__actions{margin-left:auto}
+.app-shell .topbar .agent-trigger{background:#eff4e9;color:#365b48;border:1px solid #cbd8c6;box-shadow:none}
+.app-shell .topbar .environment-badge{border:1px solid #edddb0;color:#805f23;background:#fdf2d8}

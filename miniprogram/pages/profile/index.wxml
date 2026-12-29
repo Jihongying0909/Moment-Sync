@@ -1,10 +1,10 @@
 <view class="notebook">
   <view class="eyebrow">拾光同频 / 个人中心</view>
   <view class="heading">我的<text class="marker">扉页</text></view>
-  <view class="subtitle">管理当前登录身份，进入个人拾光记忆馆回望校园日常。</view>
+  <view class="subtitle">从这里，翻回你在校园的每一天。</view>
 
   <view wx:if="{{authenticated}}" class="paper profile-card">
-    <view class="profile-head">
+    <view class="profile-head" bindtap="goEditProfile">
       <cloud-image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill" aria-label="用户头像" />
       <view wx:else class="avatar avatar-fallback">{{avatarInitial}}</view>
       <view class="profile-meta">
@@ -17,7 +17,7 @@
 
     <view class="profile-actions">
       <button class="button primary action-btn" bindtap="onOpenPublish">＋ 写下新印记</button>
-      <button class="button danger action-btn" bindtap="onLogout">退出登录</button>
+
     </view>
   </view>
 
@@ -28,13 +28,12 @@
   </view>
 
   <!-- 只有在登录状态下才显示统计区域 -->
-  <view wx:if="{{authenticated}}" class="stats-row" style="display:flex; justify-content:space-around; margin: 20rpx 0; padding: 20rpx 0; background: #fffdf6; border-radius: 16rpx;">
-    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followingCount}}</view><view style="font-size: 22rpx; color: #888;">关注</view></view>
-    <view style="text-align: center; flex: 1;"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.followerCount}}</view><view style="font-size: 22rpx; color: #888;">粉丝</view></view>
-    <view style="text-align: center; flex: 1;" bindtap="goFriends"><view style="font-weight: bold; font-size: 34rpx;">{{relationStats.friendCount}}</view><view style="font-size: 22rpx; color: #888;">好友</view></view>
+  <view wx:if="{{authenticated}}" class="stats-row">
+    <view><text>{{relationStats.followingCount}}</text>关注</view>
+    <view><text>{{relationStats.followerCount}}</text>粉丝</view>
+    <view bindtap="goFriends" role="button"><text>{{relationStats.friendCount}}</text>好友 ›</view>
   </view>
-
-  <view class="settings-group">
+  <view wx:if="{{authenticated}}" class="settings-group">
     <button size="mini" bindtap="goEditProfile">编辑资料</button>
     <button size="mini" bindtap="goPassword">修改密码</button>
     <button size="mini" bindtap="goNotifications">通知中心</button>
@@ -57,31 +56,49 @@
 
   <view class="memory-hall-head">
     <text class="hall-title">拾光记忆馆</text>
-    <text class="muted">个人记忆四件套</text>
   </view>
   <view class="memory-grid">
-    <view class="paper hall-card hall-sage" bindtap="onOpenTimeline">
+    <view class="paper hall-card hall-sage" bindtap="onOpenTimeline" role="button">
+      <view class="hall-icon">📜</view>
+      <view class="hall-name">时光轴</view>
+      <view class="muted hall-desc">按年月回看印记</view>
+    </view>
+    <view class="paper hall-card hall-cream" bindtap="onOpenMemoryView" data-view="calendar" role="button">
       <view class="hall-icon">📅</view>
-      <view class="hall-name">四维时光轴</view>
-      <view class="muted hall-desc">年月归档 · 去年今日 · 心情与足迹</view>
+      <view class="hall-name">拾光日历</view>
+      <view class="muted hall-desc">翻到某一天</view>
     </view>
-    <view class="paper hall-card hall-cream" bindtap="onOpenStories">
+    <view class="paper hall-card hall-gold" bindtap="onOpenMemoryView" data-view="footprint" role="button">
+      <view class="hall-icon">📍</view>
+      <view class="hall-name">个人足迹</view>
+      <view class="muted hall-desc">走过的校园角落</view>
+    </view>
+    <view class="paper hall-card hall-coral" bindtap="onOpenMemoryView" data-view="badges" role="button">
+      <view class="hall-icon">🏅</view>
+      <view class="hall-name">我的徽章</view>
+      <view class="muted hall-desc">查看点亮进度</view>
+    </view>
+    <view class="paper hall-card hall-sage" bindtap="onOpenMemoryView" data-view="film" role="button">
+      <view class="hall-icon">🎞</view>
+      <view class="hall-name">时光放映机</view>
+      <view class="muted hall-desc">重温照片里的故事</view>
+    </view>
+    <view class="paper hall-card hall-cream" bindtap="onOpenStories" role="button">
       <view class="hall-icon">📖</view>
-      <view class="hall-name">记忆故事集</view>
-      <view class="muted hall-desc">装订成册 · 邀请好友一起共建</view>
+      <view class="hall-name">故事集</view>
+      <view class="muted hall-desc">与好友一起成册</view>
     </view>
-    <view class="paper hall-card hall-coral" bindtap="onOpenCapsules">
+    <view class="paper hall-card hall-gold" bindtap="onOpenCapsules" role="button">
       <view class="hall-icon">⏳</view>
       <view class="hall-name">时光胶囊</view>
-      <view class="muted hall-desc">给未来的信 · 到期自动解封</view>
+      <view class="muted hall-desc">写给未来的信</view>
     </view>
-    <view class="paper hall-card hall-gold" bindtap="onOpenAnnualReport">
-      <view class="hall-icon">✨</view>
-      <view class="hall-name">年度拾光报告</view>
-      <view class="muted hall-desc">年度手账卡片 · 高光与同频伙伴</view>
+    <view class="paper hall-card hall-coral" bindtap="onOpenAnnualReport" role="button">
+      <view class="hall-icon">✉️</view>
+      <view class="hall-name">年度报告</view>
+      <view class="muted hall-desc">收藏这一年</view>
     </view>
   </view>
-
   <view class="paper agent-entry" bindtap="onOpenAgentChat">
     <view class="agent-entry-left">
       <view class="agent-entry-title">✨ 拾光助手</view>
@@ -89,4 +106,7 @@
     </view>
     <text class="agent-entry-arrow">→</text>
   </view>
+  <button wx:if="{{authenticated}}" class="logout-note" bindtap="onLogout">退出登录</button>
 </view>
+
+<camera-pal id="xiaoshi"/>

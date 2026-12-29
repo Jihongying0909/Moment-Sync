@@ -69,10 +69,23 @@ class SocialRepository {
         jdbc.update("DELETE FROM friendship WHERE (user_id=:from AND friend_id=:to) OR (user_id=:to AND friend_id=:from)", pair(from, to));
     }
 
+    PageResult<FollowerResponse> followers(long viewer, long user, PageRequest page) {
+        String source = " FROM user_follow f JOIN `user` u ON u.id=f.follower_id"
+                + " WHERE f.followee_id=:user AND u.id<>:user AND " + ACTIVE;
+        var params = new MapSqlParameterSource("user", user).addValue("viewer", viewer)
+                .addValue("limit", page.pageSize()).addValue("offset", page.offset());
+        long total = jdbc.queryForObject("SELECT COUNT(*)" + source, params, Long.class);
+        var items = jdbc.query("SELECT u.id,u.nickname,u.avatar_url,"
+                + " EXISTS(SELECT 1 FROM user_follow v WHERE v.follower_id=:viewer AND v.followee_id=u.id) AS followed"
+                + source + " ORDER BY f.created_at DESC,u.id DESC LIMIT :limit OFFSET :offset",
+                params, (rs, row) -> new FollowerResponse(rs.getString("id"), rs.getString("nickname"),
+                        rs.getString("avatar_url"), rs.getBoolean("followed")));
+        return new PageResult<>(items, total, page.page(), page.pageSize());
+    }
+
     PageResult<AuthorResponse> users(long user, String kind, PageRequest page) {
         String source = switch (kind) {
             case "following" -> "user_follow f JOIN `user` u ON u.id=f.followee_id WHERE f.follower_id=:user";
-            case "followers" -> "user_follow f JOIN `user` u ON u.id=f.follower_id WHERE f.followee_id=:user";
             case "friends" -> "friendship f JOIN `user` u ON u.id=f.friend_id WHERE f.user_id=:user AND EXISTS(SELECT 1 FROM friendship r WHERE r.user_id=u.id AND r.friend_id=:user)";
             default -> throw new IllegalArgumentException("Unknown relationship list");
         };
@@ -88,8 +101,14 @@ class SocialRepository {
         String where = " WHERE " + (incoming ? "receiver_id" : "sender_id") + "=:user" + (status == null ? "" : " AND status=:status");
         var params = new MapSqlParameterSource("user", user).addValue("status", status).addValue("limit", page.pageSize()).addValue("offset", page.offset());
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM friend_request" + where, params, Long.class);
-        var items = jdbc.query("SELECT * FROM friend_request" + where + " ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset",
-                params, (rs, row) -> requestRow(rs).response());
+        var items = jdbc.query("SELECT q.*, u.nickname AS sender_name, u.avatar_url AS sender_avatar FROM "
+                + "(SELECT * FROM friend_request" + where + " ORDER BY created_at DESC,id DESC LIMIT :limit OFFSET :offset) q "
+                + "LEFT JOIN `user` u ON u.id=q.sender_id AND " + ACTIVE + " ORDER BY q.created_at DESC,q.id DESC",
+                params, (rs, row) -> {
+                    var r = requestRow(rs).response();
+                    return new FriendRequestResponse(r.id(), r.senderId(), r.receiverId(), r.message(), r.status(),
+                            r.createdAt(), r.updatedAt(), rs.getString("sender_name"), rs.getString("sender_avatar"));
+                });
         return new PageResult<>(items, total, page.page(), page.pageSize());
     }
 

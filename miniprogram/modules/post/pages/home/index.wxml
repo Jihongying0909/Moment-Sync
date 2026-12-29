@@ -1,6 +1,9 @@
 <view class="notebook">
-  <view class="brand-hero">
+  <view class="brand-hero campus-banner">
     <brand-logo />
+    <view class="mini-flight" aria-hidden="true"><view class="plane-wing"></view></view>
+    <view class="lake-glints" aria-hidden="true"></view>
+    <view class="sky-pal {{cloudHappy ? 'happy' : ''}}" role="button" aria-label="和小云朵打招呼" bindtap="greetCloud"><view class="puff"><view class="puff-eyes"></view><view class="puff-smile"></view><view class="puff-cheeks"></view><view class="puff-heart">♥</view></view><view class="sky-star star-one">✦</view><view class="sky-star star-two">✦</view></view>
     <view class="brand-hero__text">
       <view class="eyebrow">拾光同频 / 校园记忆</view>
       <view class="heading">此刻的<text class="marker">光</text></view>
@@ -12,12 +15,16 @@
     <search-entry url="/modules/search-comment/pages/search/index" />
   </view>
 
-  <view class="resonance-strip">
+  <view wx:if="{{resonanceLoaded && !resonances.length}}" class="quiet-resonance">
+    <text wx:if="{{!resonanceFailed}}">✦ 今天还没有同频的印记哦</text>
+    <button wx:else class="link-button" bindtap="loadResonances">同频印记暂未加载，点此重试</button>
+  </view>
+  <view wx:elif="{{resonanceLoaded}}" class="resonance-strip">
     <view class="resonance-head">✦ 时光共振 · 此刻同频</view>
     <button wx:for="{{resonances}}" wx:key="id" class="resonance-item" data-index="{{index}}" bindtap="onResonance" aria-label="查看共振：{{item.title}}">
       {{item.title}} · {{item.eventDay}}<text class="muted"> · {{item.count}} 条</text>
     </button>
-    <view wx:if="{{resonanceLoaded && !resonances.length}}" class="resonance-empty">今天还没有同频的印记哦</view>
+
   </view>
 
   <view class="feed-tabs">
@@ -30,7 +37,7 @@
   </view>
 
   <view class="result-heading">
-    <text>校园时光</text>
+    <text class="feed-heading">校园时光</text>
     <text class="muted">{{loaded ? total + ' 条印记' : '正在翻阅'}}</text>
   </view>
 
@@ -38,7 +45,7 @@
     <text>{{error}}</text>
     <view class="state-action"><button class="button" bindtap="onRetry">重试</button></view>
   </view>
-  <view wx:if="{{loading && page === 0 && !error}}" class="paper state">正在翻阅校园时光…</view>
+  <view wx:if="{{loading && page === 0 && !error}}" class="paper opening-note" aria-label="正在翻阅校园时光"><view class="loading-author"></view><view class="loading-photo"></view><view class="loading-line"></view><text>正在翻阅校园时光…</text></view>
   <view wx:if="{{loaded && !loading && !error && total === 0}}" class="paper state">
     <view class="empty-mark">✎</view>
     <view class="empty-title">这本笔记本还是空的</view>
@@ -51,3 +58,5 @@
   <button wx:if="{{hasMore && !error}}" class="button more" disabled="{{loading}}" loading="{{loading}}" bindtap="onMore">{{loading ? '翻页中…' : '再翻一页'}}</button>
   <view wx:if="{{loaded && total > 0 && !hasMore && !loading}}" class="end-note">— 这一页时光，已翻到底 —</view>
 </view>
+
+<camera-pal id="xiaoshi"/>

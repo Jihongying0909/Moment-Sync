@@ -163,3 +163,25 @@
   font-size: 24rpx;
   color: #9e3d2b;
 }
+
+.book-entry{margin:24rpx auto}
+.book{height:740rpx}
+.leaf{height:700rpx;box-sizing:border-box;margin:6rpx 12rpx;padding:38rpx 32rpx 32rpx 50rpx;border:2rpx solid #d7ccaf;border-radius:8rpx 24rpx 24rpx 8rpx;display:flex;flex-direction:column;justify-content:center;gap:22rpx;background:linear-gradient(90deg,#e6dbc3,#fffbee 8%,#fffdf5);box-shadow:0 6rpx #f4ecd9,0 9rpx #c9bea6,0 17rpx 22rpx #66542620;transform-origin:left center}
+.leaf .print{display:block;width:100%;height:300rpx;flex-shrink:0;background:#fff;transform:rotate(-1deg);box-shadow:0 6rpx 14rpx #56453118}
+.date,.original,.book-nav{font-size:24rpx;color:#677459}
+.date,.leaf-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.leaf-title{font-size:36rpx;font-weight:bold}
+.prose{line-height:44rpx;font-size:27rpx;max-height:132rpx;overflow:hidden;word-break:break-all;background:repeating-linear-gradient(transparent 0 42rpx,#e8dfcf 42rpx 44rpx)}
+.book-nav{display:flex;align-items:center;justify-content:space-between}
+.current .leaf{animation:forward-leaf 1.02s ease-in-out}
+.reverse .current .leaf{transform-origin:right center;animation-name:back-leaf}
+@keyframes forward-leaf{from{transform:perspective(1200rpx) rotateY(-36deg);box-shadow:inset 80rpx 0 90rpx #87662e40}to{transform:perspective(1200rpx) rotateY(0)}}
+@keyframes back-leaf{from{transform:perspective(1200rpx) rotateY(36deg);box-shadow:inset -80rpx 0 90rpx #87662e40}to{transform:perspective(1200rpx) rotateY(0)}}
+
+.book-end,.post-remove-row,.hero-actions {display:flex;align-items:center;gap:16rpx;flex-wrap:wrap}
+.post-remove-row {justify-content:flex-end}
+.post-remove-row .remove-link {margin:0;padding:14rpx 10rpx}
+.book-end {justify-content:space-between;margin-top:36rpx;border-top:2rpx dashed #d9ddcf;padding:28rpx 0;color:#777966;font-size:24rpx}
+.book-end .button,.hero-actions .button {margin:0;white-space:nowrap}
+.picker-row .picker-name,.picker-post-info,.post-title,.collab-name {min-width:0;overflow-wrap:anywhere}
+.picker-row .button,.post-order {flex-shrink:0}

@@ -4,6 +4,8 @@ const { getServices } = require('../../../../app');
 const REPORT_REASONS = ['广告或引流', '不友善或骚扰', '虚假信息', '不适宜内容', '其他原因'];
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: { id: '', detail: null, reports: [], reportStatus: 'PENDING', loading: true, reportsLoading: false, error: '' },
   onLoad(options) { this.setData({ id: String(options.id || '') }); this.load(); },
   onPullDownRefresh() { this.load().finally(() => wx.stopPullDownRefresh()); },

@@ -1,6 +1,10 @@
 const memoryApi = require('../../services/client');
 
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
   data: {
     stories: [],
     loading: false,

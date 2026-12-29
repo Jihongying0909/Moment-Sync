@@ -1,0 +1,27 @@
+
+.people-search{padding:1rem 1.25rem;margin:1rem 0}
+.people-search form,.person-result,.draft-file{display:flex;gap:.75rem;align-items:center}
+.people-search input{min-width:0;flex:1}
+.people-search form button{white-space:nowrap}
+.person-result{width:100%;text-align:left;margin-top:.6rem;border:0;border-top:1px dashed #cbc9b6;border-radius:0;background:transparent;flex-wrap:wrap}
+.person-result small{margin-right:auto;color:#687253}
+.person-result:hover,.person-link:hover{background:#eef2e2}
+button.person-link,.person-link[role=button]{display:inline-flex;gap:.55rem;align-items:center;cursor:pointer;color:#526043;border:none;background:transparent;box-shadow:none;padding:.3rem;margin-bottom:.45rem}
+.person-result img,.person-link img,.card .person-link img,.message .person-link img,.person-link .initial,.person-result .initial{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;object-fit:cover;margin:0;background:#e3ead6;color:#566843}
+.photo-wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;margin:1rem 0}
+.photo-wall button{padding:4px;border:1px solid #dbd8c4}
+.photo-wall img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.45rem}
+.draft-fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:1rem}
+.draft-file{overflow-wrap:anywhere;justify-content:space-between}
+.draft-file button{flex-shrink:0}
+@media(max-width:580px){.photo-wall{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.card button[aria-pressed="true"]{background:#f8e4dc;color:#934525;border-color:#c18c74}
+.person-link:focus-visible,.person-result:focus-visible{outline:2px solid #617750;outline-offset:3px}
+
+.web-inbox{padding:clamp(1rem,3vw,2rem)}
+.web-inbox .toolbar strong{margin-right:auto}
+.web-inbox article{display:flex;align-items:center;gap:1rem;padding:.7rem;border-top:1px dashed #d5d6c7;flex-wrap:wrap}
+.web-inbox article.unread{background:#f3f6e9;border-left:3px solid #78935e}
+.web-inbox .notification-body{display:grid;flex:1 1 18rem;text-align:left;gap:.35rem;border:none;background:none;box-shadow:none;overflow-wrap:anywhere}
+.notification-body small{color:#616d58}

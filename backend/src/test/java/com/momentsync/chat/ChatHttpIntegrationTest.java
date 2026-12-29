@@ -37,6 +37,20 @@ class ChatHttpIntegrationTest extends ChatIntegrationFixture {
     @Autowired CommittedEvents events;
 
     @Test
+    void archiveChecksMembershipAndUsesExclusiveCursor() throws Exception {
+        long id = direct();
+        var first = text(2001,id,"第一条");
+        var last = text(2002,id,"第二条");
+        String url = path(id)+"/archive?day="+first.createdAt().toLocalDate();
+        getAs(2001,url+"&beforeId="+last.id()).andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items.length()").value(1))
+            .andExpect(jsonPath("$.data.items[0].id").value(first.id()));
+        getAs(2002,url+"&images=true").andExpect(jsonPath("$.data.items.length()").value(0));
+        getAs(2003,url).andExpect(status().is4xxClientError());
+        getAs(2001,path(id)+"/archive?day=2026-02-30").andExpect(status().isBadRequest());
+    }
+
+    @Test
     void httpCreatesAndReusesDirectWithBoundedListPeerAndMembers() throws Exception {
         var opened = data(postAs(2001, "/api/chats/conversations", "{\"type\":\"DIRECT\",\"userId\":\"2002\"}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.peer.id").value("2002")));

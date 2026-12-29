@@ -12,6 +12,10 @@ function normalizeList(payload) {
 }
 
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
   data: {
     activeTab: 'circles',
     tabs: [

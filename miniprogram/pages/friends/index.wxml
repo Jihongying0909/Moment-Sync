@@ -6,7 +6,21 @@
     <view class="tab {{activeTab === 'followers' ? 'active' : ''}}" data-tab="followers" bindtap="switchTab">粉丝</view>
   </view>
 
-  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view class="find-row">
+    <input placeholder="搜索账号前缀或昵称" maxlength="64" value="{{keyword}}" bindinput="changeKeyword" confirm-type="search" bindconfirm="searchPeople"/>
+    <text wx:if="{{keyword}}" bindtap="clearSearch" aria-label="清空搜索">×</text>
+    <button size="mini" bindtap="searchPeople" loading="{{searching}}" disabled="{{!keyword || searching}}">找人</button>
+  </view>
+  <view wx:if="{{searched}}">
+    <view wx:for="{{results}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="goUserProfile">
+      <view class="user"><cloud-image class="avatar" mode="aspectFill" src="{{item.avatarUrl || '/assets/default-avatar.png'}}"/><view class="name">{{item.nickname}}<view class="find-hint">{{item.exactAccount?'账号匹配 · ':''}}拾光号 {{item.id}}</view></view></view>
+      <text class="find-hint">{{item.friend?'已是好友':'查看资料'}} ›</text>
+    </view>
+    <view class="empty" wx:if="{{searchError}}">{{searchError}}</view>
+    <view class="empty" wx:elif="{{!searching && !results.length}}">没有找到其他用户，试试账号前缀或更短的昵称</view>
+    <button wx:if="{{more}}" data-more="1" bindtap="searchPeople" disabled="{{searching}}">更多结果</button>
+  </view>
+  <view wx:elif="{{loading}}" class="empty">加载中…</view>
   <view wx:elif="{{error}}" class="empty">{{error}}</view>
 
   <block wx:else>
@@ -18,8 +32,8 @@
           <view class="name">{{item.nickname}}</view>
         </view>
         <view class="actions">
-          <button size="mini" type="primary" data-id="{{item.id}}" data-nickname="{{item.nickname}}" catchtap="startChat">私讯</button>
-          <button size="mini" data-id="{{item.id}}" catchtap="removeFriend">解除</button>
+          <button size="mini" type="primary" data-id="{{item.id}}" data-nickname="{{item.nickname}}" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="startChat">私讯</button>
+          <button size="mini" data-id="{{item.id}}" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="removeFriend">解除</button>
         </view>
       </view>
       <view wx:if="{{friendsList.length === 0}}" class="empty">暂无好友</view>
@@ -27,14 +41,15 @@
 
     <!-- 申请列表 -->
     <view wx:if="{{activeTab === 'requests'}}">
-      <view class="card" wx:for="{{requestsList}}" wx:key="id">
+      <view class="card request-card" wx:for="{{requestsList}}" wx:key="id">
         <view class="info">
-          <view class="name">{{item.senderName}} 请求加你为好友</view>
+          <cloud-image class="avatar" src="{{item.senderAvatar || '/assets/default-avatar.png'}}" bindtap="goUserProfile" data-id="{{item.senderId}}"/>
+          <view class="name" bindtap="goUserProfile" data-id="{{item.senderId}}">{{item.senderName || '校园同学'}}<view class="find-hint">拾光号 {{item.senderId}}</view></view>
           <view class="msg">{{item.message || '暂无留言'}}</view>
         </view>
         <view class="actions">
-          <button size="mini" type="primary" data-id="{{item.id}}" data-action="ACCEPT" catchtap="handleRequest">接受</button>
-          <button size="mini" data-id="{{item.id}}" data-action="REJECT" catchtap="handleRequest">拒绝</button>
+          <button size="mini" type="primary" data-id="{{item.id}}" data-action="ACCEPT" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="handleRequest">接受</button>
+          <button size="mini" data-id="{{item.id}}" data-action="REJECT" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="handleRequest">拒绝</button>
         </view>
       </view>
       <view wx:if="{{requestsList.length === 0}}" class="empty">暂无好友申请</view>
@@ -48,7 +63,7 @@
           <view class="name">{{item.nickname}}</view>
         </view>
         <view class="actions">
-          <button size="mini" data-id="{{item.id}}" data-followed="{{item.followed}}" catchtap="toggleFollow">取消关注</button>
+          <button size="mini" data-id="{{item.id}}" data-followed="{{item.followed}}" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="toggleFollow">取消关注</button>
         </view>
       </view>
       <view wx:if="{{followingList.length === 0}}" class="empty">暂无关注</view>
@@ -63,10 +78,11 @@
         </view>
         <view class="actions">
           <text wx:if="{{item.followed}}" class="followed-tag">已关注</text>
-          <button wx:else size="mini" type="primary" data-id="{{item.id}}" data-followed="{{item.followed}}" data-source="followers" catchtap="toggleFollow">关注</button>
+          <button wx:else size="mini" type="primary" data-id="{{item.id}}" data-followed="{{item.followed}}" data-source="followers" disabled="{{busy[activeTab + '_' + item.id]}}" catchtap="toggleFollow">关注</button>
         </view>
       </view>
       <view wx:if="{{followersList.length === 0}}" class="empty">暂无粉丝</view>
     </view>
+    <button wx:if="{{hasNext}}" loading="{{loadingMore}}" disabled="{{loadingMore}}" bindtap="loadMore">加载更多</button>
   </block>
 </view>

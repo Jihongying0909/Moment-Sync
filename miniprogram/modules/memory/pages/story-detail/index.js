@@ -1,9 +1,16 @@
 const memoryApi = require('../../services/client');
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
+  toggleManagement() {
+    if (this.data.busyAction) return
+    this.setData({ managing: !this.data.managing, postPanelOpen: false, friendPanelOpen: false })
+  },
   data: {
+    managing: false,
     storyId: '',
-    story: null,
+    story: null, reading:false, leaf:0, turning:false, reverse:false,
     loading: false,
     error: '',
     // 邀请好友共建面板
@@ -19,6 +26,23 @@ Page({
     busyAction: false
   },
 
+  toggleReading(){
+    this.setData({reading:!this.data.reading,turning:false});
+  },
+  flip(e){
+    const step=Number(e.currentTarget.dataset.step);
+    const next=this.data.leaf+step;
+    if(this.data.turning||!this.data.story.posts[next])return;
+    this.setData({leaf:next,reverse:step<0,turning:true});
+    clearTimeout(this.flipTimer);
+    this.flipTimer=setTimeout(()=>this.finishFlip(),1180);
+  },
+  finishFlip(){clearTimeout(this.flipTimer);this.setData({turning:false});},
+  swipe(e){
+    const leaf=e.detail.current;
+    if(leaf!==this.data.leaf)this.setData({leaf,reverse:leaf<this.data.leaf});
+  },
+  onUnload(){clearTimeout(this.flipTimer);},
   onLoad(options) {
     const id = options && options.id ? String(options.id) : '';
     this.setData({ storyId: id });
@@ -44,7 +68,7 @@ Page({
     this.setData({ loading: true, error: '' });
     return memoryApi.getStory(this.data.storyId)
       .then((story) => {
-        this.setData({ story });
+        this.setData({ story, leaf:0, reading:false, turning:false });
       })
       .catch((err) => {
         this.setData({ error: (err && err.message) || '加载故事集详情失败' });

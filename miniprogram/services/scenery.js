@@ -67,6 +67,7 @@ function resolveAssetUrl(rawUrl, apiBaseUrl) {
     const file = src.split('/').pop();
     if (/^map-(lihu|yuehai)\.jpg$/.test(file)) return '/modules/scenery/maps/' + file;
     if (/^szu-(lh|yh)-\d{2}\.webp$/.test(file)) return '/assets/scenery/' + file.slice(0, -5) + '.jpg';
+    if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.webp$/.test(file)) return '/modules/agent/demo/' + file.slice(0, -5) + '.jpg';
   }
   if (/^(https?:\/\/|wxfile:\/\/|data:)/i.test(src)) return src;
   if (src.startsWith('/')) {
@@ -530,12 +531,10 @@ function createSceneryService(deps = {}) {
         const list = Array.isArray(res)
           ? res
           : (res && Array.isArray(res.items) ? res.items : (res && Array.isArray(res.list) ? res.list : []));
-        return list.map((item) => {
+        return list.filter(item => item && !item.readOnly).map((item) => {
           const id = parseId(item && (item.id ?? item.conversationId));
           if (!id) return null;
-          const title = item.type === 'DIRECT' && item.peer && item.peer.nickname
-            ? cleanText(item.peer.nickname)
-            : cleanText(item.name || item.title || (item.peer && item.peer.nickname) || `会话 #${id}`);
+          const title = require('../utils/recipient-label')(item);
           return {
             id,
             title,

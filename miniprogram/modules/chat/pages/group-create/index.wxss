@@ -21,3 +21,5 @@
 .state-btn { margin-top: 20rpx; }
 .footer-bar { position: sticky; bottom: 0; padding: 20rpx 0; background: #f7f3e8; }
 .submit-btn { width: 100%; }
+
+.member-filter{background:#fffef7;padding:18rpx 22rpx;border-radius:18rpx;font-size:27rpx;margin-bottom:16rpx}.friend-card[hidden]{display:none}

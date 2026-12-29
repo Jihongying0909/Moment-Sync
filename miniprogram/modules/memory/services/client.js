@@ -52,12 +52,20 @@ function currentUserId() {
 
 function getTimeline(query = {}) {
   const params = {};
+  if(query.notebook)params.notebook="true";
   if (query.year) params.year = String(query.year);
   if (query.month) params.month = String(query.month);
   if (query.startDate) params.startDate = String(query.startDate);
   if (query.endDate) params.endDate = String(query.endDate);
   if (query.tagId) params.tagId = String(query.tagId);
-  return apiRequest('/memories/timeline', 'GET', params).then((res) => model.normalizeTimeline(res));
+  return apiRequest('/memories/timeline', 'GET', params).then(res=>{
+    const data=model.normalizeTimeline(res);
+    if(query.notebook&&!data.notebook&&Array.isArray(res.groups)){
+      const posts=res.groups.reduce((all,g)=>all.concat(g.items||[]),[]);
+      data.notebook=require('../../../utils/notebook').localStats(posts);
+    }
+    return data;
+  });
 }
 
 function getFavorites(query = {}) {

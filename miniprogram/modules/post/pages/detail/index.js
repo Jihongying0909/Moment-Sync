@@ -3,7 +3,7 @@ var model = require('../../services/post-model');
 var week2 = require('../../services/week2-model');
 
 var REACTIONS = [
-  { value: 'RESONATE', label: '共鸣' },
+  { value: 'RESONATE', label: '点赞' },
   { value: 'WARM', label: '温暖' },
   { value: 'FUNNY', label: '有趣' },
   { value: 'CHEER', label: '加油' }
@@ -19,13 +19,15 @@ function withReactionActive(activeList) {
 }
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: {
-    post: null, loading: true, error: '', commentCount: null,
+    photoIndex: 0, post: null, loading: true, error: '', commentCount: null,
     reactions: withReactionActive([]),
     myRating: 0, activeReactions: [], favorited: false,
     isMine: false, currentUserId: '', showReport: false, reportReason: '', reportTarget: 'POST',
     // 第三周：风物回链与转发到聊天
-    showShare: false, shareConversations: [], shareLoading: false, shareError: '',
+    shareSending:false, shareRange:[], showShare: false, shareConversations: [], shareLoading: false, shareError: '',
     // 转发目标按「好友 / 圈子」分类，用下拉框选择。
     shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
     shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
@@ -47,21 +49,35 @@ Page({
     this._generation += 1;
   },
 
-  load: function () {
+  load: function (quiet) {
     var self = this;
     var generation = this._generation;
-    this.setData({ loading: true, error: '' });
+    var channel = quiet === true ? '_statsRequest' : '_detailRequest';
+    var request = this[channel] = (this[channel] || 0) + 1;
+    var ratingVersion = this._ratingVersion;
+    var preserve = !!this.data.post;
+    if (quiet !== true) this.setData({ loading: !preserve, error: '' });
     // 兼容第一周 stub：无 getPostV2 时回落 getPost 并做第二周字段补全。
     var getter = typeof api.getPostV2 === 'function' ? api.getPostV2 : api.getPost;
     return getter(this.postId).then(function (raw) {
       var post = raw && raw.media ? raw : week2.normalizePost(raw);
       return post;
     }).then(function (post) {
-      if (generation !== self._generation) return;
+      if (generation !== self._generation || request !== self[channel]) return;
+      if (quiet === true) {
+        self.setData({'post.ratingAvg':post.ratingAvg,'post.ratingCount':post.ratingCount});
+        return;
+      }
+      // A rating committed after this snapshot began takes precedence.
+      if (ratingVersion !== self._ratingVersion && self.data.post) {
+        post = Object.assign({}, post, {myRating:self.data.myRating,
+          ratingAvg:self.data.post.ratingAvg, ratingCount:self.data.post.ratingCount});
+      }
       var currentUser = self.currentUserId();
       self.setData({
         currentUserId: currentUser,
         post: post,
+        photoIndex: Math.min(self.data.photoIndex || 0, Math.max(0, (post.imageUrls || []).length - 1)),
         commentCount: post.commentCount,
         loading: false,
         myRating: post.myRating || 0,
@@ -78,7 +94,10 @@ Page({
         }
       }
     }).catch(function (error) {
-      if (generation === self._generation) self.setData({ error: error.message, loading: false });
+      if (generation !== self._generation || request !== self[channel]) return;
+      if (quiet === true) return wx.showToast({title:'评分已保存，统计稍后刷新',icon:'none'});
+      if (preserve) return wx.showToast({title:'刷新失败，已保留原内容',icon:'none'});
+      self.setData({ error: error.message, loading: false });
     });
   },
 
@@ -105,6 +124,12 @@ Page({
     if (detail.loaded) this.setData({ commentCount: detail.total });
   },
 
+  onPhotoChange: function (event) {
+    this.setData({photoIndex: event.detail.current});
+  },
+  jumpComments: function () {
+    wx.pageScrollTo({selector:'#comments-anchor',duration:250});
+  },
   onMediaTap: function (event) {
     var post = this.data.post || {};
     var urls = (post.imageUrls || []).slice();
@@ -115,39 +140,50 @@ Page({
 
   onRate: function (event) {
     var self = this;
+    if (this._rating) return;
+    this._rating = true;
+    var generation = this._generation;
     var value = Number(event.currentTarget.dataset.value);
     return api.ratePost(this.postId, value).then(function () {
+      if (generation !== self._generation) return;
+      self._ratingVersion = (self._ratingVersion || 0) + 1;
       self.setData({ myRating: value });
       wx.showToast({ title: '评分已记录', icon: 'success' });
-      return self.load();
+      return self.load(true);
     }).catch(function (error) {
+      if (generation !== self._generation) return;
       wx.showToast({ title: error.message, icon: 'none' });
-    });
+    }).finally(function () { self._rating = false; });
   },
 
   onReaction: function (event) {
     var self = this;
     var type = week2.reactionType(event.currentTarget.dataset.type);
+    if(this._reacting)return;
+    this._reacting=true;
     var active = this.data.activeReactions.indexOf(type) !== -1;
     return api.toggleReaction(this.postId, type, active).then(function () {
       var list = self.data.activeReactions.slice();
       if (active) list = list.filter(function (item) { return item !== type; });
       else list.push(type);
+      if(type==='RESONATE')self.setData({'post.likeCount':Math.max(0,(self.data.post.likeCount||0)+(active?-1:1))});
       self.setData({ activeReactions: list, reactions: withReactionActive(list) });
     }).catch(function (error) {
       wx.showToast({ title: error.message, icon: 'none' });
-    });
+    }).finally(function(){self._reacting=false;});
   },
 
   onFavorite: function () {
     var self = this;
+    if (this._savingFavorite) return;
+    this._savingFavorite = true;
     var active = this.data.favorited;
     return api.toggleReaction(this.postId, 'FAVORITE', active).then(function () {
       self.setData({ favorited: !active });
       wx.showToast({ title: active ? '已取消收藏' : '已收藏', icon: 'none' });
     }).catch(function (error) {
       wx.showToast({ title: error.message, icon: 'none' });
-    });
+    }).finally(function () { self._savingFavorite = false; });
   },
 
   onReport: function () {
@@ -224,99 +260,76 @@ Page({
 
   // 第三周：转发印记到聊天（后端 POST_CARD + refPostId）。
   // 会话按「好友(DIRECT) / 圈子(GROUP)」分成两组，弹窗内用下拉框选择。
-  onShareToChat: function () {
-    var self = this;
+  resetShareChoice(tab, options) {
     this.setData({
-      showShare: true, shareError: '', shareConversations: [], shareLoading: true,
-      shareTab: 'FRIEND', shareFriendOptions: [], shareCircleOptions: [],
-      shareOptions: [], shareIndex: 0, shareSelectedId: '', shareSelectedLabel: ''
-    });
-    var generation = this._generation;
-    return api.listShareConversations().then(function (list) {
-      if (generation !== self._generation) return;
-      var conversations = list || [];
-      var friends = [], circles = [];
-      conversations.forEach(function (item) {
-        var option = { id: String(item.id || ''), title: String(item.title || '聊天会话') };
-        if (String(item.type || 'DIRECT').toUpperCase() === 'GROUP') circles.push(option);
-        else friends.push(option);
-      });
-      self.setData({
-        shareConversations: conversations,
-        shareFriendOptions: friends,
-        shareCircleOptions: circles,
-        shareOptions: friends,
-        shareIndex: 0,
-        shareSelectedId: friends.length ? friends[0].id : '',
-        shareSelectedLabel: friends.length ? friends[0].title : '',
-        shareLoading: false
-      });
-    }).catch(function (error) {
-      self.setData({ shareLoading: false, shareError: error.message || '会话列表加载失败' });
+      shareTab:tab, shareOptions:options, shareRange:[{title:'请选择收件人'}].concat(options),
+      shareIndex:0, shareSelectedId:'', shareSelectedLabel:'', shareError:''
     });
   },
 
-  // 切换「好友 / 圈子」标签，同步下拉框选项与默认选中项。
-  onShareTabChange: function (event) {
-    var target = event && event.currentTarget ? event.currentTarget : {};
-    var tab = String((target.dataset || {}).tab || 'FRIEND').toUpperCase() === 'CIRCLE' ? 'CIRCLE' : 'FRIEND';
-    var options = tab === 'CIRCLE' ? this.data.shareCircleOptions : this.data.shareFriendOptions;
-    this.setData({
-      shareTab: tab,
-      shareOptions: options,
-      shareIndex: 0,
-      shareSelectedId: options.length ? options[0].id : '',
-      shareSelectedLabel: options.length ? options[0].title : ''
-    });
-  },
-
-  // 下拉框选中会话：event.detail.value 是选项索引。
-  onShareConversationChange: function (event) {
-    var index = Number((event && event.detail && event.detail.value) || 0);
-    var options = this.data.shareOptions || [];
-    if (!options.length) return;
-    if (index < 0 || index >= options.length) index = 0;
-    var selected = options[index];
-    this.setData({
-      shareIndex: index,
-      shareSelectedId: selected.id,
-      shareSelectedLabel: selected.title
-    });
-  },
-
-  onCloseShare: function () {
-    this.setData({ showShare: false });
-  },
-
-  onShareDialogTap: function () {},
-
-  // 保留旧的按 id 直接转发入口（兼容既有调用与测试）。
-  onPickConversation: function (event) {
-    var target = event && event.currentTarget ? event.currentTarget : {};
-    var conversationId = String((target.dataset || {}).id || '');
-    if (!/^[1-9]\d*$/.test(conversationId)) return;
-    return this.sendPostCard(conversationId);
-  },
-
-  // 下拉框选中后点「发送」转发。
-  onConfirmShare: function () {
-    var conversationId = String(this.data.shareSelectedId || '');
-    if (!/^[1-9]\d*$/.test(conversationId)) {
-      wx.showToast({ title: '请先选择一个会话', icon: 'none' });
-      return;
+  async onShareToChat() {
+    if (this.data.shareSending) return;
+    const token = this._shareToken = {};
+    const generation = this._generation;
+    this.resetShareChoice('FRIEND', []);
+    this.setData({showShare:true, shareConversations:[], shareLoading:true,
+      shareFriendOptions:[],shareCircleOptions:[]});
+    try {
+      const list = await api.listShareConversations();
+      if (token !== this._shareToken || generation !== this._generation) return;
+      const rooms = (list || []).filter(r=>r && !r.readOnly && /^[1-9]\d*$/.test(r.id));
+      const friends = rooms.filter(r=>r.type!=='GROUP');
+      const groups = rooms.filter(r=>r.type==='GROUP');
+      this.setData({shareConversations:rooms,shareFriendOptions:friends,shareCircleOptions:groups,shareLoading:false});
+      this.resetShareChoice('FRIEND', friends);
+    } catch(error) {
+      if (token===this._shareToken && generation===this._generation)
+        this.setData({shareLoading:false,shareError:error.message || '会话列表加载失败'});
     }
-    return this.sendPostCard(conversationId);
   },
 
-  sendPostCard: function (conversationId) {
-    var self = this;
-    return api.sharePostToConversation(conversationId, this.postId).then(function () {
-      self.setData({ showShare: false });
-      wx.showToast({ title: '已转发到聊天', icon: 'success' });
-    }).catch(function (error) {
-      self.setData({ shareError: error.message || '转发失败，请重试' });
-      wx.showToast({ title: error.message || '转发失败', icon: 'none' });
-    });
+  onShareTabChange(event) {
+    if (this.data.shareSending || this.data.shareLoading) return;
+    const group = event.currentTarget.dataset.tab==='CIRCLE';
+    this.resetShareChoice(group?'CIRCLE':'FRIEND',group?this.data.shareCircleOptions:this.data.shareFriendOptions);
+  },
+
+  onShareConversationChange(event) {
+    if (this.data.shareSending || this.data.shareLoading) return;
+    const index=Number(event.detail.value);
+    const room=this.data.shareOptions[index-1];
+    this.setData({shareIndex:room?index:0,shareSelectedId:room?String(room.id):'',
+      shareSelectedLabel:room?room.title:'',shareError:''});
+  },
+
+  onCloseShare() {
+    if (this.data.shareSending) return;
+    this._shareToken=null;
+    this.setData({showShare:false});
+  },
+
+  onShareDialogTap() {},
+
+  onConfirmShare() {
+    return this.sendPostCard(this.data.shareSelectedId);
+  },
+
+  async sendPostCard(id) {
+    const d=this.data;
+    if (!d.showShare || d.shareSending || d.shareLoading) return;
+    const room=d.shareOptions[d.shareIndex-1];
+    if (!room || !id || String(room.id)!==id || d.shareSelectedId!==id)
+      return wx.showToast({title:'请先选择收件人', icon:'none'});
+    const generation=this._generation;
+    this.setData({shareSending:true,shareError:''});
+    try {
+      await api.sharePostToConversation(id,this.postId);
+      if (generation!==this._generation) return;
+      this.setData({showShare:false,shareSending:false,shareSelectedId:'',shareSelectedLabel:''});
+      wx.showToast({title:'已转发给 '+room.title, icon:'none'});
+    } catch(error) {
+      if (generation===this._generation) this.setData({shareSending:false,shareError:error.message || '转发失败，请重试'});
+    }
   },
 
   onShareAppMessage: function () {

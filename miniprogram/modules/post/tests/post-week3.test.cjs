@@ -299,28 +299,27 @@ test('detail page forwards a post with POST_CARD and refPostId', async () => {
   assert.equal(sent, '9');
 
   await page.onShareToChat();
-  // 会话按「好友 / 圈子」分组，默认选中好友分组第一个。
+  // 会话按「好友 / 圈子」分组，不预选收件人。
   assert.equal(page.data.shareConversations.length, 2);
   assert.equal(page.data.shareFriendOptions.length, 1);
   assert.equal(page.data.shareCircleOptions.length, 1);
   assert.equal(page.data.shareTab, 'FRIEND');
-  assert.equal(page.data.shareSelectedId, '11');
+  assert.equal(page.data.shareSelectedId, '');
 
-  // 切到「圈子」标签，下拉框选项与默认选中项同步。
+  // 切到「圈子」标签，清空选择。
   page.onShareTabChange({ currentTarget: { dataset: { tab: 'CIRCLE' } } });
   assert.equal(page.data.shareTab, 'CIRCLE');
   assert.equal(page.data.shareOptions[0].id, '22');
-  assert.equal(page.data.shareSelectedId, '22');
+  assert.equal(page.data.shareSelectedId, '');
 
   // 下拉框按索引选中并发送。
-  page.onShareConversationChange({ detail: { value: '0' } });
+  page.onShareConversationChange({ detail: { value: '1' } });
   await page.onConfirmShare();
   assert.deepEqual(sent, { cid: '22', pid: '77' });
   assert.equal(page.data.showShare, false);
 
-  // 兼容旧的按 id 直接转发入口。
-  await page.onPickConversation({ currentTarget: { dataset: { id: '11' } } });
-  assert.deepEqual(sent, { cid: '11', pid: '77' });
+  await page.sendPostCard('11');
+  assert.deepEqual(sent, { cid: '22', pid: '77' });
 });
 
 test('share dialog keeps legacy conversations without type in the friend group', async () => {
@@ -334,7 +333,7 @@ test('share dialog keeps legacy conversations without type in the friend group',
   await page.onShareToChat();
   assert.equal(page.data.shareFriendOptions.length, 1);
   assert.equal(page.data.shareCircleOptions.length, 0);
-  assert.equal(page.data.shareSelectedId, '33');
+  assert.equal(page.data.shareSelectedId, '');
 });
 
 function mountMediaPicker() {
@@ -531,9 +530,10 @@ test('post card shows reaction/comment icons, two-line excerpt, reactionCount no
   assert.equal(zero.reactionCount, 0);
 
   const wxml = fs.readFileSync(path.join(__dirname, '..', 'components/post-card/index.wxml'), 'utf8');
-  assert.match(wxml, /post\.reactionCount/);
+  assert.match(wxml, /post\.likeCount/);
+  assert.equal(postModel.normalizePost({id:'9',title:'t',reactionCount:12,likeCount:2}).likeCount,2);
   assert.match(wxml, /post\.commentCount/);
-  // 图标改为爱心（点赞=收藏 FAVORITE）与气泡（留言），均为图片且可点击。
+  // 图标改为爱心（点赞=同频 RESONATE）与气泡（留言），均为图片且可点击。
   assert.match(wxml, /class="act-icon-img"/);
   assert.match(wxml, /data-action="like"[^>]*catchtap="onAct"/);
   assert.match(wxml, /data-action="comment"[^>]*catchtap="onAct"/);
@@ -548,7 +548,7 @@ test('post card shows reaction/comment icons, two-line excerpt, reactionCount no
   assert.match(wxss, /\.comment-peek\s*\{[^}]*background:\s*#f2f2ec/);
 });
 
-test('post card previews latest two comments and toggles FAVORITE like state', () => {
+test('post card previews latest two comments and toggles RESONATE like state', () => {
   const root = path.join(__dirname, '..');
   let definition;
   const context = { Component: value => { definition = value; }, Page() {}, wx: {}, console, Promise };
@@ -562,7 +562,7 @@ test('post card previews latest two comments and toggles FAVORITE like state', (
   const post = {
     id: '12',
     author: { id: '9', nickname: '作者' },
-    reactions: ['FAVORITE', 'WARM'],
+    reactions: ['RESONATE', 'WARM'],
     commentPreviews: [
       { id: '1', author: { id: '9', nickname: '作者' }, content: '第一条' },
       { id: '2', author: { id: '3', nickname: '小频' }, content: '第二条' },
@@ -663,7 +663,7 @@ test('all picker display boxes use enlarged font and date bounds stay intact', (
   assert.match(publishWxml, /mode="date"[^>]*start="\{\{minUnlockDate\}\}"[^>]*onUnlockAtChange/);
 });
 
-test('home loads latest two comments per card, likes via FAVORITE and opens detail at comments', async () => {
+test('home loads latest two comments per card, likes via RESONATE and opens detail at comments', async () => {
   const toggles = [];
   const navigated = [];
   const page = mount('pages/home/index.js', {
@@ -701,8 +701,9 @@ test('home loads latest two comments per card, likes via FAVORITE and opens deta
   assert.equal(page.data.items[0].commentPreviews[0].content, '最新');
 
   await page.onLikePost({ detail: { id: '12', active: false } });
-  assert.deepEqual(toggles[0], { id: '12', type: 'FAVORITE', active: false });
-  assert.equal(page.data.items[0].reactions[0], 'FAVORITE');
+  assert.deepEqual(toggles[0], { id: '12', type: 'RESONATE', active: false });
+  assert.equal(page.data.items[0].reactions[0], 'RESONATE');
+  assert.equal(page.data.items[0].likeCount, 1);
 
   await page.onCommentPost({ detail: { id: '12' } });
   assert.ok(/id=12&focus=comments/.test(navigated[0]));
@@ -1242,3 +1243,65 @@ test('home dedupes overlapping pages when new posts shift pagination offsets', a
   await page.onMore();
   assert.deepEqual(page.data.items.map(item => item.id), ['1', '2', '3', '4']);
 });
+
+function deferredDetail(){
+  let resolve,reject
+  const promise=new Promise((yes,no)=>{resolve=yes;reject=no})
+  return {promise,resolve,reject}
+}
+test('explicit recipient, single submit and retained retry',async()=>{
+  const sent=[], notices=[],pending=deferredDetail()
+  const api={listShareConversations:async()=>[
+    {id:'11',title:'云 · 拾光号 1'},{id:'12',title:'云 · 拾光号 2'},{id:'19',title:'群聊 · 云 · #19',type:'GROUP'}],
+    sharePostToConversation(id){sent.push(id);return sent.length===1?pending.promise:Promise.resolve({})}}
+  const p=mount('pages/detail/index.js',{api,wx:{showToast:o=>notices.push(o.title)}})
+  p._generation=0;p.postId='7'
+  await p.onShareToChat()
+  assert.equal(p.data.shareSelectedId,'')
+  p.onConfirmShare()
+  p.onShareConversationChange({detail:{value:'99'}})
+  assert.equal(p.data.shareSelectedId,'')
+  p.onShareConversationChange({detail:{value:'1'}})
+  p.onShareTabChange({currentTarget:{dataset:{tab:'CIRCLE'}}})
+  assert.equal(p.data.shareSelectedId,'')
+  p.onShareTabChange({currentTarget:{dataset:{tab:'FRIEND'}}})
+  p.onShareConversationChange({detail:{value:'2'}})
+  const attempt=p.onConfirmShare()
+  p.onConfirmShare();p.onCloseShare();p.onShareTabChange({currentTarget:{dataset:{tab:'CIRCLE'}}})
+  pending.reject(Error('失败'));await attempt
+  assert.deepEqual(sent,['12']);assert.equal(p.data.showShare,true)
+  assert.equal(p.data.shareSelectedId,'12');assert.match(p.data.shareError,/失败/)
+  assert.equal(notices.some(t=>t.includes('已转发')),false)
+  await p.onConfirmShare()
+  assert.deepEqual(sent,['12','12']);assert.match(notices.at(-1),/云 · 拾光号 2/)
+  assert.equal(p.data.showShare,false)
+})
+for(const order of ['full-first','quiet-first','quiet-error','full-error','unload']){
+ test('rating vs pull refresh '+order,async()=>{
+   const full=deferredDetail(), quiet=deferredDetail(),queue=[full,quiet]
+   const p=mount('pages/detail/index.js',{api:{getPostV2:()=>queue.shift().promise,ratePost:async()=>{}},wx:{showToast(){},stopPullDownRefresh(){}}})
+   p._generation=0;p.postId='7'
+   p.setData({loading:false,post:{id:'7',title:'before'},photoIndex:1})
+   const snapshots=[]
+   p.setData=patch=>{snapshots.push(patch);for(const [key,v] of Object.entries(patch)){
+      if(key.startsWith('post.'))p.data.post[key.slice(5)]=v;else p.data[key]=v
+   }}
+   const refresh=p.onPullDownRefresh(), rating=p.onRate({currentTarget:{dataset:{value:4}}})
+   await Promise.resolve()
+   const before=snapshots.length
+   if(order==='unload')p.onUnload()
+   const data={id:'7',title:'after',media:[],imageUrls:['a','b'],ratingCount:1,ratingAvg:2,myRating:2,reactions:[]}
+   if(order==='full-first'){full.resolve(data);await refresh}
+   if(order==='quiet-error')quiet.reject(Error('offline'));else quiet.resolve({...data,ratingCount:2,ratingAvg:3,myRating:4})
+   await rating
+   if(order==='full-error')full.reject(Error('offline'));else full.resolve(data)
+   await refresh
+   if(order==='unload'){assert.equal(snapshots.length,before);return}
+   assert.equal(p.data.loading,false)
+   assert.equal(snapshots.some(s=>s.loading===true),false)
+   assert.equal(p.data.photoIndex,1)
+   assert.equal(p.data.myRating,4)
+   assert.equal(p.data.post.title,order==='full-error'?'before':'after')
+   if(order!=='quiet-error')assert.equal(p.data.post.ratingAvg,3)
+ })
+}

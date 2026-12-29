@@ -67,11 +67,26 @@ function glowStyleFor(postcard) {
     + palette.to + ' 50%, rgba(247, 243, 232, 0) 78%)';
 }
 
+function walk(spots){
+  const candidates=spots.slice().sort((a,b)=>Number(a.stamped)-Number(b.stamped)||Number(b.inSeason)-Number(a.inSeason))
+  const stops=candidates.splice(0,1)
+  while(candidates.length&&stops.length<4){
+    const from=stops[stops.length-1]
+    const cost=s=>Math.hypot(s.mapX-from.mapX,s.mapY-from.mapY)+(s.stamped?30:0)-(s.inSeason?8:0)
+    candidates.sort((a,b)=>cost(a)-cost(b))
+    stops.push(candidates.shift())
+  }
+  return stops
+}
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
   data: {
     mapStyle: '3d', map3dAvailable: true,
     viewMode: 'map', // map | grid | postcards
-    campus: 'YUEHAI',
+    campus: 'YUEHAI',night:false,passport:false,stops:[],stampRows:[],
     campuses: sceneryModel.CAMPUSES,
     category: '',
     categories: sceneryModel.CATEGORIES,
@@ -177,13 +192,30 @@ Page({
 
   onMapStyle(event) {const style=event.currentTarget.dataset.style;if(style==='flat'||(style==='3d'&&this.data.map3dAvailable))this.setData({mapStyle:style});},
   on3dUnavailable(){this.setData({map3dAvailable:false,mapStyle:'flat'});wx.showToast({title:'当前设备使用平面地图',icon:'none'});},
+  toggleNight(){this.setData({night:!this.data.night});},
+  togglePassport(){this.setData({passport:!this.data.passport});},
   on3dSelect(event){return this.onSelectPin({currentTarget:{dataset:{id:event.detail.id}}});},
 
   onMapError() {
     this.setData({ mapLoadError: true });
   },
 
+  filterVisits(event){
+    const visits=event.currentTarget.dataset.visits;
+    this.setData({visits,selectedSpot:null});
+    this.applyVisits(this.allSpots || []);
+  },
+  applyVisits(all){
+    const mode=this.data.visits;
+    const spots=all.filter(s=>mode==='visited'?s.stamped:mode==='next'?!s.stamped:true);
+    const footprints=all.filter(s=>s.stamped).sort((a,b)=>String(b.stampedAt||'').localeCompare(String(a.stampedAt||'')))
+      .map(s=>({id:s.id,name:s.name,date:(s.stampedAt||'').slice(0,10)}));
+    const selected=spots.find(s=>s.id===(this.data.selectedSpot||{}).id)||spots.find(s=>s.inSeason)||spots[0]||null;
+    this.setData({spots,footprints,selectedSpot:selected,stops:walk(spots),
+      stampRows:all.map(s=>({id:s.id,label:s.stampLabel||s.name,stamped:s.stamped,date:(s.stampedAt||'已点亮').slice(0,10)}))});
+  },
   loadSpots() {
+    const serial=this.spotVersion=(this.spotVersion||0)+1;
     const { scenery } = getServices();
     this.setData({ loading: true, error: '' });
     return scenery.listSpots({
@@ -192,21 +224,14 @@ Page({
       month: this.data.selectedMonth || undefined,
       inSeasonOnly: this.data.inSeasonOnly
     }).then((res) => {
-      const currentSelectedId = this.data.selectedSpot && this.data.selectedSpot.id;
-      const matchedSelected = currentSelectedId
-        ? res.items.find((item) => item.id === currentSelectedId)
-        : (res.items.find((item) => item.inSeason) || res.items[0] || null);
-      this.setData({
-        totalCount: res.totalCount,
-        unlockedCount: res.unlockedCount,
-        progressPercent: res.progressPercent,
-        spots: res.items,
-        selectedSpot: matchedSelected
-      });
+      if(serial!==this.spotVersion)return;
+      this.allSpots=res.items;
+      this.setData({totalCount:res.totalCount,unlockedCount:res.unlockedCount,progressPercent:res.progressPercent});
+      this.applyVisits(res.items);
     }).catch((err) => {
-      this.setData({ error: (err && err.message) || '加载校园风物集章册失败，请稍后重试' });
+      if(serial===this.spotVersion)this.setData({error:err.message||'加载失败，请重试'});
     }).finally(() => {
-      this.setData({ loading: false });
+      if(serial===this.spotVersion)this.setData({loading:false});
     });
   },
 

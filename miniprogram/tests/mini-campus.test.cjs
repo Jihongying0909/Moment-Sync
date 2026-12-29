@@ -8,3 +8,31 @@ test('地图中心投影居中，高处向上，缩放扩大中心外点位距�
  const c={yaw:0,pitch:.8,zoom:1};const center=project(position(50,50),c,350,380),high=project(position(50,50,2),c,350,380);assert.equal(center.x,175);assert.ok(high.y<center.y);
  const a=project(position(80,50),c,350,380),b=project(position(80,50),{...c,zoom:2},350,380);assert.ok(b.x-center.x>a.x-center.x);
 });
+
+
+test('纸艺地图按画布取景，两校区选中标牌优先且不重叠',()=>{
+ const {fitView,layoutPins}=require('../modules/scenery/services/mini-campus');
+ const sql=require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../database/seed.sql'),'utf8');
+ const coords=[...sql.matchAll(/'SZU-(YH|LH)-\d+'[^\n]*\n\s*JSON_ARRAY\([^)]*\),\s*'[^']+',\s*([\d.]+),\s*([\d.]+),\s*'\/uploads\/scenery\//g)];
+ for(const campus of ['YUEHAI','LIHU']) {
+   const spots=coords.filter(m=>m[1]===(campus==='YUEHAI'?'YH':'LH'));
+   assert.ok(spots.length>=10);
+   for(const w of [280,375]) for(const yaw of [-.65,1.7]) {
+     const h=w*.89,camera={yaw,pitch:.78,zoom:1};
+     const scene=projectedScene(buildCampus(campus),camera,w,h);
+     const view=fitView(scene,1,w,h);
+     const pin=p=>({x:view.x+p.x*view.scale,y:view.y+p.y*view.scale});
+     const vertices=scene.flatMap(f=>f.points.map(pin));
+     assert.ok(vertices.every(p=>p.x>0&&p.x<w&&p.y>0&&p.y<h));
+     const pins=spots.map(m=>pin(project(position(+m[2],+m[3],.2),camera,w,h)));
+     for(const selected of pins) {
+       const labels=layoutPins(pins.map(p=>({...p,active:p===selected,width:p===selected?100:40})),w,h,5);
+       assert.ok(labels[0].p.active);
+       labels.forEach((p,i)=>{
+         assert.ok(p.x>=0&&p.y>=0&&p.x+p.w<=w&&p.y+p.h<=h);
+         for(const b of labels.slice(0,i)) assert.ok(p.x>=b.x+b.w||b.x>=p.x+p.w||p.y>=b.y+b.h||b.y>=p.y+p.h);
+       });
+     }
+   }
+ }
+});

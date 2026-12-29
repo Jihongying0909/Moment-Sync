@@ -19,6 +19,8 @@ Component({
     }
   },
   methods: {
+    openPerson(event) { return require('../../../../services/open-person')(event); },
+
     // WXML 不能调用 JS 方法：把平铺评论组织成「一级留言 + 灰框子回复」，
     // 并预计算头像首字、作者黄标、是否本人，模板只做布尔判断。
     threadComments(rawItems) {

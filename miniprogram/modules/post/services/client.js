@@ -247,19 +247,16 @@ function listShareConversations() {
     var list = Array.isArray(result)
       ? result
       : (result && Array.isArray(result.items) ? result.items : []);
-    return list.map(function (item) {
+    return list.filter(item => item && !item.readOnly).map(function (item) {
       var id = model.text(item && (item.id || item.conversationId));
-      var peer = item && item.peer ? item.peer : {};
-      var title = item && item.type === 'DIRECT' && peer.nickname
-        ? model.text(peer.nickname)
-        : model.text(item && (item.name || item.title || peer.nickname)) || '聊天会话';
+      var title = require('../../../utils/recipient-label')(item);
       return {
         id: /^[1-9]\d*$/.test(id) ? id : '',
         title: title,
         type: model.text(item && item.type).toUpperCase() || 'DIRECT'
       };
     }).filter(function (item) { return item.id; });
-  }).catch(function () { return []; });
+  });
 }
 
 function sharePostToConversation(conversationId, postId) {

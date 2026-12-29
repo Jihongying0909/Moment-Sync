@@ -61,6 +61,15 @@ public class NotificationService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
+    public ReadSummary readOne(long user, long id) {
+        requireActive(user);
+        if (id <= 0) throw ApiException.invalid("通知 ID 必须为正整数");
+        int updated = notifications.markVisibleRead(user, java.util.List.of(id));
+        if (updated > 0) events.publishEvent(new NotificationChanged(user));
+        return new ReadSummary(updated, notifications.unread(user));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ReadSummary readAll(long user) {
         requireActive(user);
         // Allocation order can differ from commit order. Freeze membership in one consistent read.

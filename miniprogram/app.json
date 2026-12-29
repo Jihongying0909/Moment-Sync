@@ -96,6 +96,7 @@
   },
   "sitemapLocation": "sitemap.json",
   "usingComponents": {
+    "camera-pal": "/components/camera-pal/index",
     "cloud-image": "/components/cloud-image/index"
   }
 }

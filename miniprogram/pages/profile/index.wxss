@@ -186,3 +186,29 @@
   font-weight: 700;
   color: #26301f;
 }
+
+@keyframes note-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+
+.stats-row,.hall-card{animation:note-in .34s ease-out backwards}
+ .hall-card:nth-child(2){animation-delay:.06s}
+ .hall-card:nth-child(3){animation-delay:.12s}
+ .hall-card:nth-child(4){animation-delay:.18s}
+ .hall-card:active .hall-icon{transform:rotate(-9deg) scale(1.13)}
+ .hall-icon{transition:transform .2s}
+@media (prefers-reduced-motion: reduce){.stats-row,.hall-card,.hall-card:nth-child(2),.hall-card:nth-child(3),.hall-card:nth-child(4),.hall-card:active .hall-icon,.hall-icon{animation:none;transition:none}}
+
+.notebook .profile-card{background:linear-gradient(122deg,#fffef6 20%,#edf3e5);border:2rpx solid #d8e2d1;border-radius:32rpx;box-shadow:0 10rpx 32rpx rgba(47,76,50,.06)}
+.profile-card .avatar{border:5rpx solid #fff;box-shadow:0 0 0 2rpx #cbdac4}
+.profile-card .action-btn{background:#355b48;color:white;box-shadow:none;border:0;border-radius:20rpx;width:100%}
+.stats-row{display:flex;align-items:center;margin:20rpx 0;background:#fffef8;color:#65745c;padding:24rpx 0;border-radius:24rpx;border:2rpx solid #dde4d5;font-size:24rpx}
+.stats-row>view{flex:1;text-align:center;min-width:0}
+.stats-row>view+view{border-left:2rpx solid #dfe5d7}
+.stats-row text{display:block;font-weight:700;color:#30503e;font-size:38rpx;line-height:1.4}
+.notebook .settings-group{display:grid;grid-template-columns:1fr 1fr;gap:14rpx}
+.notebook .settings-group button{width:100%;border-radius:18rpx;border:2rpx solid #d9e2ce;color:#37533e;background:#fffdf6;font-size:26rpx;padding:8rpx 12rpx;box-shadow:none}
+.settings-group button::before{content:"";display:inline-block;width:12rpx;height:12rpx;border-radius:50%;background:#94b793;margin-right:14rpx;vertical-align:middle}
+.settings-group button:nth-child(2)::before{background:#d1ab58}
+.settings-group button:nth-child(3)::before{background:#d88971}
+.settings-group button:nth-child(4)::before{background:#81acb5}
+.notebook .logout-note{margin:40rpx auto 80rpx;width:60%;background:transparent;color:#924a36;font-size:26rpx;border:none}
+.logout-note::after{border:0}

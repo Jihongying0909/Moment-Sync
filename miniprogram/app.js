@@ -98,6 +98,8 @@ function bootstrapHost(overrides = {}) {
   auth.bind({
     router,
     onSessionClear: () => {
+      const app=typeof getApp==='function' && getApp();
+      if(app)app.chatDrafts={};
       require('./services/cloud-images').clear();
       config.invalidate();
       ws.disconnect('session_cleared');

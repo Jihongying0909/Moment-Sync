@@ -95,6 +95,7 @@ function decorateChatMessage(message, myId, resolveAsset, avatarOptions = {}) {
     if (!rawAvatar && !avatarOptions.isGroup) rawAvatar = stringValue(avatarOptions.peerAvatar || '');
   }
   return Object.assign({}, source, {
+    senderId,
     messageType,
     isSelf,
     isEmpty: false,
@@ -173,6 +174,8 @@ function chooseOneImage() {
 }
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: {
     conversationId: '',
     conversationType: 'DIRECT',
@@ -185,11 +188,14 @@ Page({
     memberAvatars: {},
     messages: [],
     sending: false,
-    inputText: '',
+    gallery:false,archiveDay:'',archiveRows:[],archiveBusy:false,archiveError:'',archiveNext:'',
+    sharing:false, sharePage:1, shareRows:[], shareMore:false, shareBusy:false, shareError:'',
+    inputText: '', memberNames:{}, finding:false, recordQuery:'', hits:[], kind:0,
+    kinds:['全部','文字','图片','明信片','印记'], faces:['😊','😂','🥹','🥳','🤔','😴','😭','🤗','👍','👏','🙌','💪','❤️','🌷','🍀','☀️','🌙','📷','✨','🎓'], showFaces:false,
     inputHeight: 72,
     status: 'connecting',
     myId: '',
-    scrollIntoView: '',
+    scrollIntoView: '', newBelow:0,
     hasMoreHistory: true,
     loadingOlder: false
   },
@@ -249,11 +255,24 @@ Page({
       myAvatar: stringValue(user.avatarUrl || user.avatar_url || '')
     });
 
+    if(this.data.myId && typeof getApp==='function'){
+      const app=getApp();
+      this.drafts=app.chatDrafts || (app.chatDrafts={});
+      this.draftKey=this.data.myId+':'+this.data.conversationId;
+      this.setData({inputText:this.drafts[this.draftKey]||''});
+    }
+    if(this.draftKey){
+      try{
+        const stored=wx.getStorageSync('draft.'+this.draftKey);
+        if(typeof stored==='string' && !this.data.inputText)this.setData({inputText:stored.slice(0,2000)});
+      }catch(_){}
+    }
     this.initWebSocket();
     return this.loadHistory();
   },
 
   onHide() {
+    if(this.saveTimer)clearTimeout(this.saveTimer);this.saveDraft(this.data.inputText);
     clearTimeout(this.photoTimer);
     this.hidden = true;
     this.historyRequestId++;
@@ -290,15 +309,16 @@ Page({
       const resolve = (url) => (scenery && typeof scenery.resolveAssetUrl === 'function'
         ? scenery.resolveAssetUrl(stringValue(url), base)
         : stringValue(url));
-      const map = {};
+      const map = {}, names={};
       normalizeMemberList(res).forEach((member) => {
         if (!member || typeof member !== 'object') return;
         const user = member.user && typeof member.user === 'object' ? member.user : member;
         const id = stringValue(user.id || member.userId || '');
         const avatar = stringValue(user.avatarUrl || user.avatar_url || member.avatarUrl || '');
+        if(id && user.nickname)names[id]=user.nickname;
         if (id && avatar) map[id] = resolve(avatar);
       });
-      this.setData({ memberAvatars: map }, () => this.repaintMessages());
+      this.setData({ memberAvatars: map,memberNames:names }, () => {this.repaintMessages();if(this.data.finding)this.findRecords();});
     }).catch(() => {});
   },
 
@@ -347,9 +367,10 @@ Page({
       const historyPatch = { messages };
       // 只有后端明确没有更早消息时才标记加载完；增量同步覆盖到已加载最小 ID 不代表没有更早历史。
       if (!previousHistoryId || !lastHasMore) historyPatch.hasMoreHistory = lastHasMore;
+      const oldIds=new Set(this.data.messages.map(m=>String(m.id)));
+      const added=messages.filter(m=>!oldIds.has(String(m.id))&&!m.isSelf&&isRealMessageId(m.id)).length;
       this.setData(historyPatch, () => {
-        this.markAsRead();
-        this.scrollToBottom();
+        this.incoming(added);
         // 头像名册不影响消息链路，首屏加载完再取，避免占用历史分页请求顺序。
         if (!this.membersLoaded) {
           this.membersLoaded = true;
@@ -465,14 +486,84 @@ Page({
     if (exists) return;
 
     this.setData({
-      messages: [...this.data.messages, this.decorateChatMessage(msg)]
+      messages: [...this.data.messages, {...this.decorateChatMessage(msg), arriving:true}]
     }, () => {
-      this.scrollToBottom();
-      this.markAsRead();
+      this.incoming(1);
     });
   },
 
+  toggleFaces(){this.setData({showFaces:!this.data.showFaces,sharing:false,finding:false});},
+  addFace(e){
+    const next=this.data.inputText+e.currentTarget.dataset.face;
+    if(!this.data.sending && next.length<=2000)this.setData({inputText:next});
+  },
+  toggleFinder(){
+    this.setData({finding:!this.data.finding,showFaces:false,sharing:false});
+    if(this.data.finding)this.findRecords();
+  },
+  archiveDate(e){this.setData({archiveDay:e.detail.value});this.browseArchive();},
+  albumToggle(){this.setData({gallery:!this.data.gallery});this.browseArchive();},
+  localSearch(){this.setData({gallery:false,archiveDay:''});this.browseArchive();this.findRecords();},
+  async browseArchive(e){
+    const serial=this.archiveSerial=(this.archiveSerial||0)+1;
+    const {gallery,archiveDay,archiveNext,conversationId}=this.data;
+    const more=Boolean(e&&e.currentTarget&&e.currentTarget.dataset.more);
+    if(!more)this.setData({archiveRows:[],archiveNext:''});
+    this.setData({archiveError:'',archiveBusy:false});
+    if(!archiveDay&&!gallery)return;
+    const path='/chats/conversations/'+conversationId+'/archive?images='+gallery+
+      (archiveDay?'&day='+encodeURIComponent(archiveDay):'')+(more?'&beforeId='+archiveNext:'');
+    this.setData({archiveBusy:true});
+    try{
+      const [base,params]=path.split('/archive?');
+      const res=await require('../../../../utils/notebook').archivePage(
+        path=>getServices().http.request({path,method:'GET',authRequired:true}),
+        base,params,archiveDay,gallery,more?archiveNext:'',this.legacy);
+      if(serial!==this.archiveSerial)return;
+      this.legacy=!!res.legacy;
+      const rows=res.items.map(m=>this.decorateChatMessage(m));
+      this.setData({archiveRows:this.data.archiveRows.concat(rows),archiveNext:res.nextBeforeId||''});
+    }catch(err){if(serial===this.archiveSerial)this.setData({archiveError:err.message||'暂时无法查找'});}
+    finally{if(serial===this.archiveSerial)this.setData({archiveBusy:false});}
+  },
+  recordInput(e){this.setData({recordQuery:e.detail.value});this.findRecords();},
+  recordType(e){this.setData({kind:Number(e.detail.value)});this.findRecords();},
+  findRecords(){
+    const {recordQuery,kind,messages,memberNames,peerName}=this.data;
+    const q=recordQuery.trim().toLowerCase();
+    const type=['','TEXT','IMAGE','POSTCARD','POST_CARD'][kind];
+    const hits=[];
+    for(let i=messages.length-1;i>=0;i--){
+      const m=messages[i];
+      if(type && m.messageType!==type)continue;
+      const name=m.isSelf?'我':memberNames[m.senderId]||peerName||'校园同学';
+      const text=m.isPostcard?'[明信片] '+m.postcardSpotName+' '+m.postcardBlessing:
+        m.isPostCard?'[印记] '+m.cardTitle:m.messageType==='IMAGE'?'[图片]':m.text||'';
+      const at=text.toLowerCase().indexOf(q);
+      if(at<0 && !name.toLowerCase().includes(q))continue;
+      const start=Math.max(0,at-12);
+      hits.push({id:m.id,name,time:m.timeText,text:(start?'…':'')+text.slice(start,start+70)});
+    }
+    this.setData({hits});
+  },
+  async findOlder(){await this.loadOlderHistory();if(!this.hidden)this.findRecords();},
+  jumpRecord(e){
+    const id=e.currentTarget.dataset.id;
+    this.away=true;
+    this.setData({finding:false,scrollIntoView:'',highlight:''},()=>{
+      this.setData({scrollIntoView:'msg-'+id,highlight:id});
+    });
+  },
+  saveDraft(value){
+    if(!this.drafts)return;
+    const storage='draft.'+this.draftKey;
+    if(value)this.drafts[this.draftKey]=value;
+    else delete this.drafts[this.draftKey];
+    try{if(value)wx.setStorageSync(storage,value);else wx.removeStorageSync(storage);}catch(_){}
+  },
   onInput(e) {
+    if(this.saveTimer)clearTimeout(this.saveTimer);
+    this.saveTimer=setTimeout(()=>this.saveDraft(this.data.inputText),450);
     this.setData({ inputText: e.detail.value });
   },
 
@@ -623,14 +714,32 @@ Page({
     return this.onRetrySend(e);
   },
 
+  textActions(event) {
+    const message=this.data.messages[event.currentTarget.dataset.index];
+    if(!message || !message.text)return;
+    const canReply=!this.data.readOnly && !['sending','failed'].includes(message.sendState);
+    wx.showActionSheet({itemList:canReply?['复制文字','引用回复']:['复制文字'],success:({tapIndex})=>{
+      if(tapIndex===0)return wx.setClipboardData({data:message.text});
+      if(tapIndex===1 && canReply){
+        const chars=Array.from(message.text.replace(/\s+/g,' ').trim());
+        this.setData({quote:chars.slice(0,100).join('')+(chars.length>100?'…':'')});
+      }
+    }});
+  },
+  cancelQuote(){this.setData({quote:''});},
   async onSend() {
-    const content = this.data.inputText.trim();
-    if (!content || this.data.sending) return;
+    const typed=this.data.inputText.trim();
+    if(!typed||this.data.sending)return;
+    const content=this.data.quote?'「'+this.data.quote+'」\n'+typed:typed;
+    if(Array.from(content).length>2000)return wx.showToast({title:'含引用最多 2000 字，请缩短回复',icon:'none'});
 
     this.setData({ sending: true });
     try {
       const ok = await this.dispatchSend({ messageType: 'TEXT', content });
-      if (ok) this.setData({ inputText: '', inputHeight: 72 });
+      if (ok) {
+        if(this.saveTimer)clearTimeout(this.saveTimer);this.saveDraft("");
+        this.setData({ inputText: '', quote:'', inputHeight: 72,showFaces:false });
+      }
     } finally {
       this.setData({ sending: false });
     }
@@ -661,14 +770,38 @@ Page({
     }
   },
 
-  onSharePostCard() {
+  onSharePostCard(){
+    this.setData({sharing:!this.data.sharing,showFaces:false,finding:false});
+    if(this.data.sharing)this.listSharePosts();
+  },
+  async listSharePosts(e){
+    if(this.data.shareBusy)return;
+    const delta=Number(e && e.currentTarget.dataset.delta || 0);
+    const page=delta?Math.max(1,this.data.sharePage+delta):1;
+    this.setData({shareBusy:true,shareError:''});
+    try{
+      const res=await getServices().http.request({path:'/posts?page='+page+'&pageSize=10',method:'GET',authRequired:true});
+      const posts=Array.isArray(res)?res:res.items||res.posts||[];
+      const shareRows=posts.filter(p=>p.id).map(p=>({id:String(p.id),title:p.title||String(p.content||'校园印记').slice(0,36),author:p.author&&p.author.nickname||''}));
+      this.setData({sharePage:page,shareRows,shareMore:Boolean(res.hasMore || page*10<res.total)});
+    }catch(err){
+      this.setData({shareError:err.message||'暂时无法加载印记'});
+    }finally{this.setData({shareBusy:false});}
+  },
+  selectPost(e){
+    const post=this.data.shareRows.find(p=>p.id===e.currentTarget.dataset.id);
+    if(!post || this.data.sending || this.data.shareBusy)return;
+    wx.showModal({title:'分享给'+(this.data.groupName||this.data.peerName||'当前会话'),content:post.title,
+      success:res=>{if(res.confirm){this.setData({sharing:false});this.sendPostCard(post.id);}}});
+  },
+  shareById() {
     if (typeof wx === 'undefined' || typeof wx.showModal !== 'function') return;
     wx.showModal({
       title: '分享印记到聊天',
       editable: true,
       placeholderText: '输入要分享的印记 ID',
       success: (res) => {
-        if (res.confirm && res.content) this.sendPostCard(res.content);
+        if (res.confirm && res.content) {this.setData({sharing:false});this.sendPostCard(res.content);}
       }
     });
   },
@@ -741,8 +874,38 @@ Page({
     });
   },
 
+  trackScroll(e){
+    const {scrollTop,scrollHeight}=e.detail;
+    if(!this.viewport && !this.measuring && this.createSelectorQuery){
+      this.measuring=true;
+      this.createSelectorQuery().select('.message-list').boundingClientRect(box=>{
+        this.measuring=false;
+        this.viewport=box&&box.height;
+        if(this.viewport)this.trackScroll(e);
+      }).exec();
+    }
+    if(!this.viewport)return;
+    this.away=scrollHeight-scrollTop-this.viewport>60;
+    if(!this.away && this.data.newBelow)this.jumpLatest();
+  },
+  jumpLatest(){
+    this.away=false;
+    this.setData({newBelow:0,scrollIntoView:''},()=>{
+      this.scrollToBottom();
+      this.markAsRead();
+    });
+  },
+  incoming(count){
+    if(this.hidden)return;
+    if(this.away||this.data.finding){
+      if(count)this.setData({newBelow:this.data.newBelow+count});
+      return;
+    }
+    this.scrollToBottom();
+    this.markAsRead();
+  },
   markAsRead() {
-    if (this.hidden) return;
+    if (this.hidden||this.away||this.data.finding) return;
     const msgs = this.data.messages;
     // 本地占位消息还没有服务端 ID，不能作为已读游标上报。
     const realMessages = msgs.filter(msg => isRealMessageId(msg.id));
@@ -776,12 +939,14 @@ Page({
     if (!this.hidden && msgs.length && String(e.currentTarget.dataset.message) === String(msgs[msgs.length-1].id)) {
       clearTimeout(this.photoTimer);
       this.photoTimer = setTimeout(() => {
-        if (!this.hidden) this.setData({scrollIntoView:'chat-end'});
+        if (!this.hidden&&!this.away&&!this.data.finding) this.setData({scrollIntoView:'chat-end'});
       }, 220);
     }
   },
 
   scrollToBottom() {
+    this.away=false;
+    if(this.data.newBelow)this.setData({newBelow:0});
     const msgs = this.data.messages;
     if (msgs.length === 0) return;
     const lastId = `msg-${msgs[msgs.length - 1].id}`;

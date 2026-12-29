@@ -32,6 +32,8 @@ function memberAvatar(member) {
 }
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: {
     conversationId: '',
     groupName: '',
@@ -39,7 +41,7 @@ Page({
     myId: '',
     isOwner: false,
     members: [],
-    candidates: [],
+    candidates: [], filterText:'',
     selectedIds: [],
     loading: false,
     submitting: false,
@@ -99,14 +101,14 @@ Page({
     if (!auth.isAuthenticated()) return Promise.resolve();
     const memberIds = new Set(this.data.members.map((m) => m.userId));
     return http.request({ path: '/friends?page=1&pageSize=50', method: 'GET' })
-      .then((res) => {
-        const candidates = normalizeList(res).map((item) => ({
+      .then(async (res) => {
+        const candidates = (res && (res.hasMore || res.total>50) ? await require('../../more-friends')(http,res) : normalizeList(res)).map((item) => ({
           id: String(item.id || item.userId || ''),
           nickname: String(item.nickname || '校园同学'),
           avatarUrl: String(item.avatarUrl || ''),
           selected: this.data.selectedIds.includes(String(item.id || item.userId || ''))
         })).filter((item) => item.id && !memberIds.has(item.id));
-        this.setData({ candidates });
+        this.setData({candidates,filterText:'',selectedIds:candidates.filter(f=>f.selected).map(f=>f.id)});
       })
       .catch(() => {
         this.setData({ candidates: [] });
@@ -152,9 +154,17 @@ Page({
     }
   },
 
+  filterFriends(event){
+    const filterText=event.detail.value;
+    const key=filterText.trim().toLowerCase();
+    this.setData({filterText,candidates:this.data.candidates.map(f=>({...f,hidden:!(f.nickname.toLowerCase().includes(key)||f.id.includes(key))}))});
+  },
   toggleCandidate(event) {
     const id = String((event.currentTarget.dataset || {}).id || '');
     if (!id) return;
+    if(!this.data.selectedIds.includes(id) && this.data.selectedIds.length>=50-this.data.members.length){
+      return wx.showToast({title:'群聊最多 50 人',icon:'none'});
+    }
     const candidates = this.data.candidates.map((c) => (
       c.id === id ? Object.assign({}, c, { selected: !c.selected }) : c
     ));

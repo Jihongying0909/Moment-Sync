@@ -1,8 +1,9 @@
 <view class="notebook agent-page">
   <view class="eyebrow">拾光同频 / 智能陪伴</view>
-  <view class="heading">拾光<text class="marker">助手</text></view>
+  <view class="pal-heading"><image mode="aspectFit" src="/assets/camera-pal/{{sending?'read':'wave'}}.svg"/><view class="heading">小拾 · <text class="marker">拾光助手</text></view></view>
   <view class="subtitle">自然语言检索校园印记、整理故事集草稿、发现同频同学。</view>
 
+  <button wx:if="{{messages.length>1}}" size="mini" disabled="{{sending}}" bindtap="clearChat">清空本机对话</button>
   <view class="quick-list">
     <view
       wx:for="{{quickPrompts}}"
@@ -21,6 +22,11 @@
       wx:key="id"
       class="msg-row {{item.role === 'user' ? 'msg-user' : 'msg-assistant'}}"
     >
+      <view class="talk-face" wx:if="{{item.role === 'user'}}">
+        <cloud-image wx:if="{{myPhoto}}" src="{{myPhoto}}" mode="aspectFill" class="face-image"/>
+        <text wx:else>{{myInitial || '我'}}</text>
+      </view>
+      <image wx:else class="talk-face pal-photo" src="/assets/camera-pal/wave.svg" mode="aspectFit" aria-label="小拾"/>
       <view class="paper bubble {{item.role === 'user' ? 'bubble-user' : 'bubble-assistant'}}">
         <view class="bubble-text">{{item.content}}</view>
         <view wx:if="{{item.fallbackMode}}" class="muted fallback-tag">本地规则模式回复</view>
@@ -138,7 +144,7 @@
       </view>
     </view>
 
-    <view wx:if="{{sending}}" class="paper state sending-box">拾光助手正在翻阅记忆并整理回复…</view>
+    <view wx:if="{{sending}}" class="paper state sending-box">拾光助手正在翻阅记忆<view class="ink-dots" aria-hidden="true"><view class="ink-dot"></view><view class="ink-dot"></view><view class="ink-dot"></view></view></view>
     <view wx:if="{{error}}" class="paper state error">{{error}}</view>
   </view>
 

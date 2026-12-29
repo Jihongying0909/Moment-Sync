@@ -81,6 +81,7 @@ public class PostViews {
                         SELECT p.*,u.nickname,u.avatar_url,s.name AS scenery_spot_name,
                           (SELECT COUNT(*) FROM comment c WHERE c.post_id=p.id AND c.status='PUBLISHED') comments,
                           (SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id AND r.reaction_type<>'FAVORITE') reactions,
+                          (SELECT COUNT(*) FROM post_reaction r WHERE r.post_id=p.id AND r.reaction_type='RESONATE') like_count,
                           (SELECT r.score FROM post_rating r WHERE r.post_id=p.id AND r.user_id=:viewer) my_rating
                         FROM post p JOIN `user` u ON u.id=p.user_id
                         LEFT JOIN scenery_spot s ON s.id=p.scenery_spot_id WHERE p.id IN (:ids) AND
@@ -121,7 +122,7 @@ public class PostViews {
                                     rs.getLong("user_id") == viewer,
                                     rs.getLong("user_id") == viewer,
                                     rs.getString("scenery_spot_id"),
-                                    rs.getString("scenery_spot_name"));
+                                    rs.getString("scenery_spot_name"), rs.getLong("like_count"));
                         });
         Map<Long, PostResponse> byId = new HashMap<>();
         rows.forEach(r -> byId.put(Long.parseLong(r.id()), r));

@@ -81,3 +81,43 @@
 }
 .act-icon-img { width: 30rpx; height: 30rpx; display: block; }
 .post-act-num { color: #6c6c61; font-size: 23rpx; }
+
+
+.post-card.paper{box-sizing:border-box;border:1px solid #dce2d3;border-radius:28rpx;background:#fffef9;box-shadow:0 8rpx 24rpx rgba(53,72,42,.055)}
+.post-images{padding:16rpx 16rpx 0;gap:8rpx}
+.post-images .post-image{flex:1 1 0;width:0;min-width:0;height:198rpx;border-radius:16rpx;overflow:hidden}
+.photo-count-1 .post-image{height:336rpx}
+.photo-count-2 .post-image{height:256rpx}
+.post-body{padding:26rpx 28rpx 18rpx}
+.post-meta{gap:14rpx;margin-bottom:18rpx}
+.post-avatar-img,.post-avatar-fallback{flex:0 0 56rpx;width:56rpx;height:56rpx;overflow:hidden}
+.post-author{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#405a46;font-size:26rpx}
+.post-dot{display:none}
+.post-time{font-size:21rpx;color:#71786d}
+.post-title{color:#293d31;font-size:35rpx;word-break:break-all}
+.post-content{color:#575e54;word-break:break-all;line-height:1.75}
+.post-tags{display:flex;flex-wrap:wrap;gap:8rpx}
+.inline-tag{padding:5rpx 14rpx;border-radius:10rpx;background:#edf3e6;margin:0;font-size:22rpx}
+.post-footer{align-items:center;border-top:1px dashed #dce1d3;flex-wrap:wrap}
+.post-place{flex:1;min-width:120rpx;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.post-acts{gap:12rpx;flex-wrap:wrap}
+.post-act-btn{min-height:62rpx;padding:0 20rpx;margin:0;background:#f0f4eb;border-radius:40rpx;gap:10rpx}
+.heart-active{background:#fbe8e1}
+.heart-active .post-act-num{color:#9b483a}
+.post-act-btn:active{opacity:.65}
+.comment-peek{background:#f5f5ed;border-radius:16rpx}
+.love-pop{position:relative;overflow:visible;animation:heart-tap .52s ease-out}
+.love-pop::before{content:"♥";position:absolute;left:22%;top:0;pointer-events:none;color:#cb574c;opacity:0;animation:heart-rise .51s ease-out}
+@keyframes heart-tap{0%,100%{transform:scale(1)}26%{transform:scale(1.13) rotate(-4deg)}60%{transform:scale(.98)}}
+@keyframes heart-rise{0%{opacity:0;transform:translateY(0) scale(.5)}35%{opacity:1}100%{opacity:0;transform:translateY(-1.65em) rotate(14deg) scale(1.3)}}
+
+.post-act-btn{transition:background-color .18s}
+@media (prefers-reduced-motion: reduce){.love-pop,.love-pop::before{animation:none}}
+
+.post-card .mood-slip {float:right;max-width:160rpx;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;margin:4rpx 0 10rpx 16rpx;padding:6rpx 17rpx;border-radius:26rpx;color:#735921;background:#faf0ce;font-size:22rpx}
+.post-body .post-title {font-size:33rpx;line-height:1.48}
+.post-card .post-content {clear:both;font-size:27rpx}
+.post-card .post-footer {clear:both}
+.post-card .post-tags .inline-tag {border-radius:20rpx;max-width:100%;word-break:break-all}
+.post-card .post-avatar-img,.post-card .post-avatar-fallback {height:54rpx;width:54rpx;flex-basis:54rpx}
+.post-card .post-time {font-size:22rpx;color:#636e5e}

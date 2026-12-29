@@ -45,8 +45,8 @@ class SocialController {
     }
 
     @GetMapping("/api/users/{id}/followers")
-    ApiResponse<PageResult<AuthorResponse>> followers(@PathVariable long id, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
-        return ApiResponse.success(social.followers(id, new PageRequest(page, pageSize)));
+    ApiResponse<PageResult<FollowerResponse>> followers(@PathVariable long id, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int pageSize) {
+        return ApiResponse.success(social.followers(currentUser.requireUserId(), id, new PageRequest(page, pageSize)));
     }
 
     @PostMapping("/api/friends/requests")

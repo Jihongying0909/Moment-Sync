@@ -10,3 +10,25 @@
 .content { font-size: 28rpx; color: #333; margin-bottom: 10rpx; }
 .time { font-size: 24rpx; color: #aaa; }
 .empty { text-align: center; color: #888; margin-top: 50rpx; }
+
+.page{box-sizing:border-box;padding:28rpx;background:#f7f5ec}
+.tabs{border:0;background:#e9ede1;border-radius:20rpx;padding:6rpx}
+.tab,.tab.active{border:0;border-radius:16rpx;font-size:25rpx;padding:16rpx 0}
+.tab.active{color:white;background:#46634e}
+.header{padding:16rpx 4rpx 26rpx}
+.btn-read{color:#46634e;padding:10rpx 18rpx;border:1px solid #cddac9;border-radius:32rpx}
+.notify-card,.notify-card.read{background:#fffef8;border:1px solid #dce1d2;border-radius:24rpx;padding:26rpx;opacity:1}
+.notify-card .content{color:#304a38;font-weight:600;line-height:1.55;overflow-wrap:anywhere}
+.notify-card .content::before{content:"";display:inline-block;background:#d87752;width:14rpx;height:14rpx;border-radius:50%;margin-right:12rpx}
+.notify-card.read .content{color:#61695c;font-weight:400}
+.notify-card.read .content::before{display:none}
+.time{color:#70786d;font-size:23rpx}
+
+@keyframes note-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+
+.notify-card:nth-child(-n+5){animation:note-in .26s ease-out backwards}
+ .notify-card:nth-child(2){animation-delay:.04s}
+ .notify-card:nth-child(3){animation-delay:.08s}
+ .notify-card:active{transform:scale(.98)}
+ .notify-card{transition:background-color .24s,transform .16s}
+@media (prefers-reduced-motion: reduce){.notify-card:nth-child(-n+5),.notify-card:nth-child(2),.notify-card:nth-child(3),.notify-card:active,.notify-card{animation:none;transition:none}}

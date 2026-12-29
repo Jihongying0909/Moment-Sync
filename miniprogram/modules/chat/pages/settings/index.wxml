@@ -20,8 +20,9 @@
     <button class="button state-btn" bindtap="loadMembers">重试</button>
   </view>
   <view wx:else class="msg-list">
+
     <view wx:for="{{members}}" wx:key="userId" class="paper member-card">
-      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
+      <cloud-image catchtap="openPerson" data-person="{{item.userId}}" class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <view class="member-meta">
         <text class="member-name">{{item.nickname}}{{item.isSelf ? '（我）' : ''}}</text>
         <text class="muted member-role">{{item.role === 'OWNER' ? '群主' : '成员'}}{{item.active ? '' : ' · 已停用'}}</text>
@@ -36,14 +37,16 @@
   </view>
   <view wx:if="{{candidates.length === 0}}" class="paper state">可邀请的好友都已在本群里。</view>
   <view wx:else class="msg-list">
+    <input class="member-filter" maxlength="64" value="{{filterText}}" placeholder="搜好友昵称或拾光号" bindinput="filterFriends"/>
     <view
       wx:for="{{candidates}}"
+      hidden="{{item.hidden}}"
       wx:key="id"
       class="paper friend-card {{item.selected ? 'selected' : ''}}"
       data-id="{{item.id}}"
       bindtap="toggleCandidate"
     >
-      <cloud-image class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
+      <cloud-image catchtap="openPerson" data-person="{{item.id}}" class="friend-avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <text class="member-name">{{item.nickname}}</text>
       <view class="friend-mark">{{item.selected ? '✓' : '＋'}}</view>
     </view>

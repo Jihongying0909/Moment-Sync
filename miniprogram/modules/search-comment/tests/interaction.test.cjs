@@ -146,7 +146,8 @@ test('comment previews use the cloud resolver and preserve the ticket', () => {
   assert.equal(request.urls[0], url)
   const template = fs.readFileSync(path.join(__dirname, '../components/comment-panel/index.wxml'), 'utf8')
   // 编辑预览、一级评论图片、二级回复图片均走云端解析器。
-  assert.equal((template.match(/<cloud-image\b/g) || []).length, 3)
+  assert.equal((template.match(/<cloud-image\b[^>]*tap="previewImage"/g) || []).length, 3)
+  assert.equal((template.match(/<cloud-image\b[^>]*class="avatar-img"/g) || []).length, 2)
 })
 
 test('search dedupes overlapping pages and clears comment previews when comments are deleted', async () => {

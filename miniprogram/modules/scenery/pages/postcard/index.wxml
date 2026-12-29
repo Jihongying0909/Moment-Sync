@@ -146,31 +146,28 @@
         <text class="share-close" bindtap="onCloseSharePanel">×</text>
       </view>
       <view wx:if="{{conversationsLoading}}" class="muted share-state">正在加载聊天会话…</view>
-      <view wx:elif="{{conversations.length === 0}}" class="muted share-state">
-        暂无可寄送的聊天会话，请先与好友建立会话后再寄出。
+      <view wx:elif="{{sentConversationId}}" class="share-state">
+        已寄给 {{selectedRoom.title}}
+        <button class="button" data-id="{{sentConversationId}}" bindtap="onEnterChatRoom">去聊天室看 →</button>
       </view>
-      <scroll-view wx:else scroll-y="true" class="share-list">
-        <view wx:for="{{conversations}}" wx:key="id" class="share-row">
-          <view class="share-info">
-            <view class="share-name">{{item.title}}</view>
-            <view class="muted share-type">{{item.type === 'GROUP' ? '群聊' : '好友单聊'}}</view>
+      <block wx:elif="{{!conversations.length}}">
+        <view class="muted share-state">{{shareError || '暂无可寄送的会话，请先与好友建立会话。'}}</view>
+        <button wx:if="{{shareError}}" class="button" bindtap="onOpenSharePanel">重新加载会话</button>
+      </block>
+      <block wx:else>
+        <scroll-view scroll-y="true" class="share-list">
+          <view wx:for="{{conversations}}" wx:key="id" class="share-row" data-id="{{item.id}}" bindtap="chooseRoom">
+            <view class="share-info">
+              <view class="share-name">{{item.title}}</view>
+              <view class="muted share-type">{{item.type === 'GROUP' ? '群聊' : '好友单聊'}}</view>
+            </view>
+            <text>{{selectedRoom.id === item.id ? '✓ 已选' : '选择'}}</text>
           </view>
-          <button
-            wx:if="{{sentConversationId === item.id}}"
-            class="button mini-btn"
-            data-id="{{item.id}}"
-            bindtap="onEnterChatRoom"
-          >去聊天室看 →</button>
-          <button
-            wx:else
-            class="button primary mini-btn"
-            loading="{{sendingToId === item.id}}"
-            disabled="{{sendingToId !== ''}}"
-            data-id="{{item.id}}"
-            bindtap="onSendToConversation"
-          >寄出</button>
-        </view>
-      </scroll-view>
+        </scroll-view>
+        <view class="share-target">{{selectedRoom ? '寄给 ' + selectedRoom.title : '请先选择收件人'}}</view>
+        <view wx:if="{{shareError}}" class="error">{{shareError}}</view>
+        <button class="button primary" disabled="{{!selectedRoom || sendingToId}}" loading="{{!!sendingToId}}" bindtap="onSendToConversation">{{sendingToId?'寄送中':shareError?'重试':'确认寄出'}}</button>
+      </block>
     </view>
   </view>
 </view>
