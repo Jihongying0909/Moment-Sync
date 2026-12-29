@@ -1012,6 +1012,47 @@ test('clearing a legacy spot during lookup prevents a late campus and name resto
   assert.equal(page.data.spotOptions[0].value, '1');
 });
 
+test('campus change clears the automatic location in the picker and outgoing post', async () => {
+  const page = mount('pages/publish/index.js', {
+    api: { listScenerySpots: async () => [] }, model: require('../services/post-model')
+  });
+  page.data.locations = ['文山湖', '荔湖'];
+  page.applySceneryOptions({ scenerySpotId: '1', scenerySpotName: '文山湖' });
+  page.refreshOptionSelection();
+  assert.equal(page.data.locationOptions[0].selected, true);
+  await page.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  const draft = model.validateDraft({ ...page.data, title: '标题', content: '正文' });
+  assert.equal(model.toPayload(draft, []).campusLocation, undefined);
+  assert.equal(page.data.locationOptions.some(option => option.selected), false);
+  page.data.spotOptions = [{ value: '13', label: '荔湖', campus: 'LIHU' }];
+  page.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(page.data.locationOptions[1].selected, true);
+  page.onClearScenerySpot();
+  assert.equal(page.data.locationOptions.some(option => option.selected), false);
+});
+
+test('explicit location survives a draft round trip and campus change even if it matches the old spot', async () => {
+  let saved;
+  const stubs = {
+    api: { listScenerySpots: async () => [] }, model: require('../services/post-model'),
+    wx: { setStorageSync: (_, value) => { saved = value; }, getStorageSync: () => saved }
+  };
+  const page = mount('pages/publish/index.js', stubs);
+  page._draftKey = 'test:8';
+  page.data.title = '校园一角';
+  page.applySceneryOptions({ scenerySpotId: '1', scenerySpotName: '文山湖' });
+  page.onLocationChange({ detail: { value: '文山湖' } });
+  await page.saveDraft();
+  const restored = mount('pages/publish/index.js', stubs);
+  restored._draftKey = page._draftKey;
+  restored.restoreDraft();
+  assert.equal(restored.data.scenerySpotId, '1');
+  await restored.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  restored.data.spotOptions = [{ value: '13', label: '荔湖', campus: 'LIHU' }];
+  restored.onScenerySpotChange({ detail: { value: 0 } });
+  assert.equal(restored.data.campusLocation, '文山湖');
+});
+
 test('rapid campus switching keeps spot options bound to the latest campus', async () => {
   const resolvers = {};
   const api = {

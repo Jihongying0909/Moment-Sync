@@ -38,6 +38,13 @@ function circleOptions(circles, circleId) {
   return { circleId: circleId, circleOptions: list, circleIndex: index };
 }
 
+function locationPatch(locations, value) {
+  return {
+    campusLocation: value,
+    locationOptions: locations.length ? model.decorateOptions(locations, value) : []
+  };
+}
+
 function blankDraft() {
   return {
     title: '', content: '', media: [],
@@ -208,10 +215,14 @@ Page({
     var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
     var campus = value === 'LIHU' ? 'LIHU' : 'YUEHAI';
     // 切校区清空已选点位，避免跨校区残留错误关联。
-    this.setData({
+    var patch = {
       sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '', spotIndex: 0,
       spotOptions: [], spotOptionsLoaded: false
-    });
+    };
+    if (this.data.scenerySpotId && !this._locationManuallySet) {
+      Object.assign(patch, locationPatch(this.data.locations, ''));
+    }
+    this.setData(patch);
     return this.loadSpotOptions();
   },
 
@@ -230,14 +241,14 @@ Page({
       spotIndex: index
     };
     // 切换风物时地点必须同步为新选定风物；只有用户手动改过「校园地点」才保留自定义地址。
-    if (!this._locationManuallySet) patch.campusLocation = selected.label;
+    if (!this._locationManuallySet) Object.assign(patch, locationPatch(this.data.locations, selected.label));
     this.setData(patch);
   },
 
   onClearScenerySpot: function () {
     if (this.data.mode === 'edit') return;
     var patch = { scenerySpotId: '', scenerySpotName: '', spotIndex: 0 };
-    if (!this._locationManuallySet) patch.campusLocation = '';
+    if (!this._locationManuallySet) Object.assign(patch, locationPatch(this.data.locations, ''));
     this.setData(patch);
   },
 
@@ -367,6 +378,7 @@ Page({
         visibility: this.data.visibility, circleId: this.data.circleId,
         unlockAt: this.data.unlockAt, tagIds: this.data.tagIds,
         mood: this.data.mood, campusLocation: this.data.campusLocation,
+        locationManuallySet: !!this._locationManuallySet,
         scenerySpotId: this.data.scenerySpotId, scenerySpotName: this.data.scenerySpotName
       });
     } catch (error) { /* 存储不可用时忽略 */ }
@@ -386,10 +398,10 @@ Page({
         campusLocation: draft.campusLocation || '',
         scenerySpotId: draft.scenerySpotId || '', scenerySpotName: draft.scenerySpotName || ''
       });
-      // 草稿地点不同于关联风物名时，说明用户手填过更具体的地址，后续切风物应保留它。
-      this._locationManuallySet = !!(draft.campusLocation
-        && draft.scenerySpotName
-        && draft.campusLocation !== draft.scenerySpotName);
+      // 新草稿记录选择来源，旧草稿才按地点和风物名推断。
+      this._locationManuallySet = typeof draft.locationManuallySet === 'boolean'
+        ? draft.locationManuallySet
+        : !!(draft.campusLocation && draft.campusLocation !== draft.scenerySpotName);
     } catch (error) { /* 忽略损坏的草稿 */ }
   },
 
@@ -527,7 +539,7 @@ Page({
   onLocationChange: function (event) {
     var value = event.detail.value || '';
     this._locationManuallySet = true;
-    this.setData({ campusLocation: value, locationOptions: model.decorateOptions(this.data.locations, value) });
+    this.setData(locationPatch(this.data.locations, value));
   },
 
   onOpenPolish: function () {
