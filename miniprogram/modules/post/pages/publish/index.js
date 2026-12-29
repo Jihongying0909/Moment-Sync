@@ -173,7 +173,7 @@ Page({
           if (!stillCurrent()) return;
           var allOptions = toSpotOptions(all);
           var allIndex = self.syncSpotIndex(allOptions, spotId);
-          if (allIndex < 0) {
+          if (allIndex < 0 || self.data.scenerySpotId !== spotId) {
             self.setData({ spotOptions: options, spotIndex: 0, spotOptionsLoaded: true });
             return;
           }
@@ -208,7 +208,10 @@ Page({
     var value = String(dataset.campus || (event && event.detail && event.detail.value) || 'YUEHAI').toUpperCase();
     var campus = value === 'LIHU' ? 'LIHU' : 'YUEHAI';
     // 切校区清空已选点位，避免跨校区残留错误关联。
-    this.setData({ sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '', spotIndex: 0 });
+    this.setData({
+      sceneryCampus: campus, scenerySpotId: '', scenerySpotName: '', spotIndex: 0,
+      spotOptions: [], spotOptionsLoaded: false
+    });
     return this.loadSpotOptions();
   },
 

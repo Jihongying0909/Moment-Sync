@@ -962,6 +962,56 @@ test('prefilled scenerySpotId survives legacy id-only entry and empty spot optio
   assert.equal(postedPayload.scenerySpotId, '13');
 });
 
+test('switching campus clears stale picker options until the new list arrives', async () => {
+  const api = {
+    listScenerySpots: async ({ campus }) => ({
+      items: [campus === 'LIHU'
+        ? { id: '13', name: '荔湖', campus }
+        : { id: '1', name: '文山湖', campus }]
+    })
+  };
+  const page = mount('pages/publish/index.js', { api });
+  await page.loadSpotOptions();
+  assert.equal(page.data.spotOptions[0].value, '1');
+
+  const loading = page.onSceneryCampusChange({ currentTarget: { dataset: { campus: 'LIHU' } } });
+  // 新列表返回前，旧选择器仍可能发出 change 事件。
+  page.onScenerySpotChange({ detail: { value: '0' } });
+  assert.equal(page.data.scenerySpotId, '');
+  assert.equal(page.data.spotOptionsLoaded, false);
+  assert.equal(page.data.spotOptions.length, 0);
+
+  await loading;
+  assert.equal(page.data.spotOptionsLoaded, true);
+  page.onScenerySpotChange({ detail: { value: '0' } });
+  assert.equal(page.data.scenerySpotId, '13');
+  assert.equal(page.data.scenerySpotName, '荔湖');
+});
+
+test('clearing a legacy spot during lookup prevents a late campus and name restore', async () => {
+  const yuehai = { id: '1', name: '文山湖', campus: 'YUEHAI' };
+  const lihu = { id: '13', name: '荔湖', campus: 'LIHU' };
+  let finishLookup;
+  const api = {
+    listScenerySpots: ({ campus }) => campus
+      ? Promise.resolve({ items: [yuehai] })
+      : new Promise(resolve => { finishLookup = resolve; })
+  };
+  const page = mount('pages/publish/index.js', { api });
+  page.applySceneryOptions({ scenerySpotId: '13' });
+  const loading = page.loadSpotOptions();
+  await new Promise(resolve => setImmediate(resolve));
+  page.onClearScenerySpot();
+  finishLookup({ items: [yuehai, lihu] });
+  await loading;
+
+  assert.equal(page.data.scenerySpotId, '');
+  assert.equal(page.data.scenerySpotName, '');
+  assert.equal(page.data.sceneryCampus, 'YUEHAI');
+  assert.equal(page.data.spotOptionsLoaded, true);
+  assert.equal(page.data.spotOptions[0].value, '1');
+});
+
 test('rapid campus switching keeps spot options bound to the latest campus', async () => {
   const resolvers = {};
   const api = {
