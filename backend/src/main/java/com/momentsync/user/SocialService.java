@@ -45,9 +45,9 @@ public class SocialService {
     }
 
     @Transactional(readOnly = true)
-    public PageResult<AuthorResponse> followers(long user, PageRequest page) {
+    public PageResult<FollowerResponse> followers(long viewer, long user, PageRequest page) {
         requireActive(user);
-        return social.users(user, "followers", page);
+        return social.followers(viewer, user, page);
     }
 
     @Transactional(readOnly = true)

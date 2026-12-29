@@ -72,3 +72,30 @@
 }
 
 .img { width: 360rpx; max-width: 100%; }
+
+.reply-strip{display:flex;align-items:center;justify-content:space-between;gap:20rpx;background:#eef0de;color:#505d43;padding:12rpx 24rpx;font-size:26rpx;border-left:6rpx solid #93a27c}
+.reply-strip text:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.reply-strip text:last-child{padding:8rpx 18rpx;font-size:36rpx}
+.bubble .text{white-space:pre-wrap;word-break:break-all}
+
+@keyframes note-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+
+.bubble-wrap.arriving{animation:note-in .22s ease-out}
+ .send-btn:active{transform:scale(.94)}
+@media (prefers-reduced-motion: reduce){.bubble-wrap.arriving,.send-btn:active{animation:none;transition:none}}
+
+.chat-header,.chat-actions,.find-line{display:flex;align-items:center;gap:12rpx;flex-shrink:0}
+.chat-title,.find-line input{min-width:0;flex:1}
+.chat-name,.find-hit{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.finder,.chat-actions,.face-panel{background:#fffdf6;padding:12rpx 22rpx;flex-shrink:0}
+.find-line{justify-content:space-between;font-size:24rpx;color:#657359;margin:8rpx 0}
+.find-line input{background:#f2f2e7;font-size:26rpx;padding:12rpx;border-radius:12rpx}
+.find-hits{height:17vh}
+.find-hit{padding:14rpx 0;border-top:1px dashed #d7dccc;font-size:25rpx}
+.face-panel{display:flex;flex-wrap:wrap}
+.face-panel text{width:10%;text-align:center;font-size:36rpx;line-height:60rpx}
+.chat-actions .tool-btn{background:none;border:0;color:#465c3e;height:48rpx;line-height:48rpx;margin:0}
+.input-bar{padding-top:8rpx;border-top:0}
+.flash-row{animation:found 1.8s ease-out}
+@keyframes found{from{background:#f3df9e}to{background:transparent}}
+.new-strip{align-self:center;color:#fffdf4;background:#42674e;border-radius:40rpx;font-size:24rpx;padding:12rpx 26rpx;margin:8rpx 0}
+.archive{height:24vh;word-break:break-all;font-size:26rpx}.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:12rpx}.entry{padding:6rpx 0}.archive-image{display:block;width:100%;height:195rpx;border-radius:16rpx;max-width:250rpx}

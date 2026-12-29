@@ -66,6 +66,29 @@ class PostIntegrationTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void publicWallSeparatesLikesFromOtherReactionsAndExcludesPrivatePosts() throws Exception {
+        String older = data(publish(draft())).get("id").asText();
+        String id = data(publish(draft())).get("id").asText();
+        var bounded = data(mvc.perform(get("/api/posts").param("publicOnly","true").param("authorId","2")
+                .param("maxPostId",older).header("Authorization", bearer()))).get("items");
+        assertThat(bounded.get(0).get("id").asText()).isEqualTo(older);
+        String hidden = data(publish(draft().put("visibility","PRIVATE"))).get("id").asText();
+        for (String type : java.util.List.of("RESONATE","WARM","FAVORITE")) {
+            jdbc.update("INSERT INTO post_reaction(user_id,post_id,reaction_type) VALUES (?,?,?)", 3, Long.parseLong(id), type);
+        }
+        var rows = data(mvc.perform(get("/api/posts").param("publicOnly","true").param("authorId","2")
+                .header("Authorization", bearer()))).get("items");
+        assertThat(rows.get(0).get("id").asText()).isEqualTo(id);
+        assertThat(rows.get(0).get("likeCount").asLong()).isEqualTo(1);
+        assertThat(rows.get(0).get("reactionCount").asLong()).isEqualTo(2);
+        for (JsonNode row : rows) {
+            assertThat(row.get("id").asText()).isNotEqualTo(hidden);
+            assertThat(row.path("author").path("id").asText()).isEqualTo("2");
+        }
+    }
+
+    @Test
     void publishesCompletePostAndReadsSameDataThroughHomeDetailAndSearch() throws Exception {
         var body = draft().put("imageUrl", "/uploads/sunset.jpg").put("mood", "开心")
                 .put("campusLocation", "运动场");

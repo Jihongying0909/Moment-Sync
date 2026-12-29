@@ -57,10 +57,32 @@ async function download(s, match, generation) {
   }
   throw Error('图片过大');
 }
+// Only bundled public illustrations are interchangeable with local files.
+function displayUrl(url, env, memoryPage=false) {
+  if (typeof url !== 'string') return url;
+  const cover = /^(?:https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?)?\/uploads\/scenery\/(szu-(?:yh-(?:0[1-9]|1[0-8])|lh-(?:0[1-9]|1[0-4])))\.(?:webp|jpg)(?:[?#].*)?$/i.exec(url);
+  if (cover && env && env.mode==='cloud') return '/assets/scenery/'+cover[1].toLowerCase()+'.jpg';
+  if (cover && memoryPage) return '/modules/memory/covers/'+cover[1].toLowerCase()+'.jpg';
+  if (!env) return url;
+  if (env.mode==='cloud') {
+    const demo=/^\/uploads\/scenery\/((?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+)\.webp$/.exec(url);
+    return demo ? '/modules/agent/demo/'+demo[1]+'.jpg' : url;
+  }
+  if (/^\/(?:uploads\/|api\/files\/)/.test(url) && /^https?:\/\//.test(env.apiBaseUrl||'')) {
+    return env.apiBaseUrl.replace(/\/api\/?$/,'').replace(/\/$/,'')+url;
+  }
+  return url;
+}
 function resolve(url) {
+  const app=typeof getApp==='function' && getApp();
+  const services=app && app.globalData && app.globalData.services;
+  const pages=typeof getCurrentPages==='function' ? getCurrentPages() : [];
+  const page=pages[pages.length-1];
+  url=displayUrl(url,services && services.env,!!page && String(page.route).startsWith('modules/memory/'));
+
   const match=ref.exec(url);
-  if (!match || typeof getApp==='undefined') return Promise.resolve(url);
-  const s=getApp().globalData.services;
+  if (!match || !services) return Promise.resolve(url);
+  const s=services;
   if(s.env.mode!=='cloud')return Promise.resolve(url);
   if(!s.auth.isAuthenticated())return Promise.reject(Error('请先登录'));
   if(!files.has(url)) {
@@ -78,9 +100,9 @@ function resolve(url) {
   return files.get(url);
 }
 function preview(options) {
-  if(!options.urls.some(u=>ref.test(u))) return wx.previewImage(options);
+  if(!options.urls.some(u=>ref.test(u)||/^\/uploads\//.test(u))) return wx.previewImage(options);
   const i=options.urls.indexOf(options.current);
   return Promise.all(options.urls.map(resolve)).then(urls=>wx.previewImage({urls,current:urls[i]||urls[0]}))
     .catch(()=>wx.showToast({title:'图片暂不可用，请刷新重试',icon:'none'}));
 }
-module.exports={encode,clear,resolve,preview};
+module.exports={encode,clear,resolve,preview,displayUrl};

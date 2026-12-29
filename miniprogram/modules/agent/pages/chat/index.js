@@ -32,7 +32,7 @@ Page({
       {
         id: 'welcome',
         role: 'assistant',
-        content: '你好，我是「拾光助手」。你可以问我深大当季哪里最出片，也可以检索校园记忆、生成故事集草稿或发现同频同学。所有创建与关注操作都会先请你确认。',
+        content: '你好，我是小拾，你的拾光助手。你可以问我深大当季哪里最出片，也可以检索校园记忆、生成故事集草稿或发现同频同学。所有创建与关注操作都会先请你确认。',
         posts: [],
         similarUsers: [],
         scenerySpots: [],
@@ -45,7 +45,31 @@ Page({
     error: ''
   },
 
+  clearChat(){
+    if(this.data.sending)return;
+    wx.showModal({title:'清空本机对话',content:'清除当前账号在这台设备上的小拾对话？',success:r=>{
+      if(!r.confirm||this.data.sending)return;
+      this.setData({messages:this.data.messages.slice(0,1),error:''});
+      if(this.historyKey)wx.removeStorageSync(this.historyKey);
+    }});
+  },
+  onShow() {
+    try {
+      const me = require('../../../../app').getServices().auth.getUser() || {}
+      this.setData({ myPhoto: me.avatarUrl || '', myInitial: Array.from(me.nickname || me.username || '我')[0] })
+    } catch (_) {
+      this.setData({ myPhoto: '', myInitial: '我' })
+    }
+  },
   onLoad(options) {
+    try{
+      const id=require('../../../../app').getServices().auth.getUser().id;
+      if(id){
+        this.historyKey='pal.history.'+id;
+        const old=wx.getStorageSync(this.historyKey);
+        if(Array.isArray(old))this.setData({messages:this.data.messages.concat(old.slice(-40))});
+      }
+    }catch(_){}
     const preset = options && options.prompt ? decodeURIComponent(String(options.prompt)) : '';
     if (preset) {
       this.setData({ inputText: preset });
@@ -80,7 +104,7 @@ Page({
       content: text
     };
     const history = this.data.messages
-      .filter((m) => m.id !== 'welcome')
+      .filter((m) => m.id !== 'welcome').slice(-6)
       .map((m) => ({ role: m.role, content: m.content }));
 
     const nextMessages = this.data.messages.concat([userMsg]);
@@ -121,10 +145,13 @@ Page({
         this.setData({
           messages: this.data.messages.concat([assistantMsg])
         });
+        if(this.historyKey){
+          try{wx.setStorageSync(this.historyKey,this.data.messages.slice(1).slice(-40).map(({id,role,content,fallbackMode})=>({id,role,content,fallbackMode})));}catch(_){}
+        }
       })
       .catch((err) => {
         this.setData({
-          error: (err && err.message) || '拾光助手暂时繁忙，请稍后再试'
+          messages:this.data.messages.slice(0,-1),inputText:this.data.inputText||text,error: (err && err.message) || '拾光助手暂时繁忙，请稍后再试'
         });
       })
       .finally(() => {

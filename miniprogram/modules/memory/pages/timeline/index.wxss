@@ -206,3 +206,31 @@
   font-weight: 700;
   color: #26301f;
 }
+
+.memory-tabs{flex-wrap:wrap}.memory-tab{flex:1 0 22%}
+.daily,.award,.day-entry,.reel{padding:26rpx;border-radius:24rpx;margin:16rpx 0;font-size:26rpx;line-height:1.8}
+.daily,.gold{background:linear-gradient(130deg,#e0ead6,#fff2ce);color:#415637}
+.daily-title{font-size:32rpx;font-weight:bold}
+.month,.film-bar{display:flex;align-items:center;justify-content:space-between}
+.month text{padding:20rpx;color:#496843}
+.dates,.honors{display:grid;grid-template-columns:repeat(7,1fr);gap:8rpx;text-align:center;color:#504b3a;font-size:23rpx;margin-bottom:24rpx}
+.cell{height:94rpx;position:relative;overflow:hidden;background:#fffdf6;border-radius:12rpx}
+.snapshot{position:absolute;width:100%;height:100%;left:0;top:0}
+.cell text{position:absolute;left:6rpx;top:6rpx;background:#fffdf6de;padding:2rpx 7rpx;border-radius:6rpx}
+.dot{position:absolute;right:8rpx;bottom:9rpx;background:#af5437;width:12rpx;height:12rpx;border-radius:50%}
+.chosen{outline:4rpx solid #74915b}
+.honors{grid-template-columns:repeat(2,1fr);gap:18rpx}
+.award{border:2rpx solid #cbd2b9;margin:0}.award progress{margin:16rpx 0}
+.reel{color:#304939;background:#f7f0dc;border:2rpx solid #b5b79b;box-shadow:0 8rpx 0 #dddac6;overflow:hidden}
+.reel-head{display:flex;justify-content:space-between;font-weight:700;letter-spacing:2rpx}
+.reel swiper{margin:14rpx 0;border-radius:12rpx;background:#e7e6d4}
+.reel-head:after{content:"";flex:1;order:1;margin:16rpx;background:repeating-linear-gradient(90deg,#a4ae90 0,#a4ae90 12rpx,transparent 12rpx,transparent 22rpx)}
+.reel-head text:last-child{order:2}
+.reel .wash{position:absolute;inset:0;width:100%;height:100%;opacity:.55;filter:blur(16px);transform:scale(1.2);pointer-events:none}
+.reel .frame{position:relative}
+.reel .daily-title{overflow-wrap:anywhere;margin-bottom:18rpx}
+.film-bar button,.film-bar picker{margin:0;padding:0 14rpx;line-height:72rpx;font-size:24rpx;background:#fffdf6;color:#314b36;border-radius:16rpx}
+.film-bar button.project{background:#385e46;color:white}
+.film-bar button[disabled]{color:#676a5b;background:#e7e4d7}
+.reel swiper,.frame{display:block;width:100%;height:630rpx}
+.film-bar{margin-top:16rpx}

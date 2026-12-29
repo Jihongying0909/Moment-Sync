@@ -125,6 +125,7 @@ function createUnreadService(deps = {}) {
   }
 
   function setCounts({ chatUnread, notificationUnread, byCategory } = {}) {
+    if (notificationUnread !== undefined) notificationVersion++;
     const nextChat = chatUnread !== undefined ? toNonNegativeInt(chatUnread) : state.chatUnread;
     const nextNotif = notificationUnread !== undefined ? toNonNegativeInt(notificationUnread) : state.notificationUnread;
     state = {
@@ -138,7 +139,12 @@ function createUnreadService(deps = {}) {
     return getState();
   }
 
+  let readEpoch = 0, refreshVersion = 0, notificationVersion = 0;
+  const pendingReads = new Map();
   function reset() {
+    readEpoch++;
+    refreshVersion++;
+    pendingReads.clear();
     return setCounts({ chatUnread: 0, notificationUnread: 0, byCategory: {} });
   }
 
@@ -218,6 +224,8 @@ function createUnreadService(deps = {}) {
     if (!http || !auth || !auth.isAuthenticated()) {
       return reset();
     }
+    const version = ++refreshVersion;
+    const before = notificationVersion;
     const [convRes, notifRes] = await Promise.all([
       fetchAllChatUnread()
         .then((count) => ({ ok: true, count }))
@@ -227,6 +235,8 @@ function createUnreadService(deps = {}) {
         .catch(() => ({ ok: false, stats: { total: state.notificationUnread, byCategory: state.byCategory } }))
     ]);
 
+    if (version !== refreshVersion) return getState();
+    if (before !== notificationVersion) return setCounts({chatUnread:convRes.ok ? convRes.count : state.chatUnread});
     return setCounts({
       chatUnread: convRes.ok ? convRes.count : state.chatUnread,
       notificationUnread: notifRes.ok ? notifRes.stats.total : state.notificationUnread,
@@ -234,14 +244,32 @@ function createUnreadService(deps = {}) {
     });
   }
 
-  // 对齐后端 PR #14：PUT /api/notifications/read-all 无请求体，返回 { updatedCount, unreadCount }
+  // 同一条通知只发送一次在途请求。
+  function markNotificationRead(id) {
+    const key = String(id);
+    if (!http || !auth || !auth.isAuthenticated() || !/^[1-9]\d*$/.test(key)) return Promise.reject(Error('通知不可用'));
+    if (pendingReads.has(key)) return pendingReads.get(key);
+    const epoch = readEpoch;
+    const task = http.request({path:'/notifications/'+key+'/read',method:'PUT',authRequired:true})
+      .then(res => {
+        if (epoch === readEpoch && res && res.unreadCount !== undefined) {
+          setCounts({notificationUnread:toNonNegativeInt(res.unreadCount)});
+        }
+        return res;
+      }).finally(()=>{if (pendingReads.get(key)===task) pendingReads.delete(key);});
+    pendingReads.set(key,task);
+    return task;
+  }
+
   async function markAllNotificationsRead() {
+    const epoch = readEpoch;
     if (!http || !auth || !auth.isAuthenticated()) return getState();
     const res = await http.request({
       path: '/notifications/read-all',
       method: 'PUT',
       authRequired: true
     });
+    if (epoch !== readEpoch) return getState();
     const nextUnread = res && typeof res === 'object' && res.unreadCount !== undefined
       ? toNonNegativeInt(res.unreadCount)
       : 0;
@@ -261,6 +289,7 @@ function createUnreadService(deps = {}) {
     reset,
     refresh,
     applyWsEvent,
+    markNotificationRead,
     markAllNotificationsRead,
     syncTabBarBadge,
     subscribe

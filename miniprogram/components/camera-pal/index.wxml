@@ -1,0 +1,18 @@
+<view wx:if="{{ready}}" class="pal {{compact?'compact':''}}" style="left:{{x}}px;top:{{y}}px">
+  <view wx:if="{{line}}" class="line {{right?'right':''}} {{above?'above':'below'}}">{{line}}</view>
+  <view class="camera {{pose}}" catchtouchstart="begin" catchtouchmove="move" catchtouchend="end" catchtouchcancel="end" catchtap="chat" aria-role="button" aria-label="和小拾聊天，按住拖动">
+    <image class="main" src="/assets/camera-pal/{{pose}}.svg" mode="aspectFit"/>
+    <image class="alt" src="/assets/camera-pal/{{pose}}-alt.svg" mode="aspectFit"/>
+  </view>
+  <view class="tag" catchtap="options" aria-role="button" aria-label="小拾动作和设置">小拾 ···</view>
+</view>
+<view wx:if="{{menu}}" class="veil" catchtap="options" catchtouchmove="noop">
+  <view class="panel" catchtap="noop" aria-role="dialog">
+    <view class="title">小拾的口袋<text catchtap="options" aria-label="关闭">×</text></view>
+    <view class="hint">点相机聊天，按住它可以挪位置</view>
+    <view class="actions"><view wx:for="{{actions}}" wx:key="*this" class="{{mode===item?'picked':''}}" data-mode="{{item}}" catchtap="pick">{{labels[index]}}</view></view>
+    <view class="links"><view wx:for="{{links}}" wx:key="*this" data-index="{{index}}" catchtap="shortcut">{{item}} ›</view></view>
+    <view class="bottom"><switch checked="{{dock}}" color="#70825c" bindchange="edge"/>拖动后贴边</view>
+    <view class="bottom"><switch checked="{{quiet}}" color="#70825c" bindchange="mute"/>安静模式<text catchtap="reset">位置复原</text></view>
+  </view>
+</view>

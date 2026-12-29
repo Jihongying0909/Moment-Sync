@@ -62,6 +62,7 @@ public class PostRepository {
                         .addValue("offset", pagination.offset());
         params.addValue("viewer", viewer).addValue("now", PostVisibility.now());
         String where = " WHERE " + PostVisibility.FOR_VIEWER;
+        if ("true".equals(filters.get("publicOnly"))) where += " AND p.visibility='PUBLIC'";
         if (!query.keyword().isEmpty()) {
             // 将通配符和转义符视为普通文字。
             String literal =
@@ -96,6 +97,7 @@ public class PostRepository {
                         "mood",
                         "campusLocation",
                         "authorId",
+                        "maxPostId",
                         "circleId",
                         "topicId",
                         "mediaType",
@@ -109,6 +111,7 @@ public class PostRepository {
                     switch (field) {
                         case "mood" -> "p.mood=:mood";
                         case "campusLocation" -> "p.campus_location=:campusLocation";
+                        case "maxPostId" -> "p.id<=:maxPostId";
                         case "authorId" -> "p.user_id=:authorId";
                         case "circleId" -> "p.circle_id=:circleId";
                         case "topicId" ->
@@ -166,6 +169,10 @@ public class PostRepository {
                     default -> throw ApiException.invalid("未知排序方式");
                 };
         switch (tab) {
+            case "friends" ->
+                    where +=
+                            " AND EXISTS (SELECT 1 FROM friendship f WHERE f.user_id=:viewer"
+                                    + " AND f.friend_id=p.user_id)";
             case "following" ->
                     where +=
                             " AND EXISTS (SELECT 1 FROM user_follow f WHERE f.follower_id=:viewer"

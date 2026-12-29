@@ -29,7 +29,8 @@
 
   <block wx:else>
     <swiper
-      class="poster-swiper"
+      class="poster-swiper {{backward?'backward':''}}" duration="920" easing-function="easeInOutCubic"
+      bindanimationfinish="finishSlide"
       current="{{currentSlide}}"
       indicator-dots="{{true}}"
       indicator-color="#cdd2c5"
@@ -37,7 +38,7 @@
       bindchange="onSlideChange"
     >
       <!-- 卡片 1：年度总览 -->
-      <swiper-item>
+      <swiper-item class="{{currentSlide===0?'on-page':''}}">
         <view class="paper poster-card poster-cover">
           <view class="poster-tag">第 1 / 4 页 · 年度总览</view>
           <view class="poster-big-year">{{report.year}}</view>
@@ -65,7 +66,7 @@
       </swiper-item>
 
       <!-- 卡片 2：常去地点与常用标签 -->
-      <swiper-item>
+      <swiper-item class="{{currentSlide===1?'on-page':''}}">
         <view class="paper poster-card">
           <view class="poster-tag">第 2 / 4 页 · 足迹与关键词</view>
           <view class="poster-heading">你的校园<text class="marker">坐标</text></view>
@@ -94,7 +95,7 @@
       </swiper-item>
 
       <!-- 卡片 3：心情与收到的温暖互动 -->
-      <swiper-item>
+      <swiper-item class="{{currentSlide===2?'on-page':''}}">
         <view class="paper poster-card">
           <view class="poster-tag">第 3 / 4 页 · 心情与回响</view>
           <view class="poster-heading">被世界<text class="marker">回应</text></view>
@@ -124,7 +125,7 @@
       </swiper-item>
 
       <!-- 卡片 4：年度代表印记 & 同频伙伴 -->
-      <swiper-item>
+      <swiper-item class="{{currentSlide===3?'on-page':''}}">
         <view class="paper poster-card">
           <view class="poster-tag">第 4 / 4 页 · 高光与同频</view>
           <view class="poster-heading">年度<text class="marker">纪念页</text></view>
@@ -155,9 +156,9 @@
     </swiper>
 
     <view class="flip-controls">
-      <button class="button flip-btn" disabled="{{currentSlide === 0}}" bindtap="onPrevSlide">← 上一页</button>
+      <button class="button flip-btn" disabled="{{turning || currentSlide === 0}}" bindtap="onPrevSlide">← 上一页</button>
       <text class="muted">{{currentSlide + 1}} / {{totalSlides}}</text>
-      <button class="button primary flip-btn" disabled="{{currentSlide === totalSlides - 1}}" bindtap="onNextSlide">下一页 →</button>
+      <button class="button primary flip-btn" disabled="{{turning || currentSlide === totalSlides - 1}}" bindtap="onNextSlide">下一页 →</button>
     </view>
   </block>
 </view>

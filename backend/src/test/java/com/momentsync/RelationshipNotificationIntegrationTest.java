@@ -94,6 +94,38 @@ class RelationshipNotificationIntegrationTest {
     }
 
     @Test
+    void discoveryAndPendingDirection() throws Exception {
+        jdbc.update("UPDATE `user` SET nickname='同名小光' WHERE id IN (1001,1002,1003)");
+        getAs(1001, "/api/users/search?keyword=relationship-1002")
+                .andExpect(jsonPath("$.data.items[0].id").value("1002"))
+                .andExpect(jsonPath("$.data.items[0].exactAccount").value(true))
+                .andExpect(jsonPath("$.data.items[0].username").doesNotExist());
+        getAs(1001, "/api/users/search?keyword=同名小").andExpect(jsonPath("$.data.items.length()").value(2));
+        getAs(1001, "/api/users/search?keyword=_").andExpect(jsonPath("$.data.items.length()").value(0));
+        getAs(1001, "/api/users/search?keyword=relationship-100").andExpect(jsonPath("$.data.items.length()").value(5));
+        social.request(1001,1002,"你好");
+        getAs(1002, "/api/friends/requests?direction=incoming").andExpect(jsonPath("$.data.items[0].senderName").value("同名小光"));
+        getAs(1001, "/api/users/1002/pending-request").andExpect(jsonPath("$.data").value("outgoing"));
+        getAs(1002, "/api/users/1001/pending-request").andExpect(jsonPath("$.data").value("incoming"));
+    }
+
+    @Test
+    void singleReadIsScopedAndIdempotent() throws Exception {
+        follow(1001, 1002).andExpect(status().isOk());
+        follow(1003, 1002).andExpect(status().isOk());
+        var row = notifications.list(1002, NotificationCategory.RELATION, new PageRequest(1, 20)).items().get(0);
+        String path = "/api/notifications/" + row.id() + "/read";
+        mvc.perform(put(path).header("Authorization", auth(1001))).andExpect(jsonPath("$.data.updatedCount").value(0));
+        mvc.perform(put(path).header("Authorization", auth(1002))).andExpect(jsonPath("$.data.updatedCount").value(1));
+        mvc.perform(put(path).header("Authorization", auth(1002))).andExpect(jsonPath("$.data.updatedCount").value(0));
+        // The standalone count endpoint uses REQUIRES_NEW and cannot see this test's uncommitted rows.
+        mvc.perform(put(path).header("Authorization", auth(1002)))
+                .andExpect(jsonPath("$.data.unreadCount").value(1));
+        assertThat(notifications.list(1002, NotificationCategory.RELATION, new PageRequest(1, 20))
+                .items().stream().filter(n -> !n.isRead()).count()).isEqualTo(1);
+    }
+
+    @Test
     void followsAreIdempotentPaginatedAndNotifyOnlyNewEdges() throws Exception {
         follow(1001, 1002).andExpect(status().isOk());
         follow(1001, 1002).andExpect(status().isOk());
@@ -101,7 +133,11 @@ class RelationshipNotificationIntegrationTest {
         assertThat(notifications.list(1002, NotificationCategory.RELATION, new PageRequest(1, 20)).total()).isEqualTo(1);
         getAs(1001, "/api/users/1001/following?page=1&pageSize=1").andExpect(jsonPath("$.data.total").value(2))
                 .andExpect(jsonPath("$.data.items.length()").value(1)).andExpect(jsonPath("$.data.pageSize").value(1));
-        getAs(1003, "/api/users/1002/followers").andExpect(jsonPath("$.data.items[0].id").value("1001"));
+        getAs(1003, "/api/users/1002/followers").andExpect(jsonPath("$.data.items[0].id").value("1001"))
+                .andExpect(jsonPath("$.data.items[0].followed").value(false));
+        follow(1003, 1001).andExpect(status().isOk());
+        getAs(1003, "/api/users/1002/followers").andExpect(jsonPath("$.data.items[0].followed").value(true));
+        getAs(1002, "/api/users/1002/followers").andExpect(jsonPath("$.data.items[0].followed").value(false));
         mvc.perform(delete("/api/users/1002/follow").header("Authorization", auth(1001))).andExpect(status().isOk());
         mvc.perform(delete("/api/users/1002/follow").header("Authorization", auth(1001))).andExpect(status().isOk());
         assertThat(relationships.isFollowing(1001, 1002)).isFalse();

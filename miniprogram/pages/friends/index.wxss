@@ -11,3 +11,15 @@
 .actions { display: flex; gap: 10rpx; flex-shrink: 0; }
 .followed-tag { font-size: 26rpx; color: #888; padding: 8rpx 16rpx; border: 2rpx solid #d8decf; border-radius: 10rpx; background: #f6f4ea; }
 .empty { text-align: center; color: #888; margin-top: 50rpx; }
+
+.find-row{display:flex;align-items:center;gap:18rpx;background:#fffdf6;border:2rpx solid #d4d9c5;padding:14rpx 20rpx;border-radius:24rpx;margin:24rpx 0}.find-row input{flex:1;min-width:0;font-size:28rpx}.find-row button{margin:0;background:#dce7cf;color:#374632}.find-hint{font-size:23rpx;color:#697459;overflow-wrap:anywhere}
+
+
+.card.request-card{display:block;border:1rpx solid #dbe3d2;border-radius:24rpx;padding:26rpx;margin-bottom:18rpx;background:#fffdf6}
+.request-card .info{display:grid;grid-template-columns:78rpx minmax(0,1fr);gap:10rpx 18rpx;align-items:center}
+.request-card .avatar{width:78rpx;height:78rpx;overflow:hidden;border-radius:50%;margin:0}
+.request-card .name,.request-card .msg{margin:0;overflow-wrap:anywhere;white-space:normal}
+.request-card .msg{grid-column:2;color:#656d5d;line-height:1.6;font-size:26rpx}
+.request-card .actions{display:flex;justify-content:flex-end;gap:18rpx;margin:16rpx 0 0}
+.request-card .actions button{margin:0;padding:4rpx 28rpx;border-radius:18rpx;font-size:25rpx}
+.request-card .actions button[type=primary]{background:#41674f;color:white}

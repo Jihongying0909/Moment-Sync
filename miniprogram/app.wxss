@@ -149,3 +149,5 @@ button {
   font-size: 25rpx;
   text-decoration: underline;
 }
+
+.author-line{display:flex;align-items:center;gap:16rpx;min-width:0;overflow-wrap:anywhere}.author-photo{display:block;width:72rpx;height:72rpx;flex:none;border-radius:50%;overflow:hidden;background:#e4eadb}.author-date,.author-more{font-size:23rpx;color:#657356}.author-more{margin-left:auto;white-space:nowrap}

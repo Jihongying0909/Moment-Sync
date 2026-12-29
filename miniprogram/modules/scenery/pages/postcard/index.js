@@ -24,7 +24,7 @@ Page({
     conversations: [],
     conversationsLoading: false,
     sendingToId: '',
-    sentConversationId: '',
+    sentConversationId: '', selectedRoom:null, shareError:'',
     loading: false,
     error: ''
   },
@@ -336,38 +336,46 @@ Page({
     savePostcardToAlbum(this.data.renderedTempPath).catch(() => {});
   },
 
-  onOpenSharePanel() {
-    if (this.data.saving || this.data.rendering) return;
-    const { scenery } = getServices();
-    this.ensureSavedPostcard()
-      .then(() => {
-        this.setData({ sharePanelOpen: true, conversationsLoading: true, sentConversationId: '' });
-        return scenery.listConversationsForShare();
-      })
-      .then((list) => {
-        this.setData({ conversations: list });
-      })
-      .catch((err) => {
-        this.setData({ error: (err && err.message) || '准备寄出明信片失败' });
-      })
-      .finally(() => {
-        this.setData({ conversationsLoading: false });
-      });
+  onUnload() { this._panel=null; },
+
+  async onOpenSharePanel() {
+    if (this.data.saving || this.data.rendering || this.data.sendingToId || this.data.conversationsLoading) return;
+    const panel=this._panel={};
+    this.setData({conversationsLoading:true, conversations:[],selectedRoom:null,sentConversationId:'',shareError:'',error:''});
+    try {
+      await this.ensureSavedPostcard();
+      if(this._panel!==panel)return;
+      this.setData({sharePanelOpen:true});
+      const conversations=await getServices().scenery.listConversationsForShare();
+      if(this._panel===panel)this.setData({conversations});
+    } catch(err) {
+      if(this._panel===panel)this.setData({[this.data.sharePanelOpen?'shareError':'error']:err.message||'准备寄出明信片失败'});
+    } finally {
+      if(this._panel===panel)this.setData({conversationsLoading:false});
+    }
   },
 
   onCloseSharePanel() {
-    this.setData({ sharePanelOpen: false });
+    if(this.data.sendingToId)return;
+    this._panel=null;
+    this.setData({sharePanelOpen:false,conversationsLoading:false});
   },
 
-  onSendToConversation(event) {
-    const cid = event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.id;
-    const saved = this.data.savedPostcard;
-    const spot = this.data.spot;
-    if (!cid || !saved || !spot || this.data.sendingToId) return;
+  chooseRoom(event) {
+    if (!this.data.sharePanelOpen || this.data.sendingToId || this.data.sentConversationId) return;
+    const selectedRoom=this.data.conversations.find(r=>r.id===event.currentTarget.dataset.id);
+    this.setData({selectedRoom:selectedRoom||null,shareError:''});
+  },
 
-    const { scenery } = getServices();
-    this.setData({ sendingToId: cid });
-    return scenery.sendPostcardToConversation(cid, {
+  async onSendToConversation() {
+    const {selectedRoom:room, savedPostcard:saved,spot}=this.data;
+    const panel=this._panel;
+    if (!panel || !this.data.sharePanelOpen || !room || !saved || !spot ||
+        this.data.sendingToId || this.data.sentConversationId ||
+        !this.data.conversations.some(r=>r.id===room.id))return;
+    this.setData({sendingToId:room.id,shareError:''});
+    try {
+      await getServices().scenery.sendPostcardToConversation(room.id,{
       postcardId: saved.id,
       spotId: spot.id,
       spotName: spot.name,
@@ -375,18 +383,13 @@ Page({
       imageUrl: saved.rawImageUrl || saved.imageUrl,
       blessingText: this.data.blessingText,
       stampLabel: spot.stampLabel
-    }).then(() => {
-      this.setData({ sentConversationId: cid });
-      if (typeof wx !== 'undefined' && wx.showToast) {
-        wx.showToast({ title: '明信片已寄出！', icon: 'success' });
-      }
-    }).catch((err) => {
-      if (typeof wx !== 'undefined' && wx.showToast) {
-        wx.showToast({ title: (err && err.message) || '寄出失败，请稍后重试', icon: 'none' });
-      }
-    }).finally(() => {
-      this.setData({ sendingToId: '' });
-    });
+      });
+      if(panel===this._panel)this.setData({sentConversationId:room.id});
+    } catch(err) {
+      if(panel===this._panel)this.setData({shareError:err.message||'寄出失败，请重试'});
+    } finally {
+      if(panel===this._panel)this.setData({sendingToId:''});
+    }
   },
 
   onEnterChatRoom(event) {

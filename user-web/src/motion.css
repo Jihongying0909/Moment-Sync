@@ -1,0 +1,52 @@
+
+.paper-flight{position:absolute;pointer-events:none;width:2em;height:1.42em;left:49%;top:49%;opacity:0;animation:paper-trip 14s ease-in-out infinite 1s}
+.fold-plane{display:block;position:absolute;inset:0;background:#d67555;clip-path:polygon(0 21%,100% 0,57% 100%,38% 56%)}
+.fold-plane::before{content:'';position:absolute;inset:0;background:#ffbf8e;clip-path:polygon(0 21%,100% 0,38% 56%)}
+.fold-plane::after{content:'';position:absolute;inset:0;background:#aa573f;clip-path:polygon(38% 56%,100% 0,45% 70%)}
+.paper-flight::before{content:'';position:absolute;right:110%;top:55%;width:2.3em;border-bottom:2px dashed #ae8261;transform:rotate(-13deg)}
+@keyframes paper-trip{
+ 0%{opacity:0;transform:translate(-1em,1em) rotate(-15deg)}
+ 4%{opacity:.95}
+ 14%{transform:translate(3.6em,.1em) rotate(18deg)}
+ 31%{opacity:1;transform:translate(10em,-3em) rotate(-18deg)}
+ 40%,100%{opacity:0;transform:translate(14em,-4em) rotate(6deg)}
+}
+
+.ink-dots{display:inline-flex;vertical-align:middle;gap:.32em;margin-left:.65em;align-items:center}
+.ink-dots i{display:block;width:.45em;height:.45em;border-radius:50%;background:#719775;animation:ink-hop 1.2s ease-in-out infinite}
+.ink-dots i:nth-child(2){animation-delay:.13s;background:#d5a440}
+.ink-dots i:nth-child(3){animation-delay:.26s;background:#d97f67}
+@keyframes ink-hop{0%,50%,100%{transform:none}25%{transform:translateY(-.46em)}}
+
+@keyframes note-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+@keyframes seal-in{0%{opacity:0;transform:scale(1.32) rotate(-12deg)}65%{opacity:1;transform:scale(.93) rotate(3deg)}100%{opacity:1}}
+@keyframes pencil-wiggle{0%,100%{transform:none}35%{transform:rotate(-9deg) translateY(-3px)}70%{transform:rotate(5deg)}}
+@keyframes album-in{from{opacity:0;transform:translateY(6px) rotate(-2deg) scale(.97)}to{opacity:1;transform:none}}
+@keyframes sun-ring{0%{box-shadow:0 0 0 0 rgba(205,142,59,.52)}100%{box-shadow:0 0 0 9px rgba(205,142,59,0)}}
+
+.thinking-note{display:flex;align-items:center;max-width:max-content;padding:12px 18px;border-radius:18px 18px 18px 5px;background:#eef3e6;color:#42634d;font-size:14px}
+.messages{overflow-anchor:none}
+.atlas-notes .stamp-progress::after{content:'';display:block;height:5px;margin-top:9px;border-radius:8px;background:linear-gradient(90deg,#7c996e var(--collected),#fffdf6 var(--collected))}
+@media(max-width:900px){.shell .paper-flight{left:49%;top:60%;font-size:10px}}
+@media(max-width:560px){.shell .paper-flight{left:58%;top:70%;font-size:8px}}
+@media(prefers-reduced-motion:no-preference){
+ .shell nav a,.shell .tabs button,.shell main button:not(.projected-pin,.atlas-pin,.sky-pal){transition:background-color .18s,box-shadow .18s,color .18s,scale .16s}
+ .shell main button:not(:disabled,.projected-pin,.atlas-pin,.sky-pal):active{scale:.95}
+ .shell nav a.active svg,.shell nav a:hover svg,.shell .profile-avatar:hover img{animation:pencil-wiggle .48s ease-out}
+ .shell main>header,.shell .profile-dashboard,.shell .web-inbox,.shell .assistant,.shell .chat-grid,.shell .agent-message,.shell .thinking-note,.shell .atlas-spot-card,.shell .notice,.shell .person-result:nth-child(-n+5){animation:note-in .28s ease-out both}
+ .shell .tabs button.primary,.shell .atlas-spot-stamp,.shell .web-inbox .unread .notification-body span::before{animation:seal-in .34s ease-out}
+ .shell .photo-wall button:nth-child(-n+9),.shell .web-inbox article:nth-of-type(-n+5){animation:album-in .32s backwards}
+ .shell .photo-wall button:nth-child(3n+2),.shell .web-inbox article:nth-of-type(2){animation-delay:.06s}
+ .shell .photo-wall button:nth-child(3n),.shell .web-inbox article:nth-of-type(3){animation-delay:.12s}
+ .photo-wall button{overflow:hidden}
+ .photo-wall button img{transition:transform .36s}
+ .photo-wall button:hover img{transform:scale(1.06)}
+ .overlay{animation:veil-in .18s ease-out}
+ .overlay>.detail{animation:open-book .29s cubic-bezier(.2,.8,.3,1.12);transform-origin:50% 65%}
+ .shell .atlas-pin.selected,.shell .projected-pin.selected{animation:sun-ring 1.7s ease-out 3}
+ .shell input,.shell textarea{transition:box-shadow .18s,border-color .18s}
+ .shell input:focus,.shell textarea:focus{box-shadow:0 0 0 4px #9fb89140}
+}
+@keyframes veil-in{from{opacity:0}to{opacity:1}}
+@keyframes open-book{from{opacity:0;transform:translateY(14px) scale(.965)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.paper-flight{display:none}.ink-dots i{animation:none}}

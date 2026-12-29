@@ -171,3 +171,11 @@
 .flip-btn {
   width: 220rpx;
 }
+
+
+.poster-card{border-radius:10rpx 28rpx 28rpx 10rpx;background-image:linear-gradient(90deg,#92744925,transparent 7%,transparent 98%,#99795616);box-shadow:0 6rpx #f5eedc,0 8rpx #c9bfa9,0 15rpx 26rpx #58452112;position:relative}
+.poster-card::before{content:'';position:absolute;left:12rpx;top:0;bottom:0;border-left:2rpx solid #9d805b33}
+.on-page .poster-card{transform-origin:left center;animation:paper-settle 920ms cubic-bezier(.24,.04,.2,1) both}
+.backward .on-page .poster-card{transform-origin:right center;animation-name:paper-return}
+@keyframes paper-settle{from{transform:perspective(1500rpx) rotateY(-24deg);box-shadow:inset 56rpx 0 90rpx #75532d40}to{transform:perspective(1500rpx) rotateY(0deg)}}
+@keyframes paper-return{from{transform:perspective(1500rpx) rotateY(24deg);box-shadow:inset -56rpx 0 90rpx #75532d40}to{transform:perspective(1500rpx) rotateY(0deg)}}

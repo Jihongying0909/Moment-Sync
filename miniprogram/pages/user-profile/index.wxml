@@ -1,10 +1,10 @@
 <view class="page">
   <view wx:if="{{loading}}" class="loading">加载中...</view>
-  <view wx:elif="{{error}}" class="error">{{error}}</view>
+  <view wx:elif="{{error}}" class="error" bindtap="loadProfile">{{error}}</view>
 
   <view wx:else class="profile-card">
     <view class="header">
-      <cloud-image class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
+      <cloud-image bindtap="previewAvatar" class="avatar" src="{{profile.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
       <view class="info">
         <view class="name">{{profile.nickname}}</view>
         <view class="bio">{{profile.bio || '尚未填写个人简介'}}</view>
@@ -21,14 +21,33 @@
       <view class="tag" wx:for="{{profile.interests}}" wx:key="id">{{item.name}}</view>
     </view>
 
-    <view class="actions">
-      <button class="btn-follow {{profile.following ? 'active' : ''}}" bindtap="toggleFollow">
+    <view class="bio">拾光号 {{profile.id}}</view>
+    <view class="actions" wx:if="{{!self}}">
+      <button wx:if="{{!profile.friend}}" class="btn-chat" loading="{{applying}}" disabled="{{applying || pending==='outgoing'}}" bindtap="addFriend">{{pending==='unknown'?'重查申请状态':pending==='incoming'?'处理申请':pending==='outgoing'?'等待通过':'加好友'}}</button>
+      <button class="btn-follow {{profile.following ? 'active' : ''}}" disabled="{{followBusy}}" bindtap="toggleFollow">
         {{profile.following ? '已关注' : '+ 关注'}}
       </button>
-      <button class="btn-chat" bindtap="startChat" wx:if="{{profile.friend}}">
+      <button class="btn-chat" disabled="{{chatBusy}}" bindtap="startChat" wx:if="{{profile.friend}}">
         发消息
       </button>
     </view>
     <button class="btn-follow" wx:if="{{profile.friend || profile.mutual}}" bindtap="openTimeline">双人时光线</button>
+    <view class="wall-tabs">
+      <text class="{{!wall?'picked':''}}" bindtap="switchWall" data-mode="posts">公开印记</text>
+      <text class="{{wall?'picked':''}}" bindtap="switchWall" data-mode="photos">照片墙</text>
+    </view>
+    <view wx:if="{{wall}}" class="photo-wall">
+      <cloud-image wx:for="{{photos}}" wx:key="key" class="wall-image" mode="aspectFill" src="{{item.url}}" data-id="{{item.id}}" bindtap="openPost"/>
+    </view>
+    <block wx:else>
+      <view wx:for="{{posts}}" wx:key="id" class="wall-entry" data-id="{{item.id}}" bindtap="openPost">
+        <cloud-image wx:if="{{item.cover}}" class="wall-cover" mode="aspectFill" src="{{item.cover}}"/>
+        <view><view class="wall-title">{{item.title}}</view><view>{{item.summary}}</view><text class="bio">{{item.date}}</text></view>
+      </view>
+    </block>
+    <view wx:if="{{postsError}}" bindtap="retryPosts">{{postsError}} · 点击重试</view>
+    <view wx:elif="{{postsBusy}}" class="bio">正在翻阅…</view>
+    <view wx:elif="{{wall ? !photos.length : !posts.length}}" class="bio">{{wall?'当前已加载的印记暂无照片':'暂无公开印记'}}</view>
+    <button wx:if="{{hasMore && !postsError}}" disabled="{{postsBusy}}" class="btn-follow" bindtap="morePosts">加载更多印记</button>
   </view>
 </view>

@@ -7,6 +7,7 @@ import com.momentsync.web.PageRequest;
 import com.momentsync.web.PageResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -37,6 +38,11 @@ class NotificationController {
     @GetMapping("/api/notifications/unread-count")
     ApiResponse<UnreadCount> count() {
         return ApiResponse.success(new UnreadCount(notifications.unreadCount(currentUser.requireUserId())));
+    }
+
+    @PutMapping("/api/notifications/{id}/read")
+    ApiResponse<NotificationService.ReadSummary> readOne(@PathVariable long id) {
+        return ApiResponse.success(notifications.readOne(currentUser.requireUserId(), id));
     }
 
     @PutMapping("/api/notifications/read-all")

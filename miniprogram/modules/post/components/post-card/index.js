@@ -1,5 +1,4 @@
-// 首页卡片：点赞=收藏 FAVORITE。reactionCount 只统计回响，收藏不计数，
-// 因此爱心只切图标点亮态，数字保持不变（与详情页收藏一致）。
+// 首页爱心与详情页同频点赞共用 RESONATE。
 var HEART_OUTLINE = '/assets/icon-heart-outline.png';
 var HEART_FILLED = '/assets/icon-heart-filled.png';
 var BUBBLE = '/assets/icon-bubble.png';
@@ -42,6 +41,8 @@ Component({
     bubbleIcon: BUBBLE
   },
   methods: {
+    openPerson(event) { return require('../../../../services/open-person')(event); },
+
     // 首页封面最多展示前三张图片：优先 imageUrls（第二周归一化），兼容 media 与旧单图 imageUrl。
     deriveCovers: function (post) {
       var source = post || {};
@@ -64,12 +65,12 @@ Component({
       var nickname = typeof author.nickname === 'string' ? author.nickname.trim() : '';
       return nickname ? nickname.charAt(0) : '光';
     },
-    // 当前用户是否收藏：首页列表由 PostViews.reactions 返回，兼容 FAVORITE 字段。
+    // 当前用户是否点赞：首页列表由 PostViews.reactions 返回，兼容 RESONATE 字段。
     deriveLiked: function (post) {
       var source = post || {};
       var reactions = Array.isArray(source.reactions) ? source.reactions : [];
-      if (reactions.indexOf('FAVORITE') !== -1) return true;
-      return source.favorited === true || source.liked === true;
+      if (reactions.indexOf('RESONATE') !== -1) return true;
+      return source.liked === true;
     },
     // 浅灰留言框：取最新两条留言；作者黄标只标记印记作者本人的留言。
     // 数据结构由页面层注入 post.commentPreviews（已归一化），组件只做兜底裁剪。
@@ -93,7 +94,7 @@ Component({
       if (!post.id) return;
       this.triggerEvent('open', { id: String(post.id) });
     },
-    // 两个图标点击：catchtap 阻止冒泡，分别抛给页面处理收藏与跳详情留言。
+    // 两个图标点击：catchtap 阻止冒泡，分别抛给页面处理点赞与跳详情留言。
     onAct: function (event) {
       var post = this.data.post || {};
       if (!post.id) return;
@@ -104,7 +105,7 @@ Component({
         this.triggerEvent('comment', { id: String(post.id) });
       }
     },
-    // 页面收藏成功后回写点亮态；失败时保持原状。
+    // 页面点赞成功后回写点亮态；失败时保持原状。
     setLiked: function (liked) {
       this.setData({ liked: !!liked });
     }

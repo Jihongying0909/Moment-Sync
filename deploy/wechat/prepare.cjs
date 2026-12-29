@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '../..');
 const assets = ['map-lihu.jpg', 'map-yuehai.jpg'];
-for (const [campus, count] of [['lh', 8], ['yh', 12]]) {
+for (const [campus, count] of [['lh', 14], ['yh', 18]]) {
   for (let n = 1; n <= count; n++) {
     assets.push('szu-' + campus + '-' + String(n).padStart(2, '0') + '.webp');
   }
@@ -25,6 +25,7 @@ function prepareMiniapp(out, config) {
     recursive: true,
     filter(file) {
       const name = path.basename(file);
+      if (file === path.join(root, 'miniprogram', 'modules/memory/covers')) return false;
       if (name.startsWith('.') || ['tests','node_modules','project.private.config.json'].includes(name)) return false;
       const stat = fs.lstatSync(file);
       if (stat.isSymbolicLink()) throw Error('Unexpected symlink');
@@ -39,12 +40,24 @@ function prepareMiniapp(out, config) {
       copy(path.join(root, 'uploads/scenery', name), path.join(mini, 'modules/scenery/maps', name));
     }
   }
+  const demoDir = path.join(__dirname, 'demo');
+  if (fs.existsSync(demoDir)) {
+    for (const jpg of fs.readdirSync(demoDir)) {
+      if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.jpg$/i.test(jpg)) {
+        copy(path.join(demoDir, jpg), path.join(mini, 'modules/agent/demo', jpg));
+      }
+    }
+  }
   const file = path.join(mini, 'project.config.json');
   const project = JSON.parse(fs.readFileSync(file, 'utf8'));
   project.appid = appid;
   Object.assign(project.setting, {urlCheck:true, uploadWithSourceMap:false,
     ignoreUploadUnusedFiles:false, ignoreDevUnusedFiles:false});
-  project.packOptions.include = [{type:'folder',value:'assets/scenery'}, {type:'folder',value:'modules/scenery/maps'}];
+  project.packOptions.include = [
+    {type:'folder',value:'assets/scenery'},
+    {type:'folder',value:'modules/scenery/maps'},
+    {type:'folder',value:'modules/agent/demo'}
+  ];
   fs.writeFileSync(file, JSON.stringify(project, null, 2));
   fs.writeFileSync(path.join(mini, 'config/release.js'), 'module.exports = ' + JSON.stringify({env, service}) + ';\n');
   return mini;
@@ -72,6 +85,11 @@ function prepareService(out, config) {
   fs.writeFileSync(path.join(service, 'Dockerfile'), template.replace('__WX_ORIGIN__', origin));
   for (const name of assets) {
     copy(path.join(root, 'uploads/scenery', name), path.join(service, 'uploads/scenery', name));
+  }
+  for (const f of fs.readdirSync(path.join(root, 'uploads/scenery'))) {
+    if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.(?:webp|jpe?g|png)$/i.test(f)) {
+      copy(path.join(root, 'uploads/scenery', f), path.join(service, 'uploads/scenery', f));
+    }
   }
 }
 

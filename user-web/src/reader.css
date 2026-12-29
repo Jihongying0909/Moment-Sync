@@ -1,0 +1,59 @@
+body:has(.reader-overlay){overflow:hidden}
+.overlay.reader-overlay{padding:clamp(8px,2vw,26px);background:#222d25a6;backdrop-filter:blur(4px)}
+.detail.post-reader.reader-open{width:100%;max-width:660px;padding:0;border:1px solid #dedfce;box-shadow:0 16px 65px #16221633;overflow:hidden;border-radius:20px;max-height:92dvh}
+.detail.post-reader.reader-split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(376px,1fr);max-width:1100px;height:min(710px,89dvh)}
+.post-reader.reader-open>.close{display:grid;place-items:center;padding:0;z-index:3;top:12px;right:12px;background:#fffdf5ed;box-shadow:0 1px 5px #27351d12}
+.reader-gallery{position:relative;display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;min-width:0;background:linear-gradient(140deg,#e7eadd,#f5efe3);padding:14px;align-items:center}
+.reader-gallery button.reader-zoom{width:100%;height:100%;border:none;padding:0;box-shadow:none;cursor:zoom-in;background:none;transform:none;min-height:0}
+.reader-gallery .reader-zoom img,.reader-gallery>video{display:block;width:100%;height:100%;max-height:100%;object-fit:contain;border-radius:10px}
+.reader-pager{display:flex;align-items:center;justify-content:center;gap:14px;padding-top:10px;font-size:13px;color:#536449;font-variant-numeric:tabular-nums}
+.reader-pager button,.reader-full button{border-radius:50%;width:34px;height:34px;padding:0;line-height:1;font-size:24px;background:#fffdf7;border:1px solid #bcc6b4}
+.reader-full{padding:0;background:transparent;border:none;max-width:96vw;max-height:96dvh;cursor:zoom-out}
+.reader-full::backdrop{background:#121a16ed}
+.reader-full img{display:block;max-width:96vw;max-height:95dvh;object-fit:contain}
+.reader-full button{position:absolute;top:10px;right:10px}
+.reader-broken{text-align:center}
+.reader-copy{min-width:0;min-height:0;max-height:92dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 clamp(18px,2.2vw,32px) 24px;overflow-wrap:anywhere}
+.reader-copy .post-reader-author{position:sticky;top:0;z-index:2;padding:18px 34px 14px 0;background:#fffdf6;border-bottom:1px solid #e6e7db;margin:0;gap:10px}
+.reader-copy .post-reader-author>div{min-width:0}
+.reader-copy .post-reader-author small{color:#737c6e;line-height:1.5}
+.reader-copy h2{font-size:clamp(21px,2vw,26px);margin:20px 0 10px;line-height:1.4;color:#2f4738}
+.reader-copy .prose{font-size:15px;line-height:1.85;white-space:pre-wrap;margin:14px 0}
+.reader-copy .post-reader-tools{margin:12px 0;gap:4px}
+.reader-copy .post-reader-tools button{border:0;border-radius:8px;background:transparent;color:#5d6b54;font-size:13px;padding:7px 9px}
+.reader-copy .post-reader-tools button:first-child,.reader-copy .post-reader-tools button:hover{background:#e9efdf;color:#395438}
+.reader-copy .compose{display:flex;gap:6px;flex-wrap:wrap}
+.reader-copy .compose select{min-width:0;flex:1 1 150px}
+.reader-copy .compose>*{padding:8px;font-size:13px}
+.reader-copy .post-actions{padding-top:15px;margin-top:14px}
+.reader-copy .post-actions .tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0;overflow:visible}
+.reader-copy .post-actions .tabs button{font-size:12px;border-radius:16px;padding:6px 10px;white-space:nowrap}
+.reader-copy .rating{gap:3px;padding:12px 0;border-bottom:1px dashed #d8dccd}
+.reader-copy .rating button{font-size:21px;min-height:32px}
+.reader-copy .rating small{color:#707c64}
+.reader-copy .comment-composer{min-width:0;flex-wrap:wrap}
+@media(max-width:815px){
+ .detail.post-reader.reader-split{display:block;max-width:610px;height:auto;overflow:auto;overscroll-behavior:contain}
+ .reader-split .reader-copy{overflow:visible;max-height:none}
+ .reader-split .reader-gallery{height:clamp(200px,46dvh,470px);padding:8px}
+ .reader-split .post-reader-author{position:static;padding-right:0}
+ .reader-split.post-reader>.close{position:sticky;display:grid;margin:0 10px -32px auto;top:10px}
+ .reader-copy .post-reader-author{flex-wrap:wrap}
+}
+
+.reader-copy .post-reader-author.person-link{display:flex;width:100%}
+.reader-copy .post-reader-author>button{white-space:nowrap}
+.reader-copy .comment-compose-tools{flex-wrap:wrap;gap:6px}
+.reader-copy .comment-composer textarea{min-height:68px}
+.reader-copy .comment-author{max-width:100%}
+.reader-copy .comment-author img{flex:none}
+.reader-gallery{grid-template-columns:minmax(0,1fr)}
+.reader-copy .rating+div>.comment:first-child{border-top:0}
+@media(max-width:520px){
+ .overlay.reader-overlay{padding:8px}
+ .reader-copy .post-actions .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .reader-copy .post-actions .tabs button{padding:8px 3px}
+ .reader-copy .rating{gap:0}
+ .reader-copy .rating small{margin-left:5px}
+ .reader-copy .post-reader-author{gap:7px}
+}

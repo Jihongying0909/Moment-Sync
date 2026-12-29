@@ -3,6 +3,9 @@ var model = require('../../services/post-model');
 var week2 = require('../../services/week2-model');
 
 var DRAFT_KEY = 'moment_sync_post_draft';
+function remoteMedia(path) {
+  return /^(https?:\/\/(?!(?:tmp|usr)\/)|\/api\/|\/uploads\/)/i.test(path||'');
+}
 var SCENERY_CAMPUSES = [
   { value: 'YUEHAI', label: '粤海校区' },
   { value: 'LIHU', label: '丽湖校区' }
@@ -107,6 +110,10 @@ Page({
 
   onLoad: function (options) {
     this._generation = 0;
+    var host=this.getHostServices();
+    var me=host && host.auth && host.auth.getUser();
+    this._draftKey=me && me.id ? DRAFT_KEY+':'+String(me.id) : '';
+    this.setData({imageOnly:!!(host && host.env && host.env.mode==='cloud')});
     var bounds = dateBounds(new Date());
     this.setData({ maxEventDate: bounds.maxEventDate, minUnlockDate: bounds.minUnlockDate });
     var id = options && options.id;
@@ -313,7 +320,14 @@ Page({
     return null;
   },
 
+  onHide: function () { if(this.data.status!=='success')this.saveDraft(); },
+  scheduleDraft: function () {
+    clearTimeout(this._draftTimer);
+    this._draftTimer=setTimeout(()=>this.saveDraft(),500);
+  },
   onUnload: function () {
+    this._unloaded = true;
+    clearTimeout(this._draftTimer);
     this._generation += 1;
     if (this._successToastTimer) { clearTimeout(this._successToastTimer); this._successToastTimer = null; }
     if (this.data.status !== 'success') this.saveDraft();
@@ -355,30 +369,119 @@ Page({
     });
   },
 
-  saveDraft: function () {
-    if (this.data.mode === 'edit') return;
+  draftFolder: function () {
+    const id = this._draftKey.split(':').pop();
+    if (!/^\d+$/.test(id) || !wx.env || !wx.env.USER_DATA_PATH || !wx.getFileSystemManager) return '';
+    return wx.env.USER_DATA_PATH + '/post-draft-' + id;
+  },
+
+  persistImages: async function (items) {
+    const folder = this.draftFolder();
+    const copies = this._draftCopies || (this._draftCopies = new Map());
+    const media = [];
+    let warning = '';
+    for (const item of items) {
+      const path = item.path;
+      if (!path || item.type === 'VIDEO' || remoteMedia(path) || path.startsWith('cloud://')) {
+        media.push(item);
+        continue;
+      }
+      try {
+        if (!folder) throw Error();
+        const fs = wx.getFileSystemManager();
+        if (path.startsWith(folder + '/')) {
+          fs.accessSync(path);
+          media.push(item);
+          continue;
+        }
+        if (!copies.has(path)) {
+          try { fs.accessSync(folder); } catch (_) { fs.mkdirSync(folder); }
+          const ext = (path.match(/\.(jpg|jpeg|png|webp|gif|heic|bmp)$/i) || ['.jpg'])[0];
+          const target = folder + '/' + Date.now() + '-' + Math.random().toString(36).slice(2) + ext;
+          copies.set(path, new Promise((resolve,reject) => {
+            fs.copyFile({srcPath:path, destPath:target, success:()=>resolve(target), fail:reject});
+          }));
+        }
+        const target = await copies.get(path);
+        fs.accessSync(target);
+        media.push({...item, path:target, url:item.url===path ? target : item.url});
+      } catch (_) {
+        copies.delete(path);
+        warning = '部分图片未能保存到本地，请检查存储空间或重新选择图片';
+        media.push(item);
+      }
+    }
+    return {media,warning};
+  },
+
+  pruneDraftImages: function (media) {
+    const folder = this.draftFolder();
+    if (!folder) return;
     try {
-      wx.setStorageSync(DRAFT_KEY, {
+      const fs = wx.getFileSystemManager();
+      const keep = new Set(media.map(item => item.path));
+      for (const file of fs.readdirSync(folder)) {
+        const path = folder + '/' + file;
+        if (/^\d+-[a-z0-9]+\.[a-z]+$/i.test(file) && !keep.has(path)) {
+          fs.unlinkSync(path);
+          if (this._draftCopies) this._draftCopies.clear();
+        }
+      }
+    } catch (_) { /* 目录尚未创建，或下次保存时再清理 */ }
+  },
+
+  saveDraft: async function () {
+    if (!this._draftKey || this.data.mode==='edit' || this.data.status==='success')return;
+    if(!this.data.title && !this.data.content && !this.data.media.length){this.clearDraft();return;}
+    try {
+      const revision = Date.now() + '-' + Math.random();
+      const media = this.data.media.slice();
+      const draft = {
+        revision,
+        isCapsule:this.data.isCapsule,
         title: this.data.title, content: this.data.content,
-        media: this.data.media, eventDate: this.data.eventDate,
+        media, eventDate: this.data.eventDate,
         visibility: this.data.visibility, circleId: this.data.circleId,
         unlockAt: this.data.unlockAt, tagIds: this.data.tagIds,
         mood: this.data.mood, campusLocation: this.data.campusLocation,
         scenerySpotId: this.data.scenerySpotId, scenerySpotName: this.data.scenerySpotName
-      });
-    } catch (error) { /* 存储不可用时忽略 */ }
+      };
+      // 先保留文字和临时路径，复制完成后仅更新同一版本。
+      wx.setStorageSync(this._draftKey, draft);
+      if (media.length) {
+        const saved = await this.persistImages(media);
+        const current = wx.getStorageSync(this._draftKey);
+        if (!current || current.revision !== revision) {
+          if (!current) this.pruneDraftImages([]);
+          return;
+        }
+        wx.setStorageSync(this._draftKey, {...draft, media:saved.media});
+        if (!this._unloaded) this.setData({draftWarning:saved.warning});
+        this.pruneDraftImages(saved.media);
+      } else this.pruneDraftImages([]);
+    } catch (error) { this.setData({draftWarning:'本地草稿保存失败，离开前请备份正文'}); }
   },
 
   restoreDraft: function () {
     try {
-      var draft = wx.getStorageSync(DRAFT_KEY);
-      if (!draft || !draft.title) return;
+      if(!this._draftKey)return;
+      var draft = wx.getStorageSync(this._draftKey);
+      if (!draft || (!draft.title && !draft.content && !(draft.media||[]).length)) return;
+      const original = Array.isArray(draft.media) ? draft.media : [];
+      const available = original.filter(item => {
+        const path = item.path || item.url;
+        if (!path) return false;
+        if (remoteMedia(path) || path.startsWith('cloud://') || !wx.getFileSystemManager) return true;
+        try { wx.getFileSystemManager().accessSync(path); return true; }
+        catch (_) { return false; }
+      });
       this.setData({
+        draftWarning: available.length < original.length ? '部分本地图片或视频已失效，请重新选择后发布' : '',
         title: draft.title || '', titleLength: (draft.title || '').length,
         content: draft.content || '', contentLength: (draft.content || '').length,
-        media: draft.media || [], eventDate: draft.eventDate || '',
+        media: available, eventDate: draft.eventDate || '',
         visibility: draft.visibility || 'PUBLIC', circleId: draft.circleId || '',
-        unlockAt: draft.unlockAt || '', isCapsule: !!draft.unlockAt,
+        unlockAt: draft.unlockAt || '', isCapsule: draft.isCapsule===undefined?!!draft.unlockAt:!!draft.isCapsule,
         tagIds: draft.tagIds || [], mood: draft.mood || '',
         campusLocation: draft.campusLocation || '',
         scenerySpotId: draft.scenerySpotId || '', scenerySpotName: draft.scenerySpotName || ''
@@ -391,7 +494,9 @@ Page({
   },
 
   clearDraft: function () {
-    try { wx.removeStorageSync(DRAFT_KEY); } catch (error) { /* 忽略 */ }
+    if(!this._draftKey||this.data.mode==='edit')return;
+    clearTimeout(this._draftTimer);
+    try { wx.removeStorageSync(this._draftKey); this.pruneDraftImages([]); } catch (error) { /* 忽略 */ }
   },
 
   loadConfig: function () {
@@ -449,18 +554,21 @@ Page({
   },
 
   onTitleInput: function (event) {
+    this.scheduleDraft();
     var value = event.detail.value || '';
     this.setData({ title: value, titleLength: value.length });
   },
   onContentInput: function (event) {
+    this.scheduleDraft();
     var value = event.detail.value || '';
     this.setData({ content: value, contentLength: value.length });
   },
   onMediaChange: function (event) {
+    this.scheduleDraft();
     var detail = event.detail || {};
     var media = detail.media || (detail.path ? [{ path: detail.path, type: 'IMAGE', size: detail.size || 0 }] : []);
     this.setData({
-      media: media,
+      media: media, failedMedia:0,
       imagePath: detail.path !== undefined ? detail.path : (media[0] ? media[0].path : ''),
       imageSize: detail.size !== undefined ? detail.size : 0,
       error: ''
@@ -588,8 +696,11 @@ Page({
 
   onSubmit: function () {
     var self = this;
-    if (this.data.submitting || this.data.uploading) return;
-    this.setData({ error: '', status: 'validating' });
+    if (this.data.submitting || this.data.uploading || this.data.status==='success') return;
+    if(this.data.imageOnly && this.data.media.some(m=>m.type==='VIDEO' && !remoteMedia(m.path||m.url))){
+      this.setData({error:'当前云端仅支持上传图片，请移除草稿中的本地视频后再发布'});return;
+    }
+    this.setData({ error: '', status: 'validating',failedMedia:0 });
     var draft;
     try {
       draft = week2.validateDraft(Object.assign({}, this.data, {
@@ -614,10 +725,10 @@ Page({
     }
     // 编辑回填的媒体 path 可能是远端 URL，统一取 path/url 并把已上传地址写入缓存，避免重复上传。
     media = media.map(function (item) { return Object.assign({}, item, { path: item.path || item.url }); });
-    media.forEach(function (item) { if (/^https?:\/\//.test(item.path || '') || /^\/api\//.test(item.path || '')) uploaded[item.path] = item.url || item.path; });
+    media.forEach(function (item) { if (remoteMedia(item.path)) uploaded[item.path] = item.url || item.path; });
     var pending = media.filter(function (item) { return !uploaded[item.path]; });
     this.setData({
-      submitting: true, uploading: pending.length > 0,
+      uploadDone:media.length-pending.length, uploadTotal:media.length, submitting: true, uploading: pending.length > 0,
       status: pending.length ? 'uploading' : 'submitting'
     });
 
@@ -640,9 +751,10 @@ Page({
           return chain.then(function (acc) {
             return uploadOne(item).then(function (result) {
               uploaded[item.path] = result.url;
+              self.setData({uploadDone:self.data.uploadDone+1});
               acc.push(result);
               return acc;
-            });
+            }).catch(function(err){self.setData({failedMedia:media.indexOf(item)+1});throw err;});
           });
         }, Promise.resolve([])).then(function (newResults) {
           return media.map(function (item) { return uploaded[item.path] || (item.url || ''); })
@@ -666,7 +778,7 @@ Page({
       })
       .then(function (post) {
         self.setData({ submitting: false, status: 'success' });
-        self.clearDraft();
+        if(self.data.mode!=='edit')self.clearDraft();
         self._lockedAfterPublish = !!(post && post.locked);
         self._returnedAfterPublish = false;
         // 第三周：首次点亮风物时先展示盖章庆祝窗，关闭后再返回首页/胶囊。

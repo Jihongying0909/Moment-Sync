@@ -10,9 +10,11 @@ function normalizeFriends(payload) {
 }
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: {
     groupName: '校园群聊',
-    friends: [],
+    friends: [], filterText:'',
     selectedIds: [],
     loading: false,
     submitting: false,
@@ -38,7 +40,7 @@ Page({
     this.setData({ loading: true, error: '' });
     try {
       const res = await http.request({ path: '/friends?page=1&pageSize=50', method: 'GET' });
-      const friends = normalizeFriends(res).map((item) => ({
+      const friends = (res && (res.hasMore || res.total>50) ? await require('../../more-friends')(http,res) : normalizeFriends(res)).map((item) => ({
         id: String(item.id || item.userId || ''),
         nickname: String(item.nickname || '校园同学'),
         avatarUrl: String(item.avatarUrl || ''),
@@ -52,9 +54,17 @@ Page({
     }
   },
 
+  filterFriends(event){
+    const filterText=event.detail.value;
+    const key=filterText.trim().toLowerCase();
+    this.setData({filterText,friends:this.data.friends.map(f=>({...f,hidden:!(f.nickname.toLowerCase().includes(key)||f.id.includes(key))}))});
+  },
   toggleFriend(event) {
     const id = String((event.currentTarget.dataset || {}).id || '');
     if (!id) return;
+    if(!this.data.selectedIds.includes(id) && this.data.selectedIds.length>=49){
+      return wx.showToast({title:'群聊最多 50 人',icon:'none'});
+    }
     const friends = this.data.friends.map((f) => (
       f.id === id ? Object.assign({}, f, { selected: !f.selected }) : f
     ));

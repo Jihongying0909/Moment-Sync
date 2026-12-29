@@ -178,7 +178,7 @@ class Week2SocialIntegrationTest {
                 "/api/posts/search?topicId=2&authorId=3&campusLocation=运动场&eventFrom=2026-11-26&eventTo=2026-11-26&sort=rating";
         as(2, get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1));
         as(1, get(path)).andExpect(jsonPath("$.data.total").value(0));
-        for (String tab : new String[] {"latest", "similar", "following", "circle", "hot"})
+        for (String tab : new String[] {"latest", "similar", "friends", "following", "circle", "hot"})
             as(2, get("/api/posts?tab=" + tab))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.items").isNotEmpty());

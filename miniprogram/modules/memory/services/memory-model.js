@@ -290,6 +290,7 @@ function normalizeTimeline(raw) {
   return {
     totalCount: toNonNegativeInt(src.total ?? src.totalCount) || flatPosts.length,
     groups,
+    ...(src.notebook?{notebook:src.notebook}:{}),
     onThisDay,
     moodStats,
     footprints,

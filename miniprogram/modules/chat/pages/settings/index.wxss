@@ -24,3 +24,5 @@
 .invite-btn { margin-top: 20rpx; width: 100%; }
 .footer-bar { position: sticky; bottom: 0; padding: 24rpx 0; background: #f7f3e8; }
 .leave-btn { width: 100%; }
+
+.member-filter{background:#fffef7;padding:18rpx 22rpx;border-radius:18rpx;font-size:27rpx;margin-bottom:16rpx}.friend-card[hidden]{display:none}

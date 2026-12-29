@@ -3,9 +3,12 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const position=(x,z,y=0)=>[(x/100-.5)*9,y,(z/100-.5)*12];
 function project(v,camera,width,height){const yaw=camera.yaw,pitch=camera.pitch,c=Math.cos(yaw),s=Math.sin(yaw),x=v[0]*c-v[2]*s,z=v[0]*s+v[2]*c,depth=z*Math.cos(pitch)+v[1]*Math.sin(pitch),f=22/(22-depth),scale=Math.min(width/16,height/16)*camera.zoom;return{x:width/2+x*f*scale,y:height*.48+(z*Math.sin(pitch)-v[1]*Math.cos(pitch))*f*scale,depth};}
 function buildCampus(campus){const faces=[];const add=(points,color)=>faces.push({points,color});
- function box(x,z,w,d,h,color='#f6edda',base=.08){const [a,,b]=position(x,z),p=[[a-w/2,base,b-d/2],[a+w/2,base,b-d/2],[a+w/2,base,b+d/2],[a-w/2,base,b+d/2]];const q=p.map(v=>[v[0],base+h,v[2]]);add(q,'#c4cbae');for(let i=0;i<4;i++)add([p[i],p[(i+1)%4],q[(i+1)%4],q[i]],i%2?color:'#d5cbb2');if(h>.3){const yy=base+h*.68;add([[a-w/2,yy,b+d/2+.002],[a+w/2,yy,b+d/2+.002],[a+w/2,yy+.035,b+d/2+.002],[a-w/2,yy+.035,b+d/2+.002]],'#8ca99a');}}
+ function box(x,z,w,d,h,color='#f6edda',base=.08){const [a,,b]=position(x,z),p=[[a-w/2,base,b-d/2],[a+w/2,base,b-d/2],[a+w/2,base,b+d/2],[a-w/2,base,b+d/2]];const q=p.map(v=>[v[0],base+h,v[2]]);add(q,'#a5b8a6');for(let i=0;i<4;i++)add([p[i],p[(i+1)%4],q[(i+1)%4],q[i]],i%2?color:'#ebd5b5');if(h>.3){const yy=base+h*.68;add([[a-w/2,yy,b+d/2+.002],[a+w/2,yy,b+d/2+.002],[a+w/2,yy+.035,b+d/2+.002],[a-w/2,yy+.035,b+d/2+.002]],'#8ca99a');}}
  function layer(poly,h,color,base=0){const top=poly.map(p=>position(p[0],p[1],base+h));add(top,color);poly.forEach((p,i)=>{const n=poly[(i+1)%poly.length];add([position(...p,base),position(...n,base),top[(i+1)%poly.length],top[i]],'#c4bc99');});}
  const lihu=campus==='LIHU';layer([[4,25],[62,3],[72,20],[69,39],[85,40],[96,49],[90,68],[94,87],[65,97],[36,98],[25,80],[24,58]],.12,'#bccb9e',-.12);
+ // Draw the whole base first. Sorting a campus-wide polygon by its centroid
+ // otherwise paints over distant buildings, paths and trees.
+ faces.forEach((face,i)=>{face.ground=i===0?-1:-2;});
  function lake(poly){layer(poly,.10,'#e3d5b3',.03);const cx=poly.reduce((a,p)=>a+p[0],0)/poly.length,cz=poly.reduce((a,p)=>a+p[1],0)/poly.length;layer(poly.map(([x,z])=>[cx+(x-cx)*.91,cz+(z-cz)*.93]),.015,'#9bc5c4',.14);}
  lake([[47,58],[48,61],[44,67],[39,70],[36,68],[36,65],[41,62]]);lake([[32,71],[36,71],[35,75],[31,81],[30,77]]);
  if(lihu){layer([[10,31],[16,21],[34,12],[60,3],[72,8],[88,20],[92,25],[70,29],[45,34],[25,37]],.30,'#a2b78c',.07);lake([[42,40],[48,41],[53,46],[63,46],[73,43],[71,50],[63,54],[53,54],[47,51],[43,46],[39,46]]);lake([[51,32],[55,33],[54,37],[51,40],[49,38]]);}
@@ -23,5 +26,35 @@ function buildCampus(campus){const faces=[];const add=(points,color)=>faces.push
  zones.forEach(([a,b,c,d,count])=>{for(let i=0;i<count;i++)tree(a+random()*(b-a),c+random()*(d-c),i,lihu&&d<30?.38:.1);});
  box(42,64,.25,1.1,.1,'#decba6',.22);return faces;
 }
-function projectedScene(faces,camera,width,height){return faces.map(f=>{const points=f.points.map(p=>project(p,camera,width,height));return{color:f.color,points,depth:points.reduce((a,p)=>a+p.depth,0)/points.length};}).sort((a,b)=>a.depth-b.depth);}
-module.exports={buildCampus,project,projectedScene,position,clamp};
+function projectedScene(faces,camera,width,height){return faces.map(f=>{const points=f.points.map(p=>project(p,camera,width,height));return{color:f.color,points,depth: f.ground ? f.ground * 100 : points.reduce((a,p)=>a+p.depth,0)/points.length};}).sort((a,b)=>a.depth-b.depth);}
+// Fit the island and all its interactive points with one transform.
+function fitView(scene,zoom,w,h) {
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+  for(const face of scene) for(const p of face.points) {
+    left=Math.min(left,p.x); right=Math.max(right,p.x);
+    top=Math.min(top,p.y); bottom=Math.max(bottom,p.y);
+  }
+  const scale=Math.min(w*.9/(right-left),h*.83/(bottom-top))*zoom;
+  return {scale,x:(w-(left+right)*scale)/2,y:(h-(top+bottom)*scale)/2};
+}
+
+function layoutPins(points,w,h,limit) {
+  const labels=[];
+  const overlaps=(a,b)=>a.x<b.x+b.w+3 && b.x<a.x+a.w+3 && a.y<b.y+b.h+3 && b.y<a.y+a.h+3;
+  const dots=points.map(p=>({x:p.x-6,y:p.y-6,w:12,h:12}));
+  for(const p of [...points].sort((a,b)=>Number(b.active)-Number(a.active))) {
+    if(labels.length>=limit) break;
+    const width=Math.min(w-10,p.width),height=23;
+    const places=[[-width/2,-35],[-width/2,12],[12,-11],[-width-12,-11],[-width/2,-51],[-width/2,28]];
+    let fallback;
+    for(const [dx,dy] of places) {
+      const box={x:clamp(p.x+dx,5,w-width-5),y:clamp(p.y+dy,5,h-height-5),w:width,h:height,p};
+      if(labels.some(l=>overlaps(box,l)) || overlaps(box,{x:p.x-5,y:p.y-5,w:10,h:10})) continue;
+      if(!dots.some(d=>overlaps(box,d))) {fallback=box;break;}
+      if(p.active && !fallback) fallback=box;
+    }
+    if(fallback) labels.push(fallback);
+  }
+  return labels;
+}
+module.exports={buildCampus,project,projectedScene,position,clamp,fitView,layoutPins};

@@ -69,6 +69,16 @@ public class ChatMessages {
                 hasMore ? Long.toString(page.get(page.size() - 1).id()) : null);
     }
 
+    public ChatHistory archive(long viewer, long conversationId, Long before, java.time.LocalDate date, boolean images) {
+        if (date == null && !images) throw ApiException.invalid("请选择日期或相册");
+        if (date != null && (date.getYear()<1000 || date.getYear()>9998)) throw ApiException.invalid("日期超出范围");
+        var member = access.member(viewer, conversationId);
+        var rows = repository.archive(conversationId, member.floor(), before == null ? Long.MAX_VALUE : before, date, images);
+        boolean more = rows.size()>30;
+        var page = rows.subList(0, Math.min(30, rows.size()));
+        return new ChatHistory(rendering.render(viewer, page), more, more ? Long.toString(page.get(29).id()) : null);
+    }
+
     @Transactional
     public ChatRead markRead(long viewer, long conversationId, long lastReadMessageId) {
         ChatInput.positive(lastReadMessageId);

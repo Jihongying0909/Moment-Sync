@@ -17,17 +17,36 @@
         <view class="hero-title">{{story.title}}</view>
         <view wx:if="{{story.description}}" class="muted hero-desc">{{story.description}}</view>
 
-        <view wx:if="{{story.isOwner}}" class="hero-actions">
-          <button class="button mini-btn" bindtap="onEditStory">编辑信息</button>
-          <button class="button danger mini-btn" disabled="{{busyAction}}" bindtap="onDeleteStory">删除故事集</button>
+        <view wx:if="{{story.canEditPosts || story.isOwner}}" class="hero-actions">
+          <button class="button mini-btn" disabled="{{busyAction}}" bindtap="toggleManagement">{{managing ? '完成管理' : '管理故事集'}}</button>
+          <button wx:if="{{managing && story.isOwner}}" class="button mini-btn" bindtap="onEditStory">编辑信息</button>
         </view>
       </view>
     </view>
 
-    <!-- 好友共建区 -->
+    <button wx:if="{{story.posts.length}}" class="button primary book-entry" bindtap="toggleReading">{{reading?'收起回忆录':'翻阅回忆录　›'}}</button>
+    <view wx:if="{{reading}}" class="folio {{reverse?'reverse':''}}">
+      <swiper class="book" current="{{leaf}}" duration="1020" easing-function="easeInOutCubic" bindchange="swipe" bindanimationfinish="finishFlip">
+        <swiper-item wx:for="{{story.posts}}" wx:key="id" class="{{index===leaf?'current':''}}">
+          <view class="leaf" wx:if="{{index>=leaf-1 && index<=leaf+1}}" data-id="{{item.id}}" bindtap="onOpenPost">
+            <view class="date">{{item.displayDate}}　{{item.campusLocation || story.title}}</view>
+            <cloud-image wx:if="{{item.imageUrl || story.coverUrl}}" class="print" mode="aspectFit" src="{{item.imageUrl || story.coverUrl}}"/>
+            <view class="leaf-title">{{item.title}}</view>
+            <view class="prose">{{item.excerpt}}</view>
+            <view class="original">查看原印记　↗</view>
+          </view>
+        </swiper-item>
+      </swiper>
+      <view class="book-nav">
+        <button size="mini" data-step="-1" bindtap="flip" disabled="{{turning || leaf===0}}">‹ 上一页</button>
+        <text>{{leaf+1}} / {{story.posts.length}}</text>
+        <button size="mini" data-step="1" bindtap="flip" disabled="{{turning || leaf===story.posts.length-1}}">下一页 ›</button>
+      </view>
+    </view>
+    <block wx:if="{{managing || story.collaborators.length}}">
     <view class="section-header">
       <text class="section-title">共建协作者 ({{story.collaborators.length}})</text>
-      <view wx:if="{{story.isOwner}}" class="section-action" bindtap="onToggleFriendPanel">
+      <view wx:if="{{managing && story.isOwner}}" class="section-action" bindtap="onToggleFriendPanel">
         {{friendPanelOpen ? '收起' : '＋ 邀请好友共建'}}
       </view>
     </view>
@@ -38,10 +57,10 @@
       </view>
       <view wx:else class="collab-chips">
         <view wx:for="{{story.collaborators}}" wx:key="userId" class="collab-chip">
-          <text class="collab-avatar">{{item.initial}}</text>
+          <text catchtap="openPerson" data-person="{{item.userId}}" class="collab-avatar">{{item.initial}}</text>
           <text class="collab-name">{{item.nickname}}</text>
           <text
-            wx:if="{{story.isOwner}}"
+            wx:if="{{managing && story.isOwner}}"
             class="collab-remove"
             data-userid="{{item.userId}}"
             bindtap="onRemoveCollaborator"
@@ -70,10 +89,10 @@
       </view>
     </view>
 
-    <!-- 收录的印记编排区 -->
+    </block>
     <view class="section-header">
       <text class="section-title">收录印记</text>
-      <view wx:if="{{story.canEditPosts}}" class="section-action" bindtap="onTogglePostPanel">
+      <view wx:if="{{managing && story.canEditPosts}}" class="section-action" bindtap="onTogglePostPanel">
         {{postPanelOpen ? '收起' : '＋ 添加印记'}}
       </view>
     </view>
@@ -103,7 +122,7 @@
 
     <view wx:if="{{story.posts.length === 0}}" class="paper state">
       <view class="state-title">这本故事集还是空的</view>
-      <view class="muted">点击上方「＋ 添加印记」，把校园里的精彩瞬间串成完整故事。</view>
+      <view class="muted">{{story.canEditPosts ? (managing ? '点击「添加印记」，收录第一篇故事。' : '进入「管理故事集」即可添加印记。') : '等作者收录第一篇印记吧。'}}</view>
     </view>
 
     <view wx:else class="card-stack">
@@ -120,7 +139,7 @@
             <text wx:if="{{item.campusLocation}}"> · 📍 {{item.campusLocation}}</text>
           </view>
         </view>
-        <view wx:if="{{story.canEditPosts}}" class="post-remove-row">
+        <view wx:if="{{managing && story.canEditPosts}}" class="post-remove-row">
           <text wx:if="{{index > 0}}" class="remove-link" data-postid="{{item.id}}" data-step="-1" bindtap="onMoveStoryPost">上移</text>
           <text wx:if="{{index < story.posts.length - 1}}" class="remove-link" data-postid="{{item.id}}" data-step="1" bindtap="onMoveStoryPost">下移</text>
           <text
@@ -130,6 +149,10 @@
           >从故事集移出</text>
         </view>
       </view>
+    </view>
+    <view wx:if="{{managing && story.isOwner}}" class="book-end">
+      <text>原始印记会保留</text>
+      <button class="button danger mini-btn" disabled="{{busyAction}}" bindtap="onDeleteStory">删除故事集</button>
     </view>
   </block>
 </view>

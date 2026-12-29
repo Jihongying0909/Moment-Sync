@@ -1,0 +1,132 @@
+/* Web workspace */
+.shell>aside{overflow-y:auto;scrollbar-width:thin}
+.shell .aside-bottom p{min-width:0;overflow-wrap:anywhere}
+.shell .aside-bottom .link{flex:none}
+.shell main[data-page]:not(.journal)>header{padding:18px 24px;margin:0 0 18px;gap:12px}
+.shell main[data-page]:not(.journal)>header .eyebrow{display:none}
+.shell main[data-page]:not(.journal)>header h1{font-size:26px;line-height:1.35;margin:0}
+.shell main[data-page]:not(.journal)>header p{font-size:13px;margin:5px 0 0}
+.shell main[data-page]:not(.journal)>header>.primary{padding:10px 16px;font-size:14px}
+.shell .section-bar,.section-bar>.tabs,.section-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.shell .section-bar{justify-content:space-between;margin:0 0 18px;padding-bottom:12px;border-bottom:1px solid #d9dccd;gap:12px}
+.section-bar>.tabs{margin:0;gap:4px}
+.shell .section-bar button{white-space:nowrap;padding:9px 14px;font-size:14px;background:transparent;border:0;box-shadow:none;border-radius:10px;color:#586551}
+.shell .section-bar button:hover{background:#eef0e4}
+.shell .section-bar button.primary{background:#dfe9d2;color:#32472d}
+.shell .section-actions{margin-left:auto}
+.shell .section-actions button{border:1px solid #d5d9c9;background:#fffdf7;font-size:13px}
+.shell .section-actions button:not(:last-child){background:#526b4e;border-color:#526b4e;color:white}
+.shell .section-actions button:hover{filter:brightness(.96)}
+.shell [data-section]:not(.feature-profile) .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,285px),1fr));gap:18px}
+.shell [data-section] .cards>.card{display:flex;flex-direction:column;align-items:stretch;padding:20px;overflow-wrap:anywhere}
+.shell [data-section] .card>h2{font-size:18px;margin:6px 0;line-height:1.5}
+.shell [data-section] .card>p{margin:2px 0 18px}
+.shell [data-section] .card>.person-link{font-size:17px;font-weight:600;margin:0 0 10px;padding:0}
+.shell [data-section] .card footer{margin-top:auto;padding-top:12px;border-top:1px dashed #dbded1;flex-wrap:wrap;gap:8px}
+.shell [data-section] .card footer button{padding:7px 12px;white-space:nowrap;border-color:#d7decb;background:#f3f6ed;box-shadow:none}
+.shell [data-section] .card footer button:only-child{margin-left:auto}
+.shell [data-section] .card footer button:hover{background:#dee9d3}
+.shell .campus-atlas .atlas-heading{padding:0;margin-bottom:12px;flex-wrap:wrap;gap:10px}
+.shell .atlas-heading h2{margin:0;font-size:19px}
+.shell .atlas-heading .eyebrow{display:none}
+.shell .atlas-heading p{font-size:13px;margin:4px 0}
+.shell .atlas-heading .tabs{flex-shrink:0;gap:6px}
+.shell .atlas-heading .tabs button{padding:8px 12px;white-space:nowrap}
+.shell .campus-atlas .atlas-mode{flex-wrap:wrap}
+.shell .memory-filters{margin:0 0 18px;padding:16px;gap:12px}
+.shell .memory-filters>*{min-width:0}
+.shell .memory-filters button{white-space:nowrap}
+.shell [data-section]>.empty{padding:40px 18px}
+.shell .journal .cards{align-items:stretch}
+.shell .journal .card{display:flex;flex-direction:column;min-width:0}
+.shell .journal .card footer{margin-top:auto}
+.shell .journal .card footer button{white-space:nowrap}
+.shell .journal .feed-filters .compose input{min-width:0}
+.shell main[data-page=publish]>.editor{margin:0 auto;max-width:1050px;padding:clamp(18px,3vw,36px)}
+.shell main[data-page=publish]>.editor h2{margin:0 0 8px}
+.shell .draft-fields .columns{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:14px}
+.shell .draft-fields :is(label,select,input,textarea,.columns){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.shell .draft-fields label{margin:0}
+.shell .draft-fields>.tabs:last-child{border-top:1px dashed #d7dccb;padding-top:16px;margin:0;gap:8px;flex-wrap:wrap}
+.shell .draft-fields>.tabs:last-child button{padding:10px 14px}
+.shell .draft-fields>.tabs:last-child .primary{order:2;margin-left:auto;background:#526a4c;color:white}
+.shell main[data-page=chat]{padding-block:24px}
+.shell .chat-grid{grid-template-columns:clamp(210px,20vw,290px) minmax(0,1fr);height:clamp(460px,calc(100dvh - 48px),1050px);min-height:0}
+.shell .chat-grid .conversation-list{min-width:0;overflow-y:auto;padding:20px 14px;background:#faf9f1}
+.shell .conversation-list h2{font-size:21px;margin:0 8px 20px}
+.shell .conversation-list .conversation{border:1px solid transparent;background:none;box-shadow:none;overflow:hidden;overflow-wrap:anywhere;padding:12px 14px;margin-bottom:6px}
+.shell .conversation-list .conversation:is(.selected,:hover){background:#e6efdc;border-color:#d8e2ce}
+.shell .conversation-list .conversation small{max-width:100%}
+.shell .chat-grid .chat-room{height:100%;min-height:0}
+.shell .chat-grid .empty{align-self:center}
+.shell main[data-page=agent]>.assistant{max-width:none;display:flex;flex-direction:column;min-height:380px;height:clamp(380px,calc(100dvh - 192px),880px);padding:0;overflow:hidden}
+.guide-log{flex:1;overflow:auto;padding:20px clamp(14px,3vw,36px);min-height:0}
+.guide-welcome{text-align:center;display:grid;justify-items:center;align-content:center;min-height:100%;gap:20px}
+.guide-lake{background:url('./lakeside.svg') center/contain no-repeat;width:min(420px,95%);aspect-ratio:520/180}
+.guide-welcome h2{font-size:21px;margin:0;color:#3c5135}
+.guide-options{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.guide-options button{display:flex;align-items:center;gap:8px;font-size:14px;color:#495d41;border-color:#d1d9c3;background:#fbfaf2;padding:8px 14px;box-shadow:none}
+.guide-options span{font-size:18px;color:#977344}
+.guide-options button:hover{background:#e7efd9}
+.guide-log .agent-message{width:fit-content;max-width:88%;padding:12px 18px;margin:0 0 18px;overflow-wrap:anywhere;border-radius:4px 16px 16px}
+.guide-log .agent-message.user{margin-left:auto;border-radius:16px 4px 16px 16px}
+.guide-log .agent-message p{margin:4px 0 0;line-height:1.8}
+.shell .assistant>.compose{border-top:1px solid #e2e3d8;padding:16px;flex-wrap:nowrap}
+.shell .assistant>.compose input{min-width:0}
+@media(min-width:1150px){
+ .shell .journal .feed-filters{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+ .shell .journal .feed-filters .tabs{margin:0}
+ .shell .journal .feed-filters .compose{flex:1 1 330px;max-width:520px}
+ .shell .journal .feed-filter-fields{flex-basis:100%;margin-top:2px}
+}
+@media(max-width:1000px){
+ .shell .journal .cards{grid-template-columns:1fr}
+ .shell .chat-grid{grid-template-columns:180px minmax(0,1fr)}
+ .shell .chat-grid .conversation-list{padding:15px 10px}
+ .shell .chat-room>.compose input{font-size:14px}
+ .shell .section-bar button{padding:8px 10px}
+}
+@media(max-width:800px){
+ .shell main[data-page=chat]{padding-block:14px}
+ .shell .chat-grid{height:auto;grid-template-columns:minmax(0,1fr)}
+ .shell .chat-grid .conversation-list{display:flex;gap:8px;align-items:center;overflow-x:auto;border-bottom:1px solid #dedfce;padding:10px}
+ .shell .conversation-list h2{margin:0 6px;flex:none;font-size:16px}
+ .shell .conversation-list .conversation{flex:0 0 auto;max-width:160px;white-space:nowrap;text-overflow:ellipsis;padding:8px 12px;margin:0}
+ .shell .conversation-list .conversation small{display:none}
+ .shell .chat-grid .chat-room{height:clamp(390px,calc(100dvh - 115px),780px)}
+ .shell .chat-heading{padding:12px}
+ .shell .section-bar{gap:6px}
+ .shell .section-bar>.tabs{gap:2px}
+ .shell .section-actions{margin-left:0}
+ .shell main[data-page]:not(.journal)>header{padding:16px}
+ .shell main[data-page]:not(.journal)>header h1{font-size:22px}
+ .shell main[data-page]:not(.journal)>header>.primary{padding:8px 10px;font-size:12px}
+}
+@media(max-width:650px){
+ .shell .chat-grid .chat-room{height:clamp(360px,calc(100dvh - 235px),710px)}
+ .shell .section-bar button{padding:8px;font-size:13px}
+ .shell .guide-options{gap:5px}
+ .shell .guide-options button{padding:6px;font-size:12px;gap:3px}
+ .shell .assistant>.compose{padding:10px}
+ .shell .assistant>.compose input{font-size:14px}
+}
+/* Let navigation and page headers take their actual height. */
+.shell main:is([data-page=agent],[data-page=chat]){
+ display:flex;flex-direction:column;height:100dvh;min-height:460px;padding-block:22px
+}
+.shell main[data-page=agent]>.assistant,.shell main[data-page=chat]>.chat-grid{
+ flex:1;min-height:0;height:auto
+}
+.shell .chat-grid{grid-template-rows:minmax(0,1fr)}
+@media(max-width:800px){
+ .shell .chat-grid{grid-template-rows:auto minmax(0,1fr)}
+ .shell .chat-grid .chat-room{height:100%}
+ .shell main:is([data-page=agent],[data-page=chat]){padding-block:12px}
+}
+@media(max-width:650px){
+ .shell:has(main:is([data-page=agent],[data-page=chat])){display:flex;flex-direction:column;height:100dvh;min-height:565px}
+ .shell:has(main:is([data-page=agent],[data-page=chat]))>aside{flex:none;padding-block:6px}
+ .shell main:is([data-page=agent],[data-page=chat]){height:auto;flex:1;min-height:0}
+ .shell .journal .feed-filters .tabs{flex-wrap:wrap;overflow:visible;gap:4px}
+ .shell .journal .feed-filters .tabs button{font-size:12px;padding:7px 8px}
+}

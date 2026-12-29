@@ -1,5 +1,5 @@
 <view class="media-picker">
-  <view class="field-label">图片与视频<text class="muted">（最多 {{maxCount}} 个，图片 ≤ {{maxSizeMb}}MB，视频 ≤ {{videoSizeMb}}MB）</text></view>
+  <view class="field-label">{{imageOnly?'图片':'图片与视频'}}<text class="muted">（最多 {{maxCount}} 个，图片 ≤ {{maxSizeMb}}MB{{imageOnly?'':'，视频 ≤ '+videoSizeMb+'MB'}}）</text></view>
   <view class="media-tip">长按图片拖动可换顺序</view>
 
   <view class="media-grid">
@@ -21,9 +21,9 @@
       <view wx:if="{{!disabled}}" class="media-remove" data-index="{{index}}" catchtap="clear" aria-label="移除第 {{index+1}} 个媒体">×</view>
     </view>
 
-    <button wx:if="{{items.length < maxCount}}" class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="添加图片或视频">
+    <button wx:if="{{items.length < maxCount}}" class="paper upload-slot" disabled="{{disabled}}" bindtap="choose" aria-label="{{imageOnly?'添加照片':'添加图片或视频'}}">
       <view class="upload-icon">＋</view>
-      <view class="upload-title">添加照片或视频</view>
+      <view class="upload-title">{{imageOnly?'添加照片':'添加照片或视频'}}</view>
       <view class="muted">最多 {{maxCount}} 个</view>
     </button>
   </view>

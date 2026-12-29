@@ -11,6 +11,15 @@ var TABS = [
 ];
 
 Page({
+  onPageScroll(){
+    const pal=this.selectComponent('#xiaoshi');
+    if(pal)pal.scrolling();
+  },
+  greetCloud: function () {
+    this.setData({cloudHappy:true});
+    clearTimeout(this._cloudTimer);
+    this._cloudTimer=setTimeout(()=>this.setData({cloudHappy:false}),950);
+  },
   data: {
     tabs: TABS,
     tab: 'latest',
@@ -38,6 +47,7 @@ Page({
   },
 
   onUnload: function () {
+    clearTimeout(this._cloudTimer);
     this._resonanceGeneration += 1;
     this._generation += 1;
   },
@@ -46,10 +56,10 @@ Page({
     var self = this;
     var generation = this._resonanceGeneration = (this._resonanceGeneration || 0) + 1;
     return api.loadResonances().then(function (items) {
-      if (generation === self._resonanceGeneration) self.setData({ resonances: items.slice(0, 3), resonanceLoaded: true });
+      if (generation === self._resonanceGeneration) self.setData({ resonances: items.slice(0, 3), resonanceLoaded: true, resonanceFailed: false });
     }).catch(function () {
       // 共振条保留展示，加载失败或暂无数据时显示空态提示，不阻塞首页流。
-      if (generation === self._resonanceGeneration) self.setData({ resonances: [], resonanceLoaded: true });
+      if (generation === self._resonanceGeneration) self.setData({ resonances: [], resonanceLoaded: true, resonanceFailed: true });
     });
   },
 
@@ -237,7 +247,7 @@ Page({
       .catch(function (error) { wx.showToast({ title: error.message, icon: 'none' }); });
   },
 
-  // 卡片爱心=点赞（收藏 FAVORITE）：切图标点亮态，数字是回响数故不变。
+  // 卡片爱心=点赞（同频 RESONATE）：收藏单独处理。
   onLikePost: function (event) {
     var self = this;
     var source = event.detail || {};
@@ -249,7 +259,10 @@ Page({
       if (String(this.data.items[i].id) === id) { index = i; break; }
     }
     if (index < 0) return;
-    return api.toggleReaction(id, 'FAVORITE', active).then(function () {
+    if(!self._liking) self._liking = new Set();
+    if(self._liking.has(id)) return;
+    self._liking.add(id);
+    return api.toggleReaction(id, 'RESONATE', active).then(function () {
       // 异步期间可能触发静默刷新，重新按 ID 定位，避免写错卡片。
       index = -1;
       for (var i = 0; i < self.data.items.length; i += 1) {
@@ -257,15 +270,21 @@ Page({
       }
       if (index < 0) return;
       var reactions = (self.data.items[index].reactions || []).slice();
-      if (active) reactions = reactions.filter(function (item) { return item !== 'FAVORITE'; });
-      else if (reactions.indexOf('FAVORITE') === -1) reactions.push('FAVORITE');
+      if (active) reactions = reactions.filter(function (item) { return item !== 'RESONATE'; });
+      else if (reactions.indexOf('RESONATE') === -1) reactions.push('RESONATE');
       var patch = {};
+      var row=self.data.items[index];
+      if ((row.reactions || []).includes('RESONATE') === active) {
+        patch['items[' + index + '].likeCount']=Math.max(0,(row.likeCount||0)+(active?-1:1));
+        patch['items[' + index + '].reactionCount']=Math.max(0,(row.reactionCount||0)+(active?-1:1));
+      }
       patch['items[' + index + '].reactions'] = reactions;
+      patch['items[' + index + '].likeBurst'] = !active;
       self.setData(patch);
-      wx.showToast({ title: active ? '已取消点赞' : '已点赞', icon: 'none' });
+      if(active) wx.showToast({ title: '已取消点赞', icon: 'none' });
     }).catch(function (error) {
       wx.showToast({ title: error.message, icon: 'none' });
-    });
+    }).finally(function(){ self._liking.delete(id); });
   },
 
   // 卡片气泡=留言：进详情并定位到留言面板。

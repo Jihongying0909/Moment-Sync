@@ -59,3 +59,13 @@
   color: #26301f;
   font-weight: 600;
 }
+
+
+.card-stack .capsule-sealed,.card-stack .capsule-open{border:1rpx solid #d8dfcd;border-left:8rpx solid #d6ae71;border-radius:22rpx;box-shadow:none;padding:24rpx;background:#fffdf6}
+.card-stack .capsule-open{border-left-color:#87a780}
+.card-stack .seal-top,.card-stack .capsule-foot{display:flex;align-items:center;justify-content:space-between;gap:12rpx;flex-wrap:wrap}
+.card-stack .capsule-title{font-size:32rpx;margin:14rpx 0 8rpx;word-break:break-all}
+.card-stack .seal-mask{margin:0;padding:0;border:0;background:none;text-align:left;font-size:25rpx}
+.card-stack .capsule-foot{font-size:22rpx;margin-top:16rpx;padding-top:12rpx;border-top:1rpx dashed #dedfce}
+.card-stack .capsule-cover{height:200rpx;border-radius:15rpx;overflow:hidden}
+.card-stack .capsule-excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}

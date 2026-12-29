@@ -24,5 +24,8 @@
     <view class="time">{{item.createdAt}}</view>
   </view>
 
-  <view wx:if="{{notifications.length === 0}}" class="empty">暂无通知</view>
+  <view wx:if="{{loading}}" class="empty">正在读取通知…</view>
+  <button wx:elif="{{error}}" bindtap="retry">{{error}} · 重试</button>
+  <button wx:elif="{{more}}" bindtap="loadMore">查看更多通知</button>
+  <view wx:elif="{{notifications.length === 0}}" class="empty">暂无通知</view>
 </view>

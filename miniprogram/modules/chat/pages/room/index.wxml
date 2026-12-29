@@ -1,9 +1,10 @@
 <view class="chat-container">
-  <view wx:if="{{isGroup || peerName}}" class="chat-header">
+  <view class="chat-header">
     <view class="chat-title">
-      <text class="chat-name">{{isGroup ? groupName : peerName}}</text>
+      <text class="chat-name">{{isGroup ? groupName : (peerName || '私聊')}}</text>
       <text class="chat-kind">{{isGroup ? '群聊' : '好友单聊'}}</text>
     </view>
+    <button class="chat-manage" bindtap="toggleFinder">{{finding?'收起':'查记录'}}</button>
     <button wx:if="{{isGroup}}" class="chat-manage" size="mini" bindtap="onOpenGroupSettings">群设置</button>
   </view>
 
@@ -11,19 +12,46 @@
     {{status === 'polling' ? '正在通过轮询同步消息' : (status === 'authenticationRequired' ? '请重新登录' : '正在连接聊天服务…')}}
   </view>
 
-  <scroll-view class="message-list" scroll-y scroll-into-view="{{scrollIntoView}}" bindscrolltoupper="onScrollToUpper" upper-threshold="60">
+  <view wx:if="{{finding}}" class="finder">
+    <view class="find-line">
+      <text bindtap="localSearch">会话内查找</text><picker mode="date" bindchange="archiveDate">{{archiveDay || '选日期'}} ▾</picker>
+      <text bindtap="albumToggle">{{gallery?'✓ ':''}}聊天相册</text>
+    </view>
+    <scroll-view wx:if="{{archiveDay||gallery}}" class="archive" scroll-y>
+      <view class="{{gallery?'photos':''}}">
+        <view wx:for="{{archiveRows}}" wx:key="id" class="entry">
+          <view class="chat-kind">{{item.timeText}} · {{item.isSelf?'我':memberNames[item.senderId]||peerName||'同学'}}</view>
+          <cloud-image wx:if="{{item.imageUrl}}" class="archive-image" data-url="{{item.imageUrl}}" bindtap="onPreviewImage" mode="aspectFill" src="{{item.imageUrl}}"/>
+          <text wx:else>{{item.text||item.postcardBlessing||item.cardTitle}}</text>
+        </view>
+      </view>
+      <view wx:if="{{archiveBusy}}">正在查找…</view>
+      <view wx:elif="{{archiveError}}" bindtap="browseArchive">{{archiveError}} · 重试</view>
+      <view wx:elif="{{!archiveRows.length&&!archiveNext}}">没有匹配的记录</view>
+      <view wx:elif="{{archiveNext}}" data-more="1" bindtap="browseArchive">更早的记录 ›</view>
+    </scroll-view><block wx:else>
+    <view class="find-line"><input value="{{recordQuery}}" bindinput="recordInput" placeholder="搜索内容或发送人" maxlength="64"/>
+      <picker range="{{kinds}}" value="{{kind}}" bindchange="recordType">{{kinds[kind]}} ▾</picker></view>
+    <view class="find-line">已加载 {{messages.length}} 条 · 匹配 {{hits.length}} 条
+      <text wx:if="{{hasMoreHistory}}" bindtap="findOlder">{{loadingOlder?'加载中…':'向前查找 ›'}}</text></view>
+    <scroll-view scroll-y class="find-hits" wx:if="{{hits.length}}">
+      <view class="find-hit" wx:for="{{hits}}" wx:key="id" data-id="{{item.id}}" bindtap="jumpRecord">{{item.name}} · {{item.time}}　{{item.text}}</view>
+    </scroll-view></block>
+  </view>
+  <scroll-view class="message-list" bindscroll="trackScroll" scroll-y scroll-into-view="{{scrollIntoView}}" bindscrolltoupper="onScrollToUpper" upper-threshold="60">
     <view wx:if="{{loadingOlder}}" class="history-tip">正在加载更早消息…</view>
     <view wx:elif="{{!hasMoreHistory && messages.length}}" class="history-tip">已加载全部消息</view>
     <view
       wx:for="{{messages}}"
       wx:key="id"
       id="msg-{{item.id}}"
-      class="message-row {{item.isSelf ? 'self' : ''}}"
+      class="message-row {{highlight===item.id?'flash-row':''}} {{item.isSelf ? 'self' : ''}}"
     >
-      <cloud-image class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
-      <view class="bubble-wrap">
+      <cloud-image catchtap="openPerson" data-person="{{item.senderId}}" class="avatar" src="{{item.avatarUrl || '/assets/default-avatar.png'}}" mode="aspectFill"></cloud-image>
+      <view class="bubble-wrap {{item.arriving || item.sendState==='sending' ? 'arriving' : ''}}">
+        <text class="chat-kind" wx:if="{{isGroup && !item.isSelf}}">{{memberNames[item.senderId] || '校园同学'}}</text>
         <view class="bubble">
-          <view wx:if="{{item.messageType === 'TEXT'}}" class="text">{{item.text}}</view>
+          <view wx:if="{{item.messageType === 'TEXT'}}" class="text" data-index="{{index}}" catchlongpress="textActions">{{item.text}}</view>
           <cloud-image
             wx:elif="{{item.messageType === 'IMAGE'}}"
             class="img"
@@ -88,9 +116,24 @@
     <view id="chat-end" style="height:2px"></view>
   </scroll-view>
 
-  <view class="input-bar">
+  <view class="new-strip" wx:if="{{newBelow}}" bindtap="jumpLatest">↓ {{newBelow}} 条新消息 · 回到底部</view>
+  <view wx:if="{{quote}}" class="reply-strip"><text>引用 · {{quote}}</text><text bindtap="cancelQuote" aria-label="取消引用">×</text></view>
+  <view class="face-panel" wx:if="{{showFaces}}"><text wx:for="{{faces}}" wx:key="*this" data-face="{{item}}" bindtap="addFace">{{item}}</text></view>
+  <view class="finder" wx:if="{{sharing}}">
+    <view class="find-line"><text>选择印记 · 第 {{sharePage}} 页</text><text bindtap="shareById">按 ID 分享</text><text bindtap="onSharePostCard">关闭</text></view>
+    <view wx:if="{{shareBusy}}" class="chat-kind">正在加载…</view>
+    <view wx:elif="{{shareError}}" class="chat-kind" bindtap="listSharePosts">{{shareError}} · 点此重试</view>
+    <scroll-view wx:elif="{{shareRows.length}}" class="find-hits" scroll-y>
+      <view class="find-hit" wx:for="{{shareRows}}" wx:key="id" data-id="{{item.id}}" bindtap="selectPost">{{item.author}}　{{item.title}}</view>
+    </scroll-view>
+    <view class="chat-kind" wx:else>暂无可分享的印记</view>
+    <view class="find-line"><text wx:if="{{sharePage>1}}" data-delta="-1" bindtap="listSharePosts">‹ 上一页</text><text wx:if="{{shareMore}}" data-delta="1" bindtap="listSharePosts">下一页 ›</text></view>
+  </view>
+  <view class="chat-actions"><button class="tool-btn" bindtap="toggleFaces">☺ 表情</button>
     <button class="tool-btn" disabled="{{sending}}" bindtap="onSendImage">图片</button>
-    <button class="tool-btn" disabled="{{sending}}" bindtap="onSharePostCard">印记</button>
+    <button class="tool-btn" disabled="{{sending}}" bindtap="onSharePostCard">{{sharing?"收起":"分享印记"}}</button>
+  </view>
+  <view class="input-bar">
     <textarea
       class="input"
       value="{{inputText}}"

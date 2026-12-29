@@ -63,8 +63,8 @@ class SceneryFoundationIntegrationTest {
     }
 
     @Test
-    void seedsTwentySpotsAndParsesTheirJson() {
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_spot", Integer.class)).isEqualTo(20);
+    void seedsThirtyTwoSpotsAndParsesTheirJson() {
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM scenery_spot", Integer.class)).isEqualTo(32);
 
         String months = jdbc.queryForObject("SELECT bloom_months_json FROM scenery_spot WHERE id=3", String.class);
         assertThat(SceneryJson.months(months)).containsExactly(12, 1, 2);

@@ -53,20 +53,28 @@ Page({
     return this.loadReport(this.data.year);
   },
 
+  onUnload(){clearTimeout(this.turnTimer);},
+  finishSlide(){clearTimeout(this.turnTimer);this.setData({turning:false});},
+  moveSlide(next){
+    if(this.data.turning || next===this.data.currentSlide)return;
+    this.setData({turning:true,backward:next<this.data.currentSlide,currentSlide:next});
+    clearTimeout(this.turnTimer);
+    this.turnTimer=setTimeout(()=>this.finishSlide(),1100);
+  },
   onSlideChange(event) {
     const current = event.detail && typeof event.detail.current === 'number' ? event.detail.current : 0;
-    this.setData({ currentSlide: current });
+    if(current!==this.data.currentSlide)this.setData({currentSlide:current,backward:current<this.data.currentSlide});
   },
 
   onPrevSlide() {
     if (this.data.currentSlide > 0) {
-      this.setData({ currentSlide: this.data.currentSlide - 1 });
+      this.moveSlide(this.data.currentSlide - 1);
     }
   },
 
   onNextSlide() {
     if (this.data.currentSlide < this.data.totalSlides - 1) {
-      this.setData({ currentSlide: this.data.currentSlide + 1 });
+      this.moveSlide(this.data.currentSlide + 1);
     }
   },
 

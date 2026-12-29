@@ -44,10 +44,10 @@ WITH checks AS (
     WHERE b.id=1 AND b.user_id=2 AND s.user_id=3
   UNION ALL SELECT 'seed_story_posts', COUNT(*), 3 FROM story_post WHERE story_id=1 AND post_id IN (1,2,3)
   UNION ALL SELECT 'seed_capsule', COUNT(*), 1 FROM post WHERE id=5 AND unlock_at IS NOT NULL
-  UNION ALL SELECT 'spots', COUNT(*), 20 FROM scenery_spot
-  UNION ALL SELECT 'yuehai', COUNT(*), 12 FROM scenery_spot WHERE campus='YUEHAI' AND code REGEXP '^SZU-YH-(0[1-9]|1[0-2])$'
-  UNION ALL SELECT 'lihu', COUNT(*), 8 FROM scenery_spot WHERE campus='LIHU' AND code REGEXP '^SZU-LH-0[1-8]$'
-  UNION ALL SELECT 'cover_paths', COUNT(*), 20 FROM scenery_spot
+  UNION ALL SELECT 'spots', COUNT(*), 32 FROM scenery_spot
+  UNION ALL SELECT 'yuehai', COUNT(*), 18 FROM scenery_spot WHERE campus='YUEHAI' AND code REGEXP '^SZU-YH-(0[1-9]|1[0-8])$'
+  UNION ALL SELECT 'lihu', COUNT(*), 14 FROM scenery_spot WHERE campus='LIHU' AND code REGEXP '^SZU-LH-(0[1-9]|1[0-4])$'
+  UNION ALL SELECT 'cover_paths', COUNT(*), 32 FROM scenery_spot
     WHERE CAST(cover_url AS BINARY)=CAST(CONCAT('/uploads/scenery/',LOWER(code),'.webp') AS BINARY)
   UNION ALL SELECT 'orphan_stamp', COUNT(*), 0 FROM scenery_stamp st
     LEFT JOIN scenery_spot s ON s.id=st.spot_id LEFT JOIN `user` u ON u.id=st.user_id

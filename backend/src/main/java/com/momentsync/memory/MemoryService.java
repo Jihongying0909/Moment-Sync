@@ -98,6 +98,9 @@ public class MemoryService {
         out.put("moodStats", counts(filtered, PostResponse::mood, "mood"));
         out.put("footprints", counts(filtered, PostResponse::campusLocation, "location"));
         out.put("tagStats", tagCounts(filtered));
+        if ("true".equals(query.get("notebook"))) {
+            out.put("notebook", JournalStats.from(all, today));
+        }
         out.put(
                 "availableYears",
                 all.stream()

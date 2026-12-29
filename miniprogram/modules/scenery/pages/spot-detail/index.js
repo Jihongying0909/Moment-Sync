@@ -1,6 +1,8 @@
 const { getServices } = require('../../../../app');
 
 Page({
+    openPerson: require('../../../../services/open-person'),
+
   data: {
     spotId: '',
     spot: null,

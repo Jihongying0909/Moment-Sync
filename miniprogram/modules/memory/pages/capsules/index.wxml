@@ -30,12 +30,12 @@
           bindtap="onTapLocked"
         >
           <view class="seal-top">
-            <text class="wax-seal">⏳ 封存中</text>
+            <text class="wax-seal">封存中</text>
             <text class="badge badge-warm">{{item.countdownLabel}}</text>
           </view>
           <view class="capsule-title">{{item.title}}</view>
           <view class="seal-mask">
-            <text class="muted">正文与影像已封存，将于 {{item.unlockAt || '约定日期'}} 自动解封</text>
+            <text class="muted">{{item.unlockAt || '约定日期'}} 开启</text>
           </view>
           <view class="capsule-foot muted">
             <text>封存时间：{{item.createdAt || '—'}}</text>
@@ -59,7 +59,7 @@
           bindtap="onOpenUnlocked"
         >
           <view class="seal-top">
-            <text class="badge">✨ 已解封</text>
+            <text class="badge">已开启</text>
             <text class="muted">开启于 {{item.unlockAt || '—'}}</text>
           </view>
           <view class="capsule-title">{{item.title}}</view>

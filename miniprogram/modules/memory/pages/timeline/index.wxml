@@ -1,8 +1,6 @@
 <view class="notebook">
-  <view class="eyebrow">拾光记忆馆 / 四维时光轴</view>
-  <view class="heading">我的<text class="marker">时光轴</text></view>
-  <view class="subtitle">按年月回望印记、重温去年今日，整理你的心情曲线与校园足迹。</view>
-
+  <view class="eyebrow">拾光记忆馆</view>
+  <view class="heading"><text class="marker">{{viewTitles[activeView]}}</text></view>
   <view class="memory-tabs">
     <view
       wx:for="{{views}}"
@@ -22,6 +20,45 @@
     <button class="button state-btn" bindtap="onRetry">重新加载</button>
   </view>
 
+  <block wx:elif="{{activeView==='calendar'||activeView==='badges'||activeView==='film'}}">
+    <view class="daily" wx:if="{{notebook}}">
+      <view class="daily-title">{{notebook.level}} · {{notebook.experience}} 经验</view>
+      连续记录 {{notebook.streak}} 天　累计 {{notebook.days}} 天
+      <view>{{notebook.done?'今日已记录 ✓':'今日灵感 · '+notebook.prompt}}</view>
+    </view>
+    <block wx:if="{{activeView==='calendar'}}">
+      <view class="month"><text bindtap="moveMonth" data-step="-1">‹</text>{{month}}<text bindtap="moveMonth" data-step="0">今天</text><text bindtap="moveMonth" data-step="1">›</text></view>
+      <view class="dates">
+        <text wx:for="{{['一','二','三','四','五','六','日']}}" wx:key="*this">{{item}}</text>
+        <view wx:for="{{calendar}}" wx:key="id" class="cell {{picked===item.id?'chosen':''}}" data-day="{{item.num?item.id:''}}" bindtap="chooseDay">
+          <cloud-image wx:if="{{item.photo}}" class="snapshot" src="{{item.photo}}" mode="aspectFill"/>
+          <text wx:if="{{item.num}}">{{item.num}}</text><view wx:if="{{item.count}}" class="dot"></view>
+        </view>
+      </view>
+      <view class="muted">{{picked}} · {{dayPosts.length}} 条印记</view>
+      <view class="paper day-entry" wx:for="{{dayPosts}}" wx:key="id" bindtap="onOpenPost" data-id="{{item.id}}">{{item.title}}　›</view>
+    </block>
+    <view wx:elif="{{activeView==='badges'}}" class="honors">
+      <view wx:for="{{badges}}" wx:key="name" class="award {{item.earned?'gold':''}}"><view>{{item.earned?'✦':'◇'}} {{item.name}}</view>
+      <progress percent="{{item.progress}}" activeColor="#64805a" stroke-width="4"/>{{item.n}} / {{item.goal}}</view>
+    </view>
+    <view class="reel" wx:elif="{{film.length}}">
+      <view class="reel-head"><text>拾光放映室</text><text>{{frame+1}} / {{film.length}}</text></view>
+      <swiper autoplay="{{playing}}" interval="{{[3000,4500,7000][speed]}}" circular="{{film.length>1}}" duration="800" current="{{frame}}" bindchange="filmChange">
+        <swiper-item wx:for="{{film}}" wx:key="id"><block wx:if="{{index>=frame-1 && index<=frame+1 || index===0 || index===film.length-1}}"><cloud-image class="wash" src="{{item.imageUrl}}" mode="aspectFill"/><cloud-image class="frame" src="{{item.imageUrl}}" mode="aspectFit" bindtap="onOpenPost" data-id="{{item.id}}"/></block></swiper-item>
+      </swiper>
+      <view>{{film[frame].displayDate}}　{{film[frame].campusLocation}}</view>
+      <view class="daily-title">{{film[frame].title}}</view>
+      <progress percent="{{100*(frame+1)/film.length}}" activeColor="#648367" backgroundColor="#e3e1cf" stroke-width="3"/>
+      <view class="film-bar">
+        <button data-step="-1" bindtap="stepFilm" disabled="{{film.length<2}}">上一张</button>
+        <button class="project" bindtap="toggleFilm" disabled="{{film.length<2}}">{{playing?'暂停':'播放'}}</button>
+        <button data-step="1" bindtap="stepFilm" disabled="{{film.length<2}}">下一张</button>
+        <picker range="{{speeds}}" value="{{speed}}" bindchange="speedChange">{{speeds[speed]}} ▾</picker>
+      </view>
+    </view>
+    <view wx:else class="paper state">发布带照片的印记后，就可以在这里放映了。</view>
+  </block>
   <!-- 视图一：时光归档 + 去年今日 -->
   <block wx:elif="{{activeView === 'archive'}}">
     <view class="paper filter-card">
@@ -130,7 +167,7 @@
     <view class="paper scenery-shortcut" bindtap="onOpenSceneryAlbum">
       <view>
         <view class="scenery-shortcut-title">🗺 校园风物集章册</view>
-        <view class="muted scenery-shortcut-desc">在粤海 & 丽湖手绘地图上查看 20 处深大风物点亮进度</view>
+        <view class="muted scenery-shortcut-desc">查看粤海与丽湖两校区的风物点亮进度</view>
       </view>
       <text class="scenery-shortcut-arrow">→</text>
     </view>
@@ -178,3 +215,5 @@
     </view>
   </block>
 </view>
+
+<camera-pal id="xiaoshi" wx:if="{{activeView !== 'film'}}"/>

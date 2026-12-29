@@ -8,7 +8,7 @@
   <block wx:if="{{post && !loading && !error}}">
     <view class="eyebrow">拾光同频 / 印记详情</view>
     <view class="detail-title">{{post.title}}</view>
-    <view class="detail-meta">{{post.author.nickname}} · {{post.createdAt}}</view>
+    <view catchtap="openPerson" data-person="{{post.author.id}}" class="detail-meta author-line"><cloud-image class="author-photo" mode="aspectFill" src="{{post.author.avatarUrl || '/assets/default-avatar.png'}}"/><view>{{post.author.nickname}}<view class="author-date">{{post.createdAt}}</view></view><text class="author-more">查看主页 ›</text></view>
     <view wx:if="{{post.scenerySpotId}}" class="scenery-sticker" bindtap="onOpenScenerySpot" aria-label="打开校园风物墙：{{post.scenerySpotName}}">
       🗺 校园风物 · {{post.scenerySpotName || '查看风物墙'}} <text class="sticker-arrow">→</text>
     </view>
@@ -16,20 +16,25 @@
     <view wx:if="{{post.videoUrl}}" class="video-wrap paper">
       <video src="{{post.videoUrl}}" />
     </view>
-    <view wx:if="{{post.imageUrls.length}}" class="image-grid">
-      <cloud-image wx:for="{{post.imageUrls}}" wx:key="*this" class="detail-image paper" src="{{item}}" mode="aspectFill" data-index="{{index}}" bindtap="onMediaTap" aria-label="查看第 {{index+1}} 张图片" />
+    <view wx:if="{{post.imageUrls.length}}" class="photo-stage">
+      <swiper class="photo-deck" current="{{photoIndex}}" bindchange="onPhotoChange" circular="{{post.imageUrls.length > 1}}" duration="320">
+        <swiper-item wx:for="{{post.imageUrls}}" wx:key="index">
+          <cloud-image class="detail-image" src="{{item}}" mode="aspectFit" data-index="{{index}}" bindtap="onMediaTap" aria-label="放大第 {{index+1}} 张图片" />
+        </swiper-item>
+      </swiper>
+      <text wx:if="{{post.imageUrls.length > 1}}" class="photo-count">{{photoIndex + 1}} / {{post.imageUrls.length}}</text>
     </view>
 
     <view class="paper detail-paper">
-      <view class="post-content">{{post.content}}</view>
+      <view wx:if="{{post.content}}" class="post-content">{{post.content}}</view>
       <view wx:if="{{post.tags.length}}" class="detail-tags">
         <text wx:for="{{post.tags}}" wx:key="id" wx:for-item="tag" class="inline-tag"># {{tag.name}}</text>
       </view>
       <view class="detail-facts">
-        <view class="fact"><text class="fact-label">心情</text><text class="fact-value">{{post.mood || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">地点</text><text class="fact-value">{{post.campusLocation || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">事件日期</text><text class="fact-value">{{post.eventDate || '未记录'}}</text></view>
-        <view class="fact"><text class="fact-label">留言</text><text class="fact-value">{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
+        <view wx:if="{{post.mood}}" class="fact"><text class="fact-label">心情</text><text class="fact-value">{{post.mood || '未记录'}}</text></view>
+        <view wx:if="{{post.campusLocation}}" class="fact"><text class="fact-label">地点</text><text class="fact-value">{{post.campusLocation || '未记录'}}</text></view>
+        <view wx:if="{{post.eventDate}}" class="fact"><text class="fact-label">事件日期</text><text class="fact-value">{{post.eventDate || '未记录'}}</text></view>
+        <view class="fact" bindtap="jumpComments"><text class="fact-label">留言 ›</text><text class="fact-value">{{commentCount !== null ? commentCount : post.commentCount}} 条</text></view>
         <view wx:if="{{post.unlockAt}}" class="fact"><text class="fact-label">胶囊开启</text><text class="fact-value">{{post.unlockAt}}</text></view>
       </view>
     </view>
@@ -42,10 +47,10 @@
       </view>
       <view class="divider"></view>
       <view class="interaction-title">时光回响</view>
-      <view class="muted reaction-hint">点选回响表达此刻感受，作者会收到通知，也会作为同频推荐的参考；再次点击可取消。</view>
+      <view class="muted reaction-hint">轻点送出回响，再点一次取消。</view>
       <view class="reaction-row">
-        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{item.active ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}</button>
-        <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">收藏</button>
+        <button wx:for="{{reactions}}" wx:key="value" class="reaction {{item.active ? 'active' : ''}}" data-type="{{item.value}}" bindtap="onReaction" aria-label="回响：{{item.label}}">{{item.label}}{{item.value === 'RESONATE' ? ' · ' + (post.likeCount || 0) : ''}}</button>
+        <button class="reaction {{favorited ? 'active' : ''}}" bindtap="onFavorite" aria-label="收藏">{{favorited ? '已收藏' : '收藏'}}</button>
       </view>
     </view>
 
@@ -78,18 +83,19 @@
         <view class="report-title">转发印记到聊天</view>
         <view wx:if="{{shareLoading}}" class="muted">正在读取会话列表…</view>
         <view wx:if="{{shareError}}" class="muted error">{{shareError}}</view>
-        <block wx:if="{{!shareLoading && !shareError}}">
+        <button wx:if="{{shareError && !shareConversations.length}}" bindtap="onShareToChat">重新加载会话</button>
+        <block wx:if="{{!shareLoading && (!shareError || shareConversations.length)}}">
           <view class="share-tabs">
-            <button class="chip {{shareTab === 'FRIEND' ? 'selected' : ''}}" data-tab="FRIEND" bindtap="onShareTabChange">好友</button>
-            <button class="chip {{shareTab === 'CIRCLE' ? 'selected' : ''}}" data-tab="CIRCLE" bindtap="onShareTabChange">圈子</button>
+            <button disabled="{{shareSending}}" class="chip {{shareTab === 'FRIEND' ? 'selected' : ''}}" data-tab="FRIEND" bindtap="onShareTabChange">好友</button>
+            <button disabled="{{shareSending}}" class="chip {{shareTab === 'CIRCLE' ? 'selected' : ''}}" data-tab="CIRCLE" bindtap="onShareTabChange">群聊</button>
           </view>
-          <view wx:if="{{!shareOptions.length}}" class="muted share-empty">{{shareTab === 'CIRCLE' ? '还没有圈子会话，先去消息页建一个群吧。' : '还没有好友会话，先去消息页发起一个吧。'}}</view>
-          <picker wx:if="{{shareOptions.length}}" range="{{shareOptions}}" range-key="title" value="{{shareIndex}}" bindchange="onShareConversationChange">
+          <view wx:if="{{!shareOptions.length}}" class="muted share-empty">{{shareTab === 'CIRCLE' ? '还没有群聊，先去消息页建一个群吧。' : '还没有好友会话，先去消息页发起一个吧。'}}</view>
+          <picker wx:if="{{shareOptions.length}}" disabled="{{shareSending}}" range="{{shareRange}}" range-key="title" value="{{shareIndex}}" bindchange="onShareConversationChange">
             <view class="picker-value share-picker">{{shareSelectedLabel || '请选择会话'}}</view>
           </picker>
           <view class="report-actions">
-            <button class="button" bindtap="onCloseShare">取消</button>
-            <button class="button primary" bindtap="onConfirmShare">发送</button>
+            <button class="button" disabled="{{shareSending}}" bindtap="onCloseShare">取消</button>
+            <button class="button primary" disabled="{{shareSending || !shareSelectedId}}" loading="{{shareSending}}" bindtap="onConfirmShare">{{shareSending ? "发送中" : shareError ? "重试" : "发送"}}</button>
           </view>
         </block>
       </view>

@@ -32,7 +32,7 @@ async function submit() {
     <section class="login-intro">
       <span class="eyebrow">Moment Sync</span>
       <h1>让每一段<span class="marker">校园记忆</span><br />都有清晰的守护</h1>
-      <p>拾光同频管理后台用于查看平台运行情况、管理用户与审核公开内容。</p>
+      <p>查看校园动态，管理用户与审核公开内容。</p>
     </section>
     <section class="login-card">
       <div class="login-card__heading"><BrandLogo :size="50" /><div><h2>管理员登录</h2><p>请使用管理员账号进入后台</p></div></div>

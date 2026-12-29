@@ -143,6 +143,16 @@ class ChatRepository {
                 .query((rs, row) -> message(rs)).list();
     }
 
+    List<StoredMessage> archive(long conversation, long floor, long before, java.time.LocalDate date, boolean images) {
+        String sql = "SELECT * FROM chat_message WHERE conversation_id=:conversation AND id>:floor AND id<:before"
+                + (date == null ? "" : " AND created_at>=:start AND created_at<:end")
+                + (images ? " AND message_type='IMAGE'" : "")
+                + " ORDER BY id DESC LIMIT 31";
+        var query = jdbc.sql(sql).param("conversation", conversation).param("floor", floor).param("before", before);
+        if (date != null) query.param("start", date.atStartOfDay()).param("end", date.plusDays(1).atStartOfDay());
+        return query.query((rs, row) -> message(rs)).list();
+    }
+
     Map<Long, StoredMessage> messages(Collection<Long> ids) {
         if (ids.isEmpty()) return Map.of();
         return jdbc.sql("SELECT * FROM chat_message WHERE id IN (:ids)").param("ids", ids)

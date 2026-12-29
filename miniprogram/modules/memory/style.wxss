@@ -135,3 +135,12 @@
   font-size: 28rpx;
   line-height: 42rpx;
 }
+
+
+.notebook .section-header,.notebook .pill-row,.notebook .cover-actions {display:flex;align-items:center;gap:16rpx;flex-wrap:wrap}
+.notebook .section-header {justify-content:space-between;margin:32rpx 0 16rpx}
+.notebook .section-action {padding:10rpx 16rpx;background:#e7efdf;border-radius:18rpx;color:#385741;font-size:24rpx}
+.notebook .editor-paper .form-label {margin:32rpx 0 12rpx;font-size:26rpx;font-weight:600;color:#39513f}
+.notebook .editor-paper .form-label:first-child {margin-top:0}
+.notebook .editor-paper .cover-actions .button {margin:0}
+.notebook .editor-paper .pill-row .pill {margin:0;white-space:nowrap}
