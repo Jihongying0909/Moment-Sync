@@ -24,6 +24,11 @@ class AdminTopics {
         return topics.list(keyword, status, page);
     }
 
+    @Transactional(readOnly = true)
+    AdminTopicRepository.Detail detail(long id) {
+        return topics.detail(id);
+    }
+
     @Transactional
     AdminTopicRepository.Row create(AdminTopicInput input, long admin) {
         long id;

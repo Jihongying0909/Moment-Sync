@@ -67,6 +67,8 @@ function resolveAssetUrl(rawUrl, apiBaseUrl) {
     const file = src.split('/').pop();
     if (/^map-(lihu|yuehai)\.jpg$/.test(file)) return '/modules/scenery/maps/' + file;
     if (/^szu-(lh|yh)-\d{2}\.webp$/.test(file)) return '/assets/scenery/' + file.slice(0, -5) + '.jpg';
+    if (/^buddy-photo-[\w-]+\.webp$/.test(file)) return '/modules/social/demo/' + file.slice(0, -5) + '.jpg';
+    if (/^szu-real-[\w-]+\.webp$/.test(file)) return '/modules/post/demo/' + file.slice(0, -5) + '.jpg';
     if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.webp$/.test(file)) return '/modules/agent/demo/' + file.slice(0, -5) + '.jpg';
   }
   if (/^(https?:\/\/|wxfile:\/\/|data:)/i.test(src)) return src;

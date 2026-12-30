@@ -15,7 +15,7 @@
 .inbox-modes button[aria-pressed=true]{font-weight:600;background:#fffefa;box-shadow:0 1px 4px #253f241c}
 .inbox-side .requests-link{text-align:left;background:#f4edda;padding:9px 12px;color:#745330;border-radius:10px}
 .requests-link span{float:right}
-.inbox-scroll{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-height:0;padding-bottom:10px;flex:1}
+.inbox-scroll{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding-bottom:10px;flex:1}
 .inbox-scroll p,.inbox-error,.room-readonly{font-size:13px;line-height:1.6;margin:8px;color:#767e6b}
 .inbox-error{color:#a44229;overflow-wrap:anywhere}
 .inbox-row{border-radius:12px;gap:0;margin-bottom:3px;padding-right:3px}
@@ -88,3 +88,6 @@
 .archive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px}
 .record-finder article{overflow-wrap:anywhere;padding-bottom:8px;font-size:14px}
 .record-finder article img{display:block;width:100%;aspect-ratio:1;object-fit:cover;max-width:190px;border-radius:10px}
+.stranger-tip{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:8px 16px 0;padding:8px 14px;border-radius:12px;background:#fbf3d8;border:1px dashed #c8ad68;color:#664d19;font-size:12.5px}
+.stranger-tip button,.room-readonly .mini-friend-btn{padding:4px 11px;font-size:12px;border-radius:999px;border:1px solid #8a9b76;background:#fffdf6;color:#35513c;font-weight:600;box-shadow:none}
+.room-readonly{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 16px 14px;padding:10px 15px;border-radius:12px;background:#f4f2e6;border:1px dashed #c5c9b8}

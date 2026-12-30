@@ -1,1 +1,18 @@
-<view class="notebook"><view wx:if="{{loading}}" class="paper state">正在整理你们的共同轨迹…</view><view wx:elif="{{error}}" class="paper state error">{{error}}</view><block wx:elif="{{detail}}"><view class="paper social-hero"><view class="eyebrow">双人时光线</view><view class="social-title">我 × {{detail.otherUser.nickname}}</view><view class="muted">{{detail.summary||'从第一次相遇，到每一次共同回响。'}}</view><view class="social-meta"><text class="social-chip">同频度 {{detail.similarityPercent||0}}%</text><text class="social-chip">{{detail.eventCount||0}} 个共同瞬间</text></view></view><view class="timeline-line"><view wx:for="{{detail.events}}" wx:key="id" class="paper social-item timeline-dot" data-id="{{item.postId}}" bindtap="openPost"><view class="social-item-title">{{item.title||item.typeLabel}}</view><view class="muted">{{item.description}}</view><view class="social-item-foot"><text>{{item.createdAt}}</text></view></view></view></block></view>
+<view class="notebook">
+  <view wx:if="{{detail}}" class="paper social-hero">
+    <view class="eyebrow">双人时光轴</view>
+    <view class="social-title">我 × {{detail.otherUser.nickname}}</view>
+    <view class="muted">同频度 {{detail.similarityPercent||0}}% · {{detail.eventCount}} 次互动</view>
+  </view>
+  <button wx:if="{{friend&&detail}}" class="button" bindtap="createAlbum" disabled="{{creating||albumId}}">{{albumId?'已收入故事集':'＋ 共建双人回忆册'}}</button>
+  <block wx:for="{{rows}}" wx:key="key">
+    <view class="month" wx:if="{{item.month}}">{{item.month}}</view>
+    <view class="moment" data-id="{{item.postId}}" bindtap="openPost">
+      <text class="time">{{item.time}}</text>
+      <view class="entry"><view class="actor">{{item.who}} <text wx:for="{{item.actions}}" wx:for-item="action" wx:key="*this"> · {{action}}</text></view>{{item.title}}{{item.postId?'  ›':''}}</view>
+    </view>
+  </block>
+  <view wx:if="{{loading}}" class="state">正在整理共同回响…</view>
+  <button wx:elif="{{error||more}}" bindtap="load">{{error?'重新加载':'更早的回响'}}</button>
+  <view wx:elif="{{!rows.length}}" class="state">还没有互动，先留下一句问候吧。</view>
+</view>

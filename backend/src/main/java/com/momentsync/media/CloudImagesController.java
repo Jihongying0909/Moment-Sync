@@ -94,9 +94,14 @@ public class CloudImagesController {
         return ApiResponse.success(new ImageController.UploadedImage(ref));
     }
 
+    ApiResponse<Chunk> read(String kind, String name, String ticket, int part) throws IOException {
+        return read(kind, name, ticket, part, false);
+    }
+
     @GetMapping("/{kind}/{name}")
     public ApiResponse<Chunk> read(@PathVariable String kind, @PathVariable String name,
-            @RequestParam(required=false) String ticket, @RequestParam(defaultValue="0") int part) throws IOException {
+            @RequestParam(required=false) String ticket, @RequestParam(defaultValue="0") int part,
+            @RequestParam(defaultValue="false") boolean preview) throws IOException {
         users.requireUserId();
         if (!LocalImageReference.validName(name) || part < 0 || part > ImageStorage.MAX_BYTES / PART)
             throw ApiException.invalid("无效的图片请求");
@@ -104,6 +109,10 @@ public class CloudImagesController {
         if ("images".equals(kind)) file = visible.requireReadable(name);
         else if ("assets".equals(kind) && "IMAGE".equals(assets.verify(name, ticket).type())) file = storage.find(name);
         else throw ApiException.invalid("无效的图片类型");
+        if (preview && part == 0) {
+            var thumb = FeedPreview.jpeg(file);
+            if (thumb != null) return ApiResponse.success(new Chunk(Base64.getEncoder().encodeToString(thumb), false));
+        }
         long start = (long) part * PART;
         long size = Files.size(file);
         if (start >= size) throw ApiException.invalid("图片分段不存在");

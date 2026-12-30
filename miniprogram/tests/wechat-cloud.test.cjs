@@ -48,7 +48,7 @@ test('34 张校园图均解析到联调项目内的真实文件',t=>{
  assert.equal(env.apiBaseUrl,'/api');
  assert.equal(env.wsBaseUrl,'/ws/chat');
  const scenery=require('../services/scenery');
- const images=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^(map-|szu-)/.test(n));
+ const images=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^(map-|szu-(?:yh|lh)-)/.test(n));
  assert.equal(images.length,34);
  for(const file of images) {
   const url=scenery.resolveAssetUrl('/uploads/scenery/'+file,'/api');
@@ -58,6 +58,13 @@ test('34 张校园图均解析到联调项目内的真实文件',t=>{
     assert.equal(url,'/assets/scenery/'+file.slice(0,-5)+'.jpg');
     assert.equal(data.readUInt16BE(0),0xffd8);
   } else assert.ok(data.equals(fs.readFileSync(path.join(root,'uploads/scenery',file))));
+ }
+ const realPhotos=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^(szu-real-|buddy-photo-)/.test(n));
+ assert.ok(realPhotos.length>=112);
+ for(const file of realPhotos) {
+  const url=scenery.resolveAssetUrl('/uploads/scenery/'+file,'/api');
+  assert.ok(url.startsWith('/modules/post/demo/')||url.startsWith('/modules/social/demo/'));
+  assert.equal(fs.readFileSync(mini+url).readUInt16BE(0),0xffd8);
  }
 });
 test('轮询同步会话摘要，离开页面后停止，过期结果不覆盖通知列表',async()=>{

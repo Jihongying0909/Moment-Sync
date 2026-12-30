@@ -242,9 +242,9 @@ function createRouter(deps = {}) {
   function openBuddyEditor(query = {}) {
     return callWxNav('navigateTo', `${ROUTES.BUDDY_EDITOR}${serializeQuery(query)}`);
   }
-  function openDualTimeline(userId) {
+  function openDualTimeline(userId, friend = false) {
     const value = isValidEntityId(userId); if (!value) return Promise.reject(new Error('用户 ID 无效'));
-    return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}`);
+    return callWxNav('navigateTo', `${ROUTES.DUAL_TIMELINE}?userId=${encodeURIComponent(value)}${friend?'&friend=1':''}`);
   }
 
   function openChatRoom(id, meta = {}) {

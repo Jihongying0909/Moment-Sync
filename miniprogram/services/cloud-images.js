@@ -36,12 +36,12 @@ function clear() {
   } catch (_) {}
 }
 
-async function download(s, match, generation) {
+async function download(s, match, generation, preview) {
   const path='/cloud-images/'+match[1]+'/'+match[2]+(match[3]||'');
   const parts=[];
   for(let part=0;part<22;part++) {
     if (epoch!==generation) throw Error('账号已切换');
-    const chunk=await s.http.request({path:path+(match[3]?'&':'?')+'part='+part,timeout:30000});
+    const chunk=await s.http.request({path:path+(match[3]?'&':'?')+'part='+part+(preview?'&preview=true':''),timeout:30000});
     if(!chunk || !chunk.base64 || epoch!==generation) throw Error('无法读取图片');
     parts.push(chunk.base64);
     if(!chunk.more) {
@@ -65,6 +65,10 @@ function displayUrl(url, env, memoryPage=false) {
   if (cover && memoryPage) return '/modules/memory/covers/'+cover[1].toLowerCase()+'.jpg';
   if (!env) return url;
   if (env.mode==='cloud') {
+    const socialDemo=/^\/uploads\/scenery\/(buddy-photo-[\w-]+)\.webp$/.exec(url);
+    if (socialDemo) return '/modules/social/demo/'+socialDemo[1]+'.jpg';
+    const postDemo=/^\/uploads\/scenery\/(szu-real-[\w-]+)\.webp$/.exec(url);
+    if (postDemo) return '/modules/post/demo/'+postDemo[1]+'.jpg';
     const demo=/^\/uploads\/scenery\/((?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+)\.webp$/.exec(url);
     return demo ? '/modules/agent/demo/'+demo[1]+'.jpg' : url;
   }
@@ -73,7 +77,7 @@ function displayUrl(url, env, memoryPage=false) {
   }
   return url;
 }
-function resolve(url) {
+function resolve(url,preview=false) {
   const app=typeof getApp==='function' && getApp();
   const services=app && app.globalData && app.globalData.services;
   const pages=typeof getCurrentPages==='function' ? getCurrentPages() : [];
@@ -84,9 +88,10 @@ function resolve(url) {
   if (!match || !services) return Promise.resolve(url);
   const s=services;
   if(s.env.mode!=='cloud')return Promise.resolve(url);
+  if(preview===true)url+='#feed-preview';
   if(!s.auth.isAuthenticated())return Promise.reject(Error('请先登录'));
   if(!files.has(url)) {
-    const job=download(s,match,epoch).catch(e=>{
+    const job=download(s,match,epoch,preview===true).catch(e=>{
       if(files.get(url)===job)files.delete(url);
       throw e;
     });

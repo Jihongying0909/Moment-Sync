@@ -60,20 +60,31 @@ class ChatAccess {
         if (!relationships.friendsLocked(viewer, List.of(peer)).contains(peer)) throw forbidden();
     }
 
+    void requireDirectPeerActiveLocked(long peer) {
+        if (!repository.active(peer)) throw missing();
+    }
+
     void requireWritableLocked(long viewer, ChatRepository.Conversation conversation) {
         if ("DIRECT".equals(conversation.type())) {
             for (String id : conversation.directKey().split(":")) {
                 long peer = Long.parseLong(id);
-                if (peer != viewer) requireFriendLocked(viewer, peer);
+                if (peer != viewer) {
+                    if (!repository.active(peer)) throw forbidden();
+                    if (!relationships.friendsLocked(viewer, List.of(peer)).contains(peer)) {
+                        if (repository.sentCountLocked(conversation.id(), viewer) >= 1) {
+                            throw new ApiException(403, 40301, "未添加好友最多可向对方发送 1 条私信，添加好友后即可畅聊");
+                        }
+                    }
+                }
             }
         }
     }
 
-    void requireWritable(long viewer, ChatRepository.Conversation conversation) {
+    void requireDeliverable(long recipient, ChatRepository.Conversation conversation) {
         if ("DIRECT".equals(conversation.type())) {
             for (String id : conversation.directKey().split(":")) {
                 long peer = Long.parseLong(id);
-                if (peer != viewer) requireFriend(viewer, peer);
+                if (peer != recipient && !repository.active(peer)) throw forbidden();
             }
         }
     }

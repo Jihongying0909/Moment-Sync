@@ -36,3 +36,12 @@ test('纸艺地图按画布取景，两校区选中标牌优先且不重叠',()=
    }
  }
 });
+
+test('相邻地点合并，优先选中点，菜单不丢失地点',()=>{
+ const {clusterPins}=require('../modules/scenery/services/mini-campus')
+ const places=Array.from({length:8},(_,id)=>({id,x:100+id,y:120,active:id===4}))
+ const groups=clusterPins(places)
+ assert.equal(groups[0].id,4)
+ assert.ok(groups.every(g=>g.members.length<=6))
+ assert.equal(new Set(groups.flatMap(g=>g.members.map(m=>m.id))).size,8)
+})

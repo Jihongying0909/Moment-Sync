@@ -27,11 +27,11 @@
       <button class="btn-follow {{profile.following ? 'active' : ''}}" disabled="{{followBusy}}" bindtap="toggleFollow">
         {{profile.following ? '已关注' : '+ 关注'}}
       </button>
-      <button class="btn-chat" disabled="{{chatBusy}}" bindtap="startChat" wx:if="{{profile.friend}}">
-        发消息
+      <button class="btn-chat" disabled="{{chatBusy}}" bindtap="startChat">
+        {{profile.friend ? '发消息' : '私聊'}}
       </button>
     </view>
-    <button class="btn-follow" wx:if="{{profile.friend || profile.mutual}}" bindtap="openTimeline">双人时光线</button>
+    <button class="btn-follow" wx:if="{{profile.friend || profile.mutual}}" bindtap="openTimeline">双人时光轴</button>
     <view class="wall-tabs">
       <text class="{{!wall?'picked':''}}" bindtap="switchWall" data-mode="posts">公开印记</text>
       <text class="{{wall?'picked':''}}" bindtap="switchWall" data-mode="photos">照片墙</text>

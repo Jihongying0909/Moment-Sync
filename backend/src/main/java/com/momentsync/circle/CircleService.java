@@ -107,6 +107,16 @@ public class CircleService {
     }
 
     @Transactional
+    void dissolve(long circleId, long userId) {
+        var circle = circles.lock(CommunityQuery.positiveId(circleId)).filter(CircleRepository.CircleState::active)
+                .orElseThrow(CircleService::notFound);
+        if (circle.ownerId() != userId) {
+            throw new ApiException(403, 40301, "仅圈主可以解散圈子");
+        }
+        circles.archive(circleId);
+    }
+
+    @Transactional
     CircleResponse.Pin pin(long circleId, long postId, long userId, boolean pinned) {
         requireManager(circleId, userId);
         posts.requireReadableForUpdate(circleId, CommunityQuery.positiveId(postId), userId);

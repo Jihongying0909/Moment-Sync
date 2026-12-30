@@ -31,6 +31,16 @@ export function normalizeUser(user = {}) {
 
 export function normalizePost(post = {}) {
   const author = post.author || {}
+  const rawImages = Array.isArray(post.imageUrls)
+    ? post.imageUrls.filter(Boolean)
+    : Array.isArray(post.images)
+      ? post.images.filter(Boolean)
+      : []
+  const singleImage = firstDefined(post, ['imageUrl', 'image_url', 'coverUrl'], '')
+  const imageUrls = rawImages.length ? [...new Set(rawImages)] : (singleImage ? [singleImage] : [])
+  const media = Array.isArray(post.media) && post.media.length
+    ? post.media
+    : imageUrls.map((url) => ({ mediaType: 'IMAGE', url }))
   return {
     ...post,
     id: asId(post.id),
@@ -44,7 +54,9 @@ export function normalizePost(post = {}) {
       id: asId(firstDefined(author, ['id'], post.userId)),
       nickname: firstDefined(author, ['nickname', 'displayName'], post.nickname || ''),
     },
-    imageUrl: firstDefined(post, ['imageUrl', 'image_url'], ''),
+    imageUrl: singleImage || imageUrls[0] || '',
+    imageUrls,
+    media,
     commentCount: firstDefined(post, ['commentCount', 'comment_count'], null),
   }
 }

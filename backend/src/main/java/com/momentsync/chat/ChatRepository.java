@@ -198,11 +198,17 @@ class ChatRepository {
         return list(viewer, page, conversationId, false);
     }
 
+    long sentCountLocked(long conversation, long sender) {
+        return jdbc.sql("SELECT COUNT(*) FROM (SELECT id FROM chat_message WHERE conversation_id=:conversation AND sender_id=:sender FOR UPDATE) sent_rows")
+                .param("conversation", conversation).param("sender", sender).query(Long.class).single();
+    }
+
     List<ListRow> list(long viewer, PageRequest page, Long conversationId, boolean lock) {
         return jdbc.sql("""
-                SELECT c.*,p.id peer_id,p.nickname peer_nickname,p.avatar_url peer_avatar,
+                SELECT c.*,p.id peer_id,p.nickname peer_nickname,p.avatar_url peer_avatar,p.status peer_status,p.role peer_role,
                 (SELECT COUNT(*) FROM chat_message msg WHERE msg.conversation_id=c.id AND msg.sender_id<>:viewer
                  AND msg.id>GREATEST(m.last_read_message_id,m.joined_after_message_id)) unread_count,
+                (SELECT COUNT(*) FROM chat_message msg WHERE msg.conversation_id=c.id AND msg.sender_id=:viewer) sent_by_viewer,
                 (SELECT MAX(msg.id) FROM chat_message msg WHERE msg.conversation_id=c.id AND msg.id>m.joined_after_message_id) last_id
                 FROM chat_member m JOIN chat_conversation c ON c.id=m.conversation_id
                 LEFT JOIN chat_member other ON c.type='DIRECT' AND other.conversation_id=c.id AND other.user_id<>:viewer
@@ -212,6 +218,8 @@ class ChatRepository {
                 """ + (lock ? " FOR UPDATE" : "")).param("viewer", viewer).param("conversationId", conversationId).param("limit", page.pageSize()).param("offset", page.offset())
                 .query((rs, row) -> new ListRow(conversation(rs), rs.getObject("peer_id") == null ? null :
                         new AuthorResponse(rs.getString("peer_id"), rs.getString("peer_nickname"), rs.getString("peer_avatar")),
+                        "ACTIVE".equals(rs.getString("peer_status")) && List.of("USER", "ADMIN").contains(rs.getString("peer_role")),
+                        rs.getLong("sent_by_viewer"),
                         rs.getLong("unread_count"), rs.getLong("last_id"))).list();
     }
 
@@ -233,5 +241,5 @@ class ChatRepository {
     record Conversation(long id, String type, String directKey, String name, Long owner, String avatar) {}
     record Membership(long userId, String role, long readId, long floor) {}
     record StoredMessage(long id, long conversationId, long sender, String type, String content, Long postId, LocalDateTime createdAt) {}
-    record ListRow(Conversation conversation, AuthorResponse peer, long unread, long lastId) {}
+    record ListRow(Conversation conversation, AuthorResponse peer, boolean peerActive, long sentByViewer, long unread, long lastId) {}
 }

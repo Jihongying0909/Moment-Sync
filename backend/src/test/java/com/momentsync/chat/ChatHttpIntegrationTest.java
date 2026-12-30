@@ -281,16 +281,30 @@ class ChatHttpIntegrationTest extends ChatIntegrationFixture {
     }
 
     @Test
-    void unfriendBlocksNewDirectExchangeButRetainsReadOnlyHistoryAndReadReceipt() throws Exception {
-        long direct = direct();
-        ChatMessage sent = text(2001, direct, "history");
+    void nonFriendsCanExchangeAtMostOneMessageEachAndRetainHistoryAndReadReceipt() throws Exception {
         social.unfriend(2001, 2002);
-        postAs(2002, path(direct) + "/messages", "{\"messageType\":\"TEXT\",\"content\":\"blocked\"}").andExpect(status().isForbidden());
-        postAs(2001, "/api/chats/conversations", "{\"type\":\"DIRECT\",\"userId\":\"2002\"}").andExpect(status().isForbidden());
-        getAs(2002, path(direct) + "/messages").andExpect(jsonPath("$.data.items[0].content").value("history"));
+        var opened = data(postAs(2001, "/api/chats/conversations", "{\"type\":\"DIRECT\",\"userId\":\"2002\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.friend").value(false))
+                .andExpect(jsonPath("$.data.readOnly").value(false))
+                .andExpect(jsonPath("$.data.strangerQuotaRemaining").value(1)));
+        long direct = opened.path("id").asLong();
+
+        ChatMessage sent = text(2001, direct, "你好，可以请教一下软工大作业吗？");
+        assertThat(conversations.get(2001, direct).readOnly()).isTrue();
+        assertThat(conversations.get(2001, direct).strangerQuotaRemaining()).isZero();
+        postAs(2001, path(direct) + "/messages", "{\"messageType\":\"TEXT\",\"content\":\"第二条被限制\"}").andExpect(status().isForbidden());
+
+        // Peer still has their 1-message reply quota while non-friends
+        assertThat(conversations.get(2002, direct).readOnly()).isFalse();
+        assertThat(conversations.get(2002, direct).strangerQuotaRemaining()).isEqualTo(1);
+        assertThat(messages.delivery(2002, direct, id(sent))).isPresent();
+        text(2002, direct, "当然可以，加个好友细聊！");
         assertThat(conversations.get(2002, direct).readOnly()).isTrue();
+        postAs(2002, path(direct) + "/messages", "{\"messageType\":\"TEXT\",\"content\":\"对方第二条也被限制\"}").andExpect(status().isForbidden());
+
+        getAs(2002, path(direct) + "/messages").andExpect(jsonPath("$.data.items.length()").value(2));
         assertThat(messages.markRead(2002, direct, id(sent)).unreadCount()).isZero();
-        assertThat(messages.delivery(2002, direct, id(sent))).isEmpty();
         assertThatThrownBy(() -> conversations.createGroup(2001, "chat-test-no", List.of(2002L))).isInstanceOf(ApiException.class);
     }
 

@@ -31,18 +31,67 @@ class SocialDiscovery {
         this.jdbc = jdbc;
     }
 
+    record SimilarCard(
+            String userId,
+            String nickname,
+            String avatarUrl,
+            String bio,
+            int similarityPercent,
+            boolean followed,
+            boolean friend,
+            boolean mutual,
+            Map<String, List<String>> common,
+            List<String> recentPhotos) {}
+
     @GetMapping("/similar-users")
     ApiResponse<?> similar(
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int pageSize) {
+        long viewer = users.requireUserId();
         var pagination = new PageRequest(page, pageSize);
-        var all = similarity.recommend(users.requireUserId());
-        return ApiResponse.success(
-                new PageResult<>(
-                        all.stream().skip(pagination.offset()).limit(pageSize).toList(),
-                        all.size(),
-                        page,
-                        pageSize));
+        var all = similarity.recommend(viewer);
+        var slice = all.stream().skip(pagination.offset()).limit(pageSize).toList();
+        if (slice.isEmpty()) {
+            return ApiResponse.success(new PageResult<>(List.of(), all.size(), page, pageSize));
+        }
+        List<Long> ids = slice.stream().map(m -> Long.parseLong(m.userId())).toList();
+        Map<Long, String[]> userMeta = new HashMap<>();
+        jdbc.query(
+                "SELECT id, avatar_url, COALESCE(bio,'') FROM `user` WHERE id IN (:ids)",
+                Map.of("ids", ids),
+                rs -> {
+                    userMeta.put(rs.getLong(1), new String[] {rs.getString(2), rs.getString(3)});
+                });
+        var relMap = relations.relationships(viewer, ids);
+        var now = PostVisibility.now();
+        List<SimilarCard> enriched = new ArrayList<>(slice.size());
+        for (var m : slice) {
+            long uid = Long.parseLong(m.userId());
+            String[] meta = userMeta.getOrDefault(uid, new String[] {null, ""});
+            var rel = relMap.get(uid);
+            List<String> photos =
+                    jdbc.queryForList(
+                            "SELECT pm.media_url FROM post p JOIN post_media pm ON pm.post_id=p.id"
+                                    + " AND pm.media_type='IMAGE' WHERE p.user_id=:uid AND "
+                                    + PostVisibility.PUBLIC
+                                    + " ORDER BY p.created_at DESC, p.id DESC, pm.sort_order ASC,"
+                                    + " pm.id ASC LIMIT 3",
+                            Map.of("uid", uid, "now", now),
+                            String.class);
+            enriched.add(
+                    new SimilarCard(
+                            m.userId(),
+                            m.nickname(),
+                            meta[0],
+                            meta[1],
+                            m.similarityPercent(),
+                            rel != null && rel.following(),
+                            rel != null && rel.friend(),
+                            rel != null && rel.mutual(),
+                            m.common(),
+                            photos));
+        }
+        return ApiResponse.success(new PageResult<>(enriched, all.size(), page, pageSize));
     }
 
     private static final String EVENT_DAY = "CAST(COALESCE(p.event_date,p.created_at) AS DATE)";

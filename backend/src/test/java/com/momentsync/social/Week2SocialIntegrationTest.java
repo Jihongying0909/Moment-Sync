@@ -265,5 +265,126 @@ class Week2SocialIntegrationTest {
         as(2, post(path + "/group"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.conversationId").isString());
+        // Joined partner can now enter the existing study group chat too
+        as(3, post(path + "/group"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversationId").isString());
+    }
+
+    @Test
+    void buddyCheckinStreakLeaderboardPulseAndRichSocialCards() throws Exception {
+        var created =
+                as(
+                                2,
+                                post("/api/buddies")
+                                        .content(
+                                                "{\"title\":\"图书馆共读打卡\",\"category\":\"READING\","
+                                                    + "\"campusLocation\":\"汇典楼图书馆\",\"capacity\":4,"
+                                                    + "\"targetDays\":7,\"dailyMinutes\":50}"))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        String buddyId =
+                json.readTree(created.getResponse().getContentAsByteArray())
+                        .at("/data/id")
+                        .asText();
+        String path = "/api/buddies/" + buddyId;
+
+        // Non-member cannot check in before signing up
+        as(3, post(path + "/checkins").content("{\"content\":\"未报名打卡\",\"focusMinutes\":30}"))
+                .andExpect(status().isForbidden());
+
+        // Sign up user 3 and submit photo check-ins for both user 2 and user 3
+        as(3, post(path + "/signups").content("{\"message\":\"一起读书！\"}")).andExpect(status().isOk());
+        as(
+                        2,
+                        post(path + "/checkins")
+                                .content(
+                                        "{\"content\":\"读完《乡土中国》前三章并摘录笔记\","
+                                            + "\"imageUrl\":\"/uploads/scenery/buddy-photo-01.webp\","
+                                            + "\"focusMinutes\":55,\"syncToPost\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.streakDays").value(1))
+                .andExpect(jsonPath("$.data.postId").isString());
+
+        as(
+                        3,
+                        post(path + "/checkins")
+                                .content(
+                                        "{\"content\":\"傍晚窗边阅读打卡 45 分钟\","
+                                            + "\"imageUrl\":\"/uploads/scenery/buddy-photo-02.webp\","
+                                            + "\"focusMinutes\":45,\"syncToPost\":false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkinCount").value(2))
+                .andExpect(jsonPath("$.data.totalFocusMinutes").value(100));
+
+        as(3, get(path))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.checkedInToday").value(true))
+                .andExpect(jsonPath("$.data.checkinCount").value(2))
+                .andExpect(jsonPath("$.data.totalFocusMinutes").value(100))
+                .andExpect(jsonPath("$.data.leaderboard.length()").value(2))
+                .andExpect(jsonPath("$.data.checkins.length()").value(2));
+
+        as(2, get("/api/buddies/pulse"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.activeRooms").isNumber())
+                .andExpect(jsonPath("$.data.totalCheckins").value(2))
+                .andExpect(jsonPath("$.data.spotlights").isArray());
+
+        as(2, get("/api/circles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].memberAvatars").isArray())
+                .andExpect(jsonPath("$.data.items[0].recentPhotos").isArray());
+
+        as(2, get("/api/topics"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].previewPhotos").isArray())
+                .andExpect(jsonPath("$.data.items[0].recentAuthors").isArray());
+
+        as(2, get("/api/social/similar-users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[0].recentPhotos").isArray());
+    }
+
+    @Test
+    void createBuddyWithOptionalGroupChatAndSupportLeaveAndClose() throws Exception {
+        var created =
+                as(
+                                2,
+                                post("/api/buddies")
+                                        .content(
+                                                "{\"title\":\"晨读打卡小队\",\"category\":\"READING\","
+                                                    + "\"capacity\":5,\"createGroupChat\":true,"
+                                                    + "\"groupChatName\":\"晨读共学打卡群\"}"))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.data.hasGroupChat").value(true))
+                        .andExpect(jsonPath("$.data.conversationId").isString())
+                        .andReturn();
+        String buddyId =
+                json.readTree(created.getResponse().getContentAsByteArray())
+                        .at("/data/id")
+                        .asText();
+        String path = "/api/buddies/" + buddyId;
+
+        // User 3 joins -> automatically enters the check-in group chat
+        as(3, post(path + "/signups").content("{\"message\":\"报名晨读\"}"))
+                .andExpect(status().isOk());
+        as(3, post(path + "/group"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.conversationId").isString());
+
+        // User 3 leaves check-in -> joined becomes false & signupCount drops back to 1
+        as(3, delete(path + "/signups/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.joined").value(false));
+        as(3, get(path))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.joined").value(false))
+                .andExpect(jsonPath("$.data.signupCount").value(1));
+
+        // Owner closes the check-in project
+        as(3, delete(path)).andExpect(status().isForbidden());
+        as(2, delete(path)).andExpect(status().isOk());
+        as(2, get(path)).andExpect(status().isNotFound());
     }
 }

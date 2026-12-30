@@ -106,6 +106,11 @@ function decorateChatMessage(message, myId, resolveAsset, avatarOptions = {}) {
     cardTitle: postCard && postCard.title ? stringValue(postCard.title) : fallbackCardText,
     cardImage: postCard && postCard.imageUrl ? stringValue(postCard.imageUrl) : '',
     cardPostId: postCard && postCard.id ? stringValue(postCard.id) : '',
+    cardExcerpt: postCard && postCard.excerpt ? stringValue(postCard.excerpt) : '',
+    cardLocation: postCard && postCard.campusLocation ? stringValue(postCard.campusLocation) : '',
+    cardMediaCount: postCard && Number(postCard.mediaCount) > 1 ? Number(postCard.mediaCount) : 0,
+    cardAuthor: postCard && postCard.author && postCard.author.nickname ? stringValue(postCard.author.nickname) : '拾光同学',
+    cardAuthorAvatar: postCard && postCard.author && postCard.author.avatarUrl ? resolve(postCard.author.avatarUrl) : '',
     isPostcard: messageType === 'POSTCARD',
     postcardId: postcard ? stringValue(postcard.postcardId) : '',
     postcardSpotId: postcard ? stringValue(postcard.spotId) : '',
@@ -466,8 +471,12 @@ Page({
         }
       } else if (frame.type === 'ERROR') {
         const requestId = stringValue(frame.requestId || (frame.data && frame.data.requestId));
+        const tip = stringValue(frame.message || (frame.data && frame.data.message)) || '发送失败，请重试';
         if (requestId && this.pendingByRequest[requestId]) {
-          this.failPending(requestId, '发送失败，请重试');
+          this.failPending(requestId, tip);
+        }
+        if (Number(frame.code) === 40301 && typeof wx !== 'undefined' && typeof wx.showToast === 'function') {
+          wx.showToast({ title: tip, icon: 'none' });
         }
       } else if (frame.type === 'AUTH_OK') {
         this.markAsRead();
@@ -608,8 +617,8 @@ Page({
     }).then((message) => {
       this.settlePendingByLocalKey(localKey, message);
       return true;
-    }).catch(() => {
-      this.failPendingByLocalKey(localKey, '发送失败，请重试');
+    }).catch((err) => {
+      this.failPendingByLocalKey(localKey, (err && err.message) || '发送失败，请重试');
       return false;
     });
   },

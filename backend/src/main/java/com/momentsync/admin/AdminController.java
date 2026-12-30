@@ -56,6 +56,11 @@ class AdminController {
         return ApiResponse.success(admin.users(query, status, new PageRequest(page, pageSize)));
     }
 
+    @GetMapping("/users/{id}")
+    ApiResponse<AdminRepository.UserDetail> userDetail(@PathVariable long id) {
+        return ApiResponse.success(accounts.detail(RequestValues.positiveId(id)));
+    }
+
     @PatchMapping("/users/{id}/status")
     ApiResponse<AdminStatus> updateUserStatus(@PathVariable long id, @RequestBody StatusRequest request) {
         return ApiResponse.success(accounts.updateStatus(RequestValues.positiveId(id),

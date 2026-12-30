@@ -22,6 +22,11 @@ class AdminCircles {
         return circles.list(keyword, status, page);
     }
 
+    @Transactional(readOnly = true)
+    AdminCircleRepository.Detail detail(long id) {
+        return circles.detail(id);
+    }
+
     @Transactional
     AdminStatus updateStatus(long id, String status, long admin) {
         String previous = circles.lockStatus(id)

@@ -18,13 +18,14 @@ Component({properties:{night:{type:Boolean,value:false},campus:{type:String,valu
    }
   }
   ctx.font='bold 12px sans-serif';
-  const pins=this.data.spots.map(s=>{
+  const rawPins=this.data.spots.map(s=>{
     const point=model.project(model.position(+s.mapX,+s.mapY,.2),this._camera,w,h);
     const id=String(s.id),active=id===String(this.data.selectedId);
     const text=String((active && s.name)||s.stampLabel||s.name||'风物').slice(0,9);
-    return {id,active,text,x:view.x+view.scale*point.x,y:view.y+view.scale*point.y,
+    return {id,active,text,name:s.name||text,x:view.x+view.scale*point.x,y:view.y+view.scale*point.y,
       width:ctx.measureText(text).width+16,color:active?'#294e42':s.stamped?'#a14d36':'#526941'};
   }).filter(p=>p.x>=0 && p.x<=w && p.y>=0 && p.y<=h);
+  const pins=model.clusterPins(rawPins);
   const labels=model.layoutPins(pins,w,h,Math.round(5*this._camera.zoom));
   this._hits=[];
   for(const {x,y,w:width,h:height,p} of labels) {
@@ -43,8 +44,11 @@ Component({properties:{night:{type:Boolean,value:false},campus:{type:String,valu
   }
   this._pins=pins;
   for(const p of pins.sort((a,b)=>Number(a.active)-Number(b.active))) {
-    ctx.beginPath();ctx.arc(p.x,p.y,p.active?7:4.5,0,2*Math.PI);
+    ctx.beginPath();ctx.arc(p.x,p.y,p.members.length>1?9:p.active?7:4.5,0,2*Math.PI);
     ctx.fillStyle=p.color;ctx.fill();ctx.strokeStyle=p.active?'#ffe292':'#fffdf4';ctx.lineWidth=2;ctx.stroke();
+    if(p.members.length>1){
+      ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(String(p.members.length),p.x,p.y+4)
+    }
   }
  },
  point(t){return{x:t.x!==undefined?t.x:t.clientX-this._box.left,y:t.y!==undefined?t.y:t.clientY-this._box.top};},
@@ -55,5 +59,13 @@ Component({properties:{night:{type:Boolean,value:false},campus:{type:String,valu
       const d=Math.hypot(p.x-pin.x,p.y-pin.y);
       if(d<distance || (hit && d<5 && best===hit)){distance=d;best=pin;}
     }
-    if(best)this.triggerEvent('select',{id:best.id});}this._gesture=null;},touchCancel(){this._gesture=null;},zoomIn(){this.zoom(1.18);},zoomOut(){this.zoom(.85);},zoom(factor){this._camera.zoom=model.clamp(this._camera.zoom*factor,.65,2.8);this.schedule();},reset(){this._camera={yaw:-.65,pitch:.78,zoom:1};this._gesture=null;this.schedule();}
+    if(best){
+      const group=this._pins.find(p=>p.id===best.id)
+      if(group&&group.members.length>1){
+        const campus=this.data.campus
+        wx.showActionSheet({itemList:group.members.slice(0,6).map(p=>p.name),success:({tapIndex})=>{
+          if(this._alive&&campus===this.data.campus)this.triggerEvent('select',{id:group.members[tapIndex].id})
+        }})
+      }else this.triggerEvent('select',{id:best.id})
+    }}this._gesture=null;},touchCancel(){this._gesture=null;},zoomIn(){this.zoom(1.18);},zoomOut(){this.zoom(.85);},zoom(factor){this._camera.zoom=model.clamp(this._camera.zoom*factor,.65,2.8);this.schedule();},reset(){this._camera={yaw:-.65,pitch:.78,zoom:1};this._gesture=null;this.schedule();}
 }});

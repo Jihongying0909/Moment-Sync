@@ -43,7 +43,7 @@ public class ChatConversations {
         if (viewer == peer) throw com.momentsync.web.ApiException.invalid("不能与自己创建私聊");
         locks.lockPair(viewer, peer);
         accounts.requireActiveLocked(viewer);
-        access.requireFriendLocked(viewer, peer);
+        access.requireDirectPeerActiveLocked(peer);
         String key = Math.min(viewer, peer) + ":" + Math.max(viewer, peer);
         boolean created = repository.insertDirectIfAbsent(key);
         long id = repository.direct(key).orElseThrow(ChatAccess::missing).id();
@@ -73,6 +73,30 @@ public class ChatConversations {
         return render(viewer, repository.list(viewer, new PageRequest(1, 1), id, true), true).get(0);
     }
 
+    @Transactional
+    public String ensureBuddyGroup(long owner, String name, List<Long> participantIds) {
+        ChatInput.positive(owner);
+        String groupName = ChatInput.name(name);
+        List<Long> cleanMembers = participantIds == null ? List.of()
+                : participantIds.stream().filter(id -> id != null && id > 0 && id != owner).distinct().limit(49).toList();
+        List<Long> all = new ArrayList<>(cleanMembers);
+        all.add(owner);
+        locks.lockUsers(all);
+        accounts.requireActiveLocked(owner);
+        long id = repository.create("GROUP", null, groupName, owner);
+        List<Long> activeAdded = new ArrayList<>();
+        activeAdded.add(owner);
+        repository.addMember(id, owner, "OWNER", 0);
+        for (long member : cleanMembers) {
+            if (repository.active(member)) {
+                repository.addMember(id, member, "MEMBER", 0);
+                activeAdded.add(member);
+            }
+        }
+        events.publishEvent(new ChatConversationsChanged(activeAdded));
+        return Long.toString(id);
+    }
+
     public PageResult<ChatConversation> list(long viewer, PageRequest page) {
         ChatInput.positive(viewer);
         accounts.requireActive(viewer);
@@ -98,11 +122,14 @@ public class ChatConversations {
         return rows.stream().map(row -> {
             var conversation = row.conversation();
             ChatMessage last = rendered.get(Long.toString(row.lastId()));
-            boolean readOnly = "DIRECT".equals(conversation.type()) &&
-                    (row.peer() == null || !friends.contains(Long.parseLong(row.peer().id())));
+            boolean isDirect = "DIRECT".equals(conversation.type());
+            boolean isFriend = !isDirect || (row.peer() != null && friends.contains(Long.parseLong(row.peer().id())));
+            int strangerQuotaRemaining = (!isDirect || isFriend) ? -1 : (!row.peerActive() || row.sentByViewer() >= 1 ? 0 : 1);
+            boolean readOnly = isDirect && (row.peer() == null || !row.peerActive() || (!isFriend && row.sentByViewer() >= 1));
             return new ChatConversation(Long.toString(conversation.id()), conversation.type(), conversation.name(),
                     conversation.owner() == null ? null : Long.toString(conversation.owner()), conversation.avatar(), row.peer(),
-                    readOnly, row.unread(), last, last == null ? null : last.createdAt());
+                    readOnly, row.unread(), last, last == null ? null : last.createdAt(),
+                    isFriend, strangerQuotaRemaining);
         }).toList();
     }
 }

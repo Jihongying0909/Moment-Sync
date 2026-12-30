@@ -234,3 +234,16 @@
 .film-bar button[disabled]{color:#676a5b;background:#e7e4d7}
 .reel swiper,.frame{display:block;width:100%;height:630rpx}
 .film-bar{margin-top:16rpx}
+.trail-map{position:relative;height:640rpx;margin:18rpx 0;border-radius:20rpx;overflow:hidden;background:#e9ecda}
+.trail-art{display:block;width:100%;height:100%}
+.trail-point{position:absolute;transform:translate(-50%,-50%);width:22rpx;height:22rpx;border-radius:50%;background:#fffdf4;border:3rpx solid #777e67;box-shadow:0 2rpx 6rpx #26301f44}
+.trail-point.lit{background:#3e7254;border-color:white}
+.trail-point.picked{box-shadow:0 0 0 7rpx #eabe68;z-index:1}
+.reel .daily-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.film-bar{flex-wrap:wrap;gap:6rpx}
+.poster-canvas{position:fixed;left:-1500px;top:0;width:360px;height:500px;pointer-events:none}
+.reel.expanded{position:fixed;inset:0;top:0;left:0;right:0;bottom:0;box-sizing:border-box;z-index:60;margin:0;border:none;border-radius:0;overflow:auto;padding:30rpx 24rpx calc(24rpx + env(safe-area-inset-bottom));display:flex;flex-direction:column}
+.reel.expanded swiper{flex:1;min-height:360rpx}
+.reel.expanded .frame{height:100%}
+.reel-head text{padding:10rpx 8rpx;font-size:24rpx}
+.dates .cell.chosen{transition:background-color .2s,transform .2s;transform:scale(1.05)}

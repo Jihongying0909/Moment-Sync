@@ -39,6 +39,11 @@ class AdminTopicController {
                 new PageRequest(page, pageSize)));
     }
 
+    @GetMapping("/{id}")
+    ApiResponse<AdminTopicRepository.Detail> detail(@PathVariable long id) {
+        return ApiResponse.success(topics.detail(RequestValues.positiveId(id)));
+    }
+
     @PostMapping
     ApiResponse<AdminTopicRepository.Row> create(@RequestBody JsonNode body) {
         return ApiResponse.success(topics.create(AdminTopicInput.from(body), currentUser.requireUserId()));
