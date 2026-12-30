@@ -424,7 +424,8 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].id").value("2"))
                 .andExpect(jsonPath("$.data.items[0].status").value("DISABLED"))
-                .andExpect(jsonPath("$.data.items[0].length()").value(5));
+                .andExpect(jsonPath("$.data.items[0].length()").value(8))
+                .andExpect(jsonPath("$.data.items[0].passwordHash").doesNotExist());
 
         mvc.perform(get("/api/admin/posts").header(HttpHeaders.AUTHORIZATION, admin))
                 .andExpect(status().isOk())
