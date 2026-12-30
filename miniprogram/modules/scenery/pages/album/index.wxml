@@ -4,7 +4,7 @@
     <view class="heading">风物<text class="marker">集章册</text></view>
     <button class="button mini-btn warm-btn" bindtap="onAskSeasonAgent">✨ 当季寻景</button>
   </view>
-  <view class="subtitle">粤海 12 处 · 丽湖 8 处深大特色地标，实拍打卡点亮复古邮政日戳。</view>
+  <view class="subtitle">逛逛粤海和丽湖，拍下校园风景，收集专属日戳。</view>
 
   <!-- 集章进度条 -->
   <view class="paper progress-card">

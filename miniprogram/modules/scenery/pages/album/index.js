@@ -95,7 +95,7 @@ Page({
     inSeasonOnly: false,
     mapUrl: '',
     mapLoadError: false,
-    totalCount: 20,
+    totalCount: 0,
     unlockedCount: 0,
     progressPercent: 0,
     spots: [],
