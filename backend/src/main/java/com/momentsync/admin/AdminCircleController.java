@@ -37,6 +37,11 @@ class AdminCircleController {
                 new PageRequest(page, pageSize)));
     }
 
+    @GetMapping("/{id}")
+    ApiResponse<AdminCircleRepository.Detail> detail(@PathVariable long id) {
+        return ApiResponse.success(circles.detail(RequestValues.positiveId(id)));
+    }
+
     @PatchMapping("/{id}/status")
     ApiResponse<AdminStatus> status(@PathVariable long id, @RequestBody JsonNode body) {
         String status = RequestValues.choice(RequestValues.text(body, "status", 20, true),

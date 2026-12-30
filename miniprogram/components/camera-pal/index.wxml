@@ -1,15 +1,136 @@
 <view wx:if="{{ready}}" class="pal {{compact?'compact':''}}" style="left:{{x}}px;top:{{y}}px">
   <view wx:if="{{line}}" class="line {{right?'right':''}} {{above?'above':'below'}}">{{line}}</view>
-  <view class="camera {{pose}}" catchtouchstart="begin" catchtouchmove="move" catchtouchend="end" catchtouchcancel="end" catchtap="chat" aria-role="button" aria-label="和小拾聊天，按住拖动">
-    <image class="main" src="/assets/camera-pal/{{pose}}.svg" mode="aspectFit"/>
-    <image class="alt" src="/assets/camera-pal/{{pose}}-alt.svg" mode="aspectFit"/>
+  <view class="camera {{miniSending?'read':pose}}" catchtouchstart="begin" catchtouchmove="move" catchtouchend="end" catchtouchcancel="end" catchtap="tapCamera" aria-role="button" aria-label="双击小拾打开迷你AI聊天框，按住拖动">
+    <view wx:if="{{growth.icon}}" class="reward">{{growth.icon}}</view>
+    <image class="main" src="/assets/camera-pal/{{miniSending?'read':pose}}.svg" mode="aspectFit"/>
+    <image class="alt" src="/assets/camera-pal/{{miniSending?'read':pose}}-alt.svg" mode="aspectFit"/>
   </view>
   <view class="tag" catchtap="options" aria-role="button" aria-label="小拾动作和设置">小拾 ···</view>
 </view>
+
+<!-- 双击小拾弹出的页面内迷你 AI 聊天框 -->
+<view wx:if="{{miniChat}}" class="mini-ai-mask" catchtap="closeMiniChat" catchtouchmove="noop">
+  <view class="mini-ai-card" catchtap="noop" aria-role="dialog" aria-label="小拾迷你AI聊天框">
+    <view class="mini-ai-head">
+      <view class="mini-ai-brand">
+        <image class="mini-ai-avatar" src="/assets/camera-pal/{{miniSending?'read':'wave'}}.svg" mode="aspectFit"/>
+        <view class="mini-ai-title-wrap">
+          <text class="mini-ai-title">小拾 · AI 助手</text>
+          <text class="mini-ai-state">{{miniSending?'正在翻阅记忆…':'记忆库已连线'}}</text>
+        </view>
+      </view>
+      <view class="mini-ai-tools">
+        <text wx:if="{{miniMessages.length>1}}" class="mini-tool-btn" catchtap="clearMiniChat">清空</text>
+        <text class="mini-tool-btn expand" catchtap="expandFullChat">展开 ↗</text>
+        <text class="mini-close-btn" catchtap="closeMiniChat" aria-label="关闭迷你聊天框">×</text>
+      </view>
+    </view>
+
+    <scroll-view class="mini-ai-log" scroll-y scroll-with-animation scroll-into-view="{{miniScrollInto}}">
+      <view
+        wx:for="{{miniMessages}}"
+        wx:key="id"
+        id="mini-{{item.id}}"
+        class="mini-msg-row {{item.role==='user'?'is-user':'is-ai'}}"
+      >
+        <view class="mini-bubble {{item.role==='user'?'user':'ai'}}">
+          <view class="mini-bubble-text">{{item.content}}</view>
+
+          <!-- 关联校园印记迷你卡片 -->
+          <view wx:if="{{item.posts && item.posts.length}}" class="mini-sub-list">
+            <view
+              wx:for="{{item.posts}}"
+              wx:for-item="post"
+              wx:key="id"
+              class="mini-res-card"
+              data-id="{{post.id}}"
+              catchtap="onMiniOpenPost"
+            >
+              <view class="mini-res-title">☼ {{post.title}}</view>
+              <view class="mini-res-meta">{{post.displayDate}}<text wx:if="{{post.campusLocation}}"> · 📍{{post.campusLocation}}</text></view>
+            </view>
+          </view>
+
+          <!-- 当季风物推荐迷你卡片 -->
+          <view wx:if="{{item.scenerySpots && item.scenerySpots.length}}" class="mini-sub-list">
+            <view
+              wx:for="{{item.scenerySpots}}"
+              wx:for-item="spot"
+              wx:key="id"
+              class="mini-res-card"
+              data-spotid="{{spot.id}}"
+              catchtap="onMiniOpenSpot"
+            >
+              <view class="mini-res-title">❀ {{spot.name}} · {{spot.campusName}}</view>
+              <view wx:if="{{spot.photoTip}}" class="mini-res-meta">{{spot.photoTip}}</view>
+            </view>
+          </view>
+
+          <!-- 同频同学推荐迷你卡片 -->
+          <view wx:if="{{item.similarUsers && item.similarUsers.length}}" class="mini-sub-list">
+            <view
+              wx:for="{{item.similarUsers}}"
+              wx:for-item="peer"
+              wx:key="userId"
+              class="mini-res-card peer"
+              data-userid="{{peer.userId}}"
+              catchtap="onMiniOpenUser"
+            >
+              <text class="mini-res-title">◎ {{peer.nickname}}</text>
+              <text wx:if="{{peer.similarityPercent>0}}" class="mini-sim-tag">{{peer.similarityPercent}}% 同频</text>
+            </view>
+          </view>
+
+          <!-- 故事集草稿提示卡 -->
+          <view wx:if="{{item.storyDraft}}" class="mini-res-card draft" catchtap="expandFullChat">
+            <view class="mini-res-title">▤ {{item.storyDraft.title}}</view>
+            <view class="mini-res-meta">已拟定 {{item.storyDraft.count}} 篇印记 · 点此展开确认创建 ↗</view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{miniSending}}" class="mini-thinking">小拾正在翻阅校园手账…</view>
+      <view wx:if="{{miniError}}" class="mini-error">{{miniError}}</view>
+    </scroll-view>
+
+    <scroll-view class="mini-ai-chips" scroll-x enable-flex>
+      <view class="mini-chips-inner">
+        <view
+          wx:for="{{miniQuickPrompts}}"
+          wx:key="label"
+          class="mini-chip"
+          data-prompt="{{item.prompt}}"
+          catchtap="onMiniPrompt"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <view class="mini-ai-compose">
+      <input
+        class="mini-ai-input"
+        value="{{miniInput}}"
+        maxlength="300"
+        confirm-type="send"
+        cursor-spacing="18"
+        placeholder="问问小拾校园记忆或当季风物…"
+        placeholder-style="color:#8f9384;font-size:24rpx;"
+        bindinput="onMiniInput"
+        bindconfirm="onMiniSend"
+      />
+      <view class="mini-ai-send {{(!miniInput || miniSending)?'disabled':''}}" catchtap="onMiniSend">发送</view>
+    </view>
+  </view>
+</view>
+
 <view wx:if="{{menu}}" class="veil" catchtap="options" catchtouchmove="noop">
   <view class="panel" catchtap="noop" aria-role="dialog">
     <view class="title">小拾的口袋<text catchtap="options" aria-label="关闭">×</text></view>
-    <view class="hint">点相机聊天，按住它可以挪位置</view>
+    <view class="hint">双击小拾打开迷你 AI 聊天框 · 按住可拖动位置</view>
+    <view wx:if="{{growth}}" class="hint">{{growth.icon}} {{growth.level}} · {{growth.xp}} 经验 {{growth.remaining?' · 距新装饰还差 '+growth.remaining:' · 已集齐'}}</view>
+    <view class="pocket-chat-row">
+      <view class="pocket-chat-btn primary" catchtap="openMiniChat">💬 迷你 AI 聊天框</view>
+      <view class="pocket-chat-btn" catchtap="chat">↗ 全屏拾光助手</view>
+    </view>
     <view class="actions"><view wx:for="{{actions}}" wx:key="*this" class="{{mode===item?'picked':''}}" data-mode="{{item}}" catchtap="pick">{{labels[index]}}</view></view>
     <view class="links"><view wx:for="{{links}}" wx:key="*this" data-index="{{index}}" catchtap="shortcut">{{item}} ›</view></view>
     <view class="bottom"><switch checked="{{dock}}" color="#70825c" bindchange="edge"/>拖动后贴边</view>

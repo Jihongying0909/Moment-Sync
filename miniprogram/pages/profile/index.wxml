@@ -4,6 +4,7 @@
   <view class="subtitle">从这里，翻回你在校园的每一天。</view>
 
   <view wx:if="{{authenticated}}" class="paper profile-card">
+    <view class="my-cover cover-{{theme}}"><text>拾光手账</text><text class="switch" bindtap="changeCover">换封面 · {{theme===1?'晚霞':theme===2?'湖畔':'林间'}}</text></view>
     <view class="profile-head" bindtap="goEditProfile">
       <cloud-image wx:if="{{user && user.avatarUrl}}" class="avatar" src="{{user.avatarUrl}}" mode="aspectFill" aria-label="用户头像" />
       <view wx:else class="avatar avatar-fallback">{{avatarInitial}}</view>

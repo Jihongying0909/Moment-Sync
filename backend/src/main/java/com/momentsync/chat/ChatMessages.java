@@ -41,10 +41,13 @@ public class ChatMessages {
     public ChatMessage send(long sender, long conversationId, SendChatMessage command) {
         if (command == null || command.messageType() == null) throw ApiException.invalid("缺少消息类型");
         var conversation = access.mutation(sender, conversationId, List.of());
-        access.requireWritableLocked(sender, conversation);
         String content = validateContent(sender, command);
-        var message = receipts.previous(sender, conversationId, command, content)
-                .orElseGet(() -> persist(sender, conversationId, command, content));
+        var previous = receipts.previous(sender, conversationId, command, content);
+        if (previous.isPresent()) {
+            return rendering.render(sender, List.of(previous.get())).get(0);
+        }
+        access.requireWritableLocked(sender, conversation);
+        var message = persist(sender, conversationId, command, content);
         return rendering.render(sender, List.of(message)).get(0);
     }
 
@@ -114,7 +117,7 @@ public class ChatMessages {
         var member = repository.membership(conversationId, recipient);
         if (conversation.isEmpty() || member.isEmpty()) return Optional.empty();
         try {
-            access.requireWritable(recipient, conversation.orElseThrow());
+            access.requireDeliverable(recipient, conversation.orElseThrow());
         } catch (ApiException denied) {
             if (denied.status() == 403) return Optional.empty();
             throw denied;

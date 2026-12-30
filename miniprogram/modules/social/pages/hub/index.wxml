@@ -1,7 +1,66 @@
 <view class="notebook">
-  <view class="eyebrow">拾光同频 / 校园广场</view>
-  <view class="heading">找到<text class="marker">同频</text>的人</view>
-  <view class="subtitle">加入兴趣圈子、发现校园搭子，和同频同学共享时光线。</view>
+  <view class="eyebrow">拾光同频 / 校园同频手账广场</view>
+  <view class="heading">找到<text class="marker">同频共学</text>的人</view>
+  <view class="subtitle">结伴阅读摘录、早八自习、夜跑约拍，把自律写成共同的图文手账。</view>
+
+  <view wx:if="{{authenticated && pulse}}" class="paper pulse-card">
+    <view class="pulse-head">
+      <view>
+        <view class="pulse-eyebrow">MY TODOS &amp; CAMPUS PULSE · 我的待办与全校共学</view>
+        <view class="pulse-title">打卡提醒与全校同频热度</view>
+      </view>
+      <button class="button primary compact" bindtap="onCreateBuddyDirect">＋ 发起打卡</button>
+    </view>
+
+    <view class="todo-box" wx:if="{{myTodos.length}}">
+      <view class="todo-box-head">
+        <text class="todo-box-title">📋 我的今日打卡待办</text>
+        <text class="todo-pill {{pulse.myPendingTodayCount > 0 ? 'pending' : 'done'}}">{{pulse.myPendingTodayCount > 0 ? ('⏰ 待打卡 ' + pulse.myPendingTodayCount + ' 项 · 已完成 ' + pulse.myCheckedTodayCount + '/' + pulse.myJoinedCount) : ('🎉 今日 ' + pulse.myJoinedCount + ' 项全部打卡')}}</text>
+      </view>
+      <view wx:for="{{visibleTodos}}" wx:key="id" class="todo-row {{item.checkedInToday ? 'is-done' : 'is-pending'}}" data-id="{{item.id}}" bindtap="onOpenSpotlight">
+        <image wx:if="{{item.coverUrl}}" class="todo-thumb" src="{{item.coverUrl}}" mode="aspectFill" lazy-load/>
+        <view class="todo-main">
+          <view class="todo-name">{{item.title}}</view>
+          <view class="todo-sub">{{item.checkedInToday ? '✓ 今日已打卡' : '⏰ 今日待打卡'}} · 每日 {{item.dailyMinutes}} 分{{item.myStreakDays > 0 ? ' · 🔥连续' + item.myStreakDays + '天' : ''}}</view>
+        </view>
+        <text class="todo-btn">{{item.checkedInToday ? '查看' : '去打卡 ›'}}</text>
+      </view>
+      <view wx:if="{{myTodos.length > 3}}" class="todo-more" bindtap="onToggleAllTodos">
+        {{showAllTodos ? '收起部分待办 ⌃' : ('展开全部 ' + myTodos.length + ' 项我的打卡 ⌄')}}
+      </view>
+    </view>
+
+    <view class="pulse-grid">
+      <view class="pulse-cell" bindtap="onJumpBuddies">
+        <text class="pulse-num">{{pulse.activeRooms || 0}}</text>
+        <text class="pulse-lbl">进行中共学局</text>
+      </view>
+      <view class="pulse-cell" bindtap="onJumpBuddies">
+        <text class="pulse-num">{{pulse.totalParticipants || 0}}</text>
+        <text class="pulse-lbl">结伴人次</text>
+      </view>
+      <view class="pulse-cell" bindtap="onJumpBuddies">
+        <text class="pulse-num">{{pulse.totalCheckins || 0}}</text>
+        <text class="pulse-lbl">图文打卡</text>
+      </view>
+      <view class="pulse-cell" bindtap="onJumpBuddies">
+        <text class="pulse-num">{{pulse.totalFocusMinutes || 0}}</text>
+        <text class="pulse-lbl">共创专注(分)</text>
+      </view>
+    </view>
+    <scroll-view wx:if="{{spotlights.length}}" scroll-x class="spotlight-scroll" enable-flex>
+      <view class="spotlight-track">
+        <view wx:for="{{spotlights}}" wx:key="id" class="spotlight-item" data-id="{{item.id}}" bindtap="onOpenSpotlight">
+          <image wx:if="{{item.coverUrl}}" class="spotlight-img" src="{{item.coverUrl}}" mode="aspectFill" lazy-load/>
+          <view class="spotlight-body">
+            <text class="scene-tag tone-{{item.sceneTone}}">{{item.categoryLabel}}</text>
+            <view class="spotlight-name">{{item.title}}</view>
+            <view class="spotlight-meta">🔥 {{item.checkinCount}} 次打卡 · {{item.memberCount}}/{{item.maxMembers}} 人</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
 
   <view class="segment-bar">
     <view
@@ -15,19 +74,33 @@
     </view>
   </view>
 
+  <scroll-view wx:if="{{authenticated && activeTab === 'buddies'}}" scroll-x class="scene-scroll" enable-flex>
+    <view class="scene-row">
+      <view
+        wx:for="{{scenes}}"
+        wx:key="key"
+        class="scene-chip {{sceneFilter === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onPickScene"
+      >
+        {{item.label}}
+      </view>
+    </view>
+  </scroll-view>
+
   <view wx:if="{{authenticated && (activeTab === 'circles' || activeTab === 'buddies')}}" class="hub-toolbar">
-    <view class="muted">{{activeTab === 'circles' ? '建立属于大家的兴趣角落' : '发起一次轻量校园同行'}}</view>
-    <button class="button primary compact" bindtap="onCreate">＋ {{activeTab === 'circles' ? '创建圈子' : '发布招募'}}</button>
+    <view class="muted">{{activeTab === 'circles' ? '发现图文并茂的同好角落' : '加入每日图文打卡 & 番茄专注契约'}}</view>
+    <button class="button primary compact" bindtap="onCreate">＋ {{activeTab === 'circles' ? '创建圈子' : '发起结伴打卡'}}</button>
   </view>
 
   <view wx:if="{{!authenticated}}" class="paper state">
-    <view class="state-title">登录后解锁同频广场</view>
-    <view class="muted">查看同频圈子、校园搭子与个性化同频推荐。</view>
+    <view class="state-title">登录后解锁同频手账广场</view>
+    <view class="muted">查看结伴阅读/自习打卡室、同频圈子与高匹配度同学推荐。</view>
     <button class="button primary state-btn" bindtap="onGoLogin">前往登录</button>
   </view>
 
   <block wx:else>
-    <view wx:if="{{loading}}" class="paper state">正在翻阅同频广场…</view>
+    <view wx:if="{{loading}}" class="paper state">正在翻阅同频广场手账…</view>
 
     <view wx:elif="{{error}}" class="paper state error">
       <view>{{error}}</view>
@@ -35,20 +108,136 @@
     </view>
 
     <view wx:elif="{{items.length === 0}}" class="paper state">
-      <view class="state-title">当前栏目还没有内容</view>
-      <view class="muted">等待圈子、搭子或同频推荐数据就绪，也可以问问拾光助手。</view>
+      <view class="state-title">当前分类还没有记录</view>
+      <view class="muted">可以发起第一个结伴打卡局，或让拾光助手帮你寻找同频伙伴。</view>
       <button class="button primary state-btn" bindtap="onOpenAgent">✨ 让拾光助手帮我找同频</button>
     </view>
 
     <view wx:else class="hub-list">
-      <view wx:for="{{items}}" wx:key="id" class="paper hub-card" data-id="{{item.id}}" bindtap="onOpenItem">
-        <view class="hub-card-head">
-          <text class="hub-card-title">{{item.title}}</text>
-          <text wx:if="{{item.badge}}" class="hub-badge">{{item.badge}}</text>
+      <block wx:for="{{items}}" wx:key="id">
+
+        <!-- 1. 结伴打卡图文卡片 -->
+        <view wx:if="{{activeTab === 'buddies'}}" class="paper rich-card" data-id="{{item.id}}" bindtap="onOpenItem">
+          <view class="rich-cover-box">
+            <image wx:if="{{item.coverUrl}}" class="rich-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load/>
+            <text class="cover-pill tone-{{item.sceneTone}}">{{item.categoryLabel}}</text>
+            <text class="cover-status {{item.checkedInToday ? 'done' : ''}}">{{item.checkedInToday ? '✓ 今日已打卡' : (item.todayCheckinCount > 0 ? '🔥 今日 ' + item.todayCheckinCount + ' 人打卡' : '同行 ' + item.memberCount + '/' + item.maxMembers + ' 人')}}</text>
+          </view>
+          <view class="rich-body">
+            <view class="rich-meta-line">
+              <text wx:if="{{item.campusLocation}}">📍 {{item.campusLocation}}</text>
+              <text>🎯 {{item.targetDays}} 天目标 · 每日 {{item.dailyMinutes}} 分钟</text>
+            </view>
+            <view class="hub-card-title">{{item.title}}</view>
+            <view wx:if="{{item.subtitle}}" class="muted rich-desc">{{item.subtitle}}</view>
+
+            <view class="progress-panel">
+              <view class="progress-labels">
+                <text>累计打卡 {{item.checkinCount}} 次 · 共专注 {{item.totalFocusMinutes}} 分钟</text>
+                <text>{{item.progressPercent}}%</text>
+              </view>
+              <view class="progress-track"><view class="progress-fill" style="width: {{item.progressPercent}}%;"></view></view>
+            </view>
+
+            <view wx:if="{{item.photos.length}}" class="photo-trio">
+              <image wx:for="{{item.photos}}" wx:for-item="ph" wx:key="*this" class="trio-img" src="{{ph}}" mode="aspectFill" lazy-load/>
+            </view>
+
+            <view class="rich-foot">
+              <view class="avatar-row">
+                <view wx:for="{{item.avatars}}" wx:for-item="av" wx:key="id" class="mini-av">
+                  <text>{{av.initial}}</text>
+                  <image wx:if="{{av.avatarUrl}}" class="mini-av-img" src="{{av.avatarUrl}}" mode="aspectFill"/>
+                  <text wx:if="{{av.checked}}" class="av-ok">✓</text>
+                </view>
+                <text class="av-caption">{{item.memberCount}}/{{item.maxMembers}} 人同行</text>
+              </view>
+              <text class="hub-card-link">{{item.joined ? '📸 去打卡 →' : '加入结伴 →'}}</text>
+            </view>
+          </view>
         </view>
-        <view wx:if="{{item.subtitle}}" class="muted hub-card-sub">{{item.subtitle}}</view>
-        <view class="hub-card-link">翻开看看 →</view>
-      </view>
+
+        <!-- 2. 兴趣圈子图文卡片 -->
+        <view wx:elif="{{activeTab === 'circles'}}" class="paper rich-card" data-id="{{item.id}}" bindtap="onOpenItem">
+          <view class="rich-cover-box">
+            <image wx:if="{{item.coverUrl}}" class="rich-cover" src="{{item.coverUrl}}" mode="aspectFill" lazy-load/>
+            <view wx:else class="rich-cover-fallback">{{item.initial}}</view>
+            <text class="cover-pill">{{item.categoryLabel}}</text>
+            <text class="cover-status {{item.joined ? 'done' : ''}}">{{item.joined ? '✓ 已加入' : item.badge}}</text>
+          </view>
+          <view class="rich-body">
+            <view class="hub-card-title">{{item.title}}</view>
+            <view wx:if="{{item.subtitle}}" class="muted rich-desc">{{item.subtitle}}</view>
+            <view wx:if="{{item.photos.length}}" class="photo-trio">
+              <image wx:for="{{item.photos}}" wx:for-item="ph" wx:key="*this" class="trio-img" src="{{ph}}" mode="aspectFill" lazy-load/>
+            </view>
+            <view class="rich-foot">
+              <view class="avatar-row">
+                <view wx:for="{{item.avatars}}" wx:for-item="av" wx:key="id" class="mini-av">
+                  <text>{{av.initial}}</text>
+                  <image wx:if="{{av.avatarUrl}}" class="mini-av-img" src="{{av.avatarUrl}}" mode="aspectFill"/>
+                </view>
+                <text class="av-caption">{{item.memberCount}} 位成员 · {{item.postCount}} 篇印记</text>
+              </view>
+              <text class="hub-card-link">翻开圈子 →</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 3. 校园话题三宫格图文卡片 -->
+        <view wx:elif="{{activeTab === 'topics'}}" class="paper hub-card topic-card" data-id="{{item.id}}" bindtap="onOpenItem">
+          <view class="hub-card-head">
+            <text class="topic-hash"># {{item.title}}</text>
+            <text class="hub-badge">🔥 {{item.postCount}} 篇 · {{item.participantCount}} 人</text>
+          </view>
+          <view wx:if="{{item.subtitle}}" class="muted rich-desc">{{item.subtitle}}</view>
+          <view wx:if="{{item.photos.length}}" class="photo-trio">
+            <image wx:for="{{item.photos}}" wx:for-item="ph" wx:key="*this" class="trio-img" src="{{ph}}" mode="aspectFill" lazy-load/>
+          </view>
+          <view class="rich-foot">
+            <view class="avatar-row">
+              <view wx:for="{{item.avatars}}" wx:for-item="av" wx:key="id" class="mini-av">
+                <text>{{av.initial}}</text>
+                <image wx:if="{{av.avatarUrl}}" class="mini-av-img" src="{{av.avatarUrl}}" mode="aspectFill"/>
+              </view>
+            </view>
+            <text class="hub-card-link">查看话题图文 →</text>
+          </view>
+        </view>
+
+        <!-- 4. 同频推荐同学富媒体名片 -->
+        <view wx:else class="paper hub-card peer-card" data-id="{{item.id}}" bindtap="onOpenItem">
+          <view class="peer-head">
+            <view class="peer-av">
+              <text>{{item.initial}}</text>
+              <image wx:if="{{item.avatarUrl}}" class="peer-av-img" src="{{item.avatarUrl}}" mode="aspectFill"/>
+            </view>
+            <view class="peer-info">
+              <view class="peer-name-line">
+                <text class="hub-card-title">{{item.title}}</text>
+                <text wx:if="{{item.friend}}" class="rel-pill">互为好友</text>
+                <text wx:elif="{{item.mutual}}" class="rel-pill">互相关注</text>
+              </view>
+              <view class="muted peer-bio">{{item.subtitle || '热爱记录深大四季光影与自习日常。'}}</view>
+            </view>
+            <view class="sim-ring">
+              <text class="sim-num">{{item.similarityPercent}}%</text>
+              <text class="sim-lbl">同频</text>
+            </view>
+          </view>
+          <view wx:if="{{item.commonChips.length}}" class="chip-wrap">
+            <text wx:for="{{item.commonChips}}" wx:for-item="ch" wx:key="*this" class="common-tag">{{ch}}</text>
+          </view>
+          <view wx:if="{{item.photos.length}}" class="photo-trio">
+            <image wx:for="{{item.photos}}" wx:for-item="ph" wx:key="*this" class="trio-img" src="{{ph}}" mode="aspectFill" lazy-load/>
+          </view>
+          <view class="rich-foot">
+            <text class="av-caption">点击查看 TA 的校园手账扉页与照片墙</text>
+            <text class="hub-card-link">查看扉页 →</text>
+          </view>
+        </view>
+
+      </block>
     </view>
   </block>
 </view>

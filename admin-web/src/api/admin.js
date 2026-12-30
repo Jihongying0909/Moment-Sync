@@ -10,6 +10,10 @@ export async function getUsers(params = {}) {
   return normalizePage(data, normalizeUser)
 }
 
+export async function getUserDetail(id) {
+  return request(`/admin/users/${encodeURIComponent(String(id))}`)
+}
+
 export async function getPosts(params = {}) {
   const data = await request('/admin/posts', { query: params })
   return normalizePage(data, normalizePost)
@@ -32,11 +36,16 @@ export const deletePost = (id) => request(`/admin/posts/${encodeURIComponent(Str
 export const getComments = (params = {}) => request('/admin/comments', { query: params })
 export const deleteComment = (id) => request(`/admin/comments/${encodeURIComponent(String(id))}`, { method: 'DELETE' })
 export const getCircles = (params = {}) => request('/admin/circles', { query: params })
+export const getCircleDetail = (id) => request(`/admin/circles/${encodeURIComponent(String(id))}`)
 export const updateCircleStatus = (id, status) => request(`/admin/circles/${encodeURIComponent(String(id))}/status`, { method: 'PATCH', body: { status } })
 export const getTopics = (params = {}) => request('/admin/topics', { query: params })
+export const getTopicDetail = (id) => request(`/admin/topics/${encodeURIComponent(String(id))}`)
 export const createTopic = (body) => request('/admin/topics', { method: 'POST', body })
 export const updateTopic = (id, body) => request(`/admin/topics/${encodeURIComponent(String(id))}`, { method: 'PUT', body })
 export const updateTopicStatus = (id, status) => request(`/admin/topics/${encodeURIComponent(String(id))}/status`, { method: 'PATCH', body: { status } })
+export const getAdminBuddies = (params = {}) => request('/admin/buddies', { query: params })
+export const getAdminBuddyDetail = (id) => request(`/admin/buddies/${encodeURIComponent(String(id))}`)
+export const updateAdminBuddyStatus = (id, status) => request(`/admin/buddies/${encodeURIComponent(String(id))}/status`, { method: 'PATCH', body: { status } })
 export const getReports = (params = {}) => request('/admin/reports', { query: params })
 export const resolveReport = (id, action, note = '') => request(`/admin/reports/${encodeURIComponent(String(id))}`, { method: 'PATCH', body: { action, note } })
 export const getReportAiSuggestion = (id) => request(`/admin/reports/${encodeURIComponent(String(id))}/ai-suggest`, { method: 'POST' })

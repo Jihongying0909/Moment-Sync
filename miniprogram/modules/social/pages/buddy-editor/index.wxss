@@ -1,8 +1,103 @@
 @import "../../style.wxss";
 
-/* 日期/时间选择框字体加大：局部覆盖全局 .field-input，不影响其他页面的输入框。 */
 picker .field-input {
   font-size: 30rpx;
   height: 96rpx;
   line-height: 96rpx;
+}
+.tpl-card {
+  padding: 24rpx;
+  margin-bottom: 22rpx;
+  background: #f6f4e7;
+}
+.tpl-caption {
+  font-size: 24rpx;
+  color: #5b634e;
+  margin-bottom: 14rpx;
+  font-weight: 600;
+}
+.tpl-wrap, .scene-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+.scene-wrap {
+  margin-bottom: 16rpx;
+}
+.tpl-pill, .scene-opt {
+  padding: 10rpx 20rpx;
+  border-radius: 999rpx;
+  border: 2rpx solid #adb59e;
+  background: #fffdf6;
+  font-size: 24rpx;
+  color: #4f5843;
+}
+.scene-opt.active {
+  background: #dce7cf;
+  border-color: #4d603e;
+  color: #24341a;
+  font-weight: 700;
+}
+.triple-row {
+  display: flex;
+  gap: 14rpx;
+}
+.triple-col {
+  flex: 1;
+  min-width: 0;
+}
+
+.group-opt-card {
+  margin: 18rpx 0 22rpx;
+  padding: 20rpx 22rpx;
+  border-radius: 18rpx;
+  border: 2rpx dashed #b8c2a8;
+  background: #faf9f0;
+}
+.group-opt-card.enabled {
+  background: #eef5e6;
+  border-style: solid;
+  border-color: #8da677;
+}
+.group-opt-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+}
+.group-opt-box {
+  width: 36rpx;
+  height: 36rpx;
+  border-radius: 10rpx;
+  border: 2rpx solid #7c8f69;
+  background: #fffdf6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #fffef9;
+  flex-shrink: 0;
+  margin-top: 4rpx;
+}
+.group-opt-box.checked {
+  background: #436246;
+  border-color: #436246;
+}
+.group-opt-copy {
+  flex: 1;
+  min-width: 0;
+}
+.group-opt-title {
+  font-size: 26rpx;
+  font-weight: 700;
+  color: #273820;
+}
+.group-opt-sub {
+  font-size: 22rpx;
+  color: #656e5b;
+  margin-top: 4rpx;
+}
+.group-name-input {
+  margin-top: 16rpx;
+  background: #fffef9;
 }

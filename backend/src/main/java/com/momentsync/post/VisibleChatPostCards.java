@@ -28,12 +28,17 @@ class VisibleChatPostCards implements ChatPostCards {
         Map<Long, PostCardPreview> cards = new HashMap<>();
         jdbc.query(
                 """
-                SELECT p.id, p.title, p.user_id, u.nickname, u.avatar_url,
+                SELECT p.id, p.title, p.content, p.campus_location, p.mood, p.visibility,
+                       p.user_id, u.nickname, u.avatar_url,
                        CASE WHEN p.visibility='PUBLIC' THEN (
                            SELECT m.media_url FROM post_media m
                            WHERE m.post_id=p.id AND m.media_type='IMAGE'
                            ORDER BY m.sort_order, m.id LIMIT 1
-                       ) END AS image_url
+                       ) END AS image_url,
+                       CASE WHEN p.visibility='PUBLIC' THEN (
+                           SELECT COUNT(*) FROM post_media m
+                           WHERE m.post_id=p.id AND m.media_type='IMAGE'
+                       ) ELSE 0 END AS media_count
                 FROM post p JOIN `user` u ON u.id=p.user_id
                 WHERE p.id IN (:ids) AND
                 """
@@ -45,6 +50,13 @@ class VisibleChatPostCards implements ChatPostCards {
                                     row.getString("user_id"),
                                     row.getString("nickname"),
                                     row.getString("avatar_url"));
+                    boolean isPublic = "PUBLIC".equals(row.getString("visibility"));
+                    String rawContent = isPublic ? row.getString("content") : null;
+                    String excerpt = null;
+                    if (rawContent != null && !rawContent.isBlank()) {
+                        String compact = rawContent.strip().replaceAll("\\s+", " ");
+                        excerpt = compact.length() > 64 ? compact.substring(0, 64) + "…" : compact;
+                    }
                     cards.put(
                             row.getLong("id"),
                             new PostCardPreview(
@@ -57,7 +69,11 @@ class VisibleChatPostCards implements ChatPostCards {
                                                     viewerId,
                                                     "P",
                                                     row.getLong("id")),
-                                    author));
+                                    author,
+                                    excerpt,
+                                    isPublic ? row.getString("campus_location") : null,
+                                    isPublic ? row.getString("mood") : null,
+                                    row.getInt("media_count")));
                 });
         return cards;
     }

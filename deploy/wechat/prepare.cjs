@@ -29,7 +29,7 @@ function prepareMiniapp(out, config) {
       if (name.startsWith('.') || ['tests','node_modules','project.private.config.json'].includes(name)) return false;
       const stat = fs.lstatSync(file);
       if (stat.isSymbolicLink()) throw Error('Unexpected symlink');
-      return stat.isDirectory() || /\.(?:js|json|wxml|wxss|wxs|png|jpe?g|gif|svg|webp)$/i.test(name);
+      return stat.isDirectory() || file === path.join(root, 'miniprogram/modules/memory/afternoon.mp3') || /\.(?:js|json|wxml|wxss|wxs|png|jpe?g|gif|svg|webp)$/i.test(name);
     }
   });
   for (const name of assets) {
@@ -48,6 +48,22 @@ function prepareMiniapp(out, config) {
       }
     }
   }
+  const socialDemoDir = path.join(__dirname, 'social-demo');
+  if (fs.existsSync(socialDemoDir)) {
+    for (const jpg of fs.readdirSync(socialDemoDir)) {
+      if (/^buddy-photo-[\w-]+\.jpg$/i.test(jpg)) {
+        copy(path.join(socialDemoDir, jpg), path.join(mini, 'modules/social/demo', jpg));
+      }
+    }
+  }
+  const postDemoDir = path.join(__dirname, 'post-demo');
+  if (fs.existsSync(postDemoDir)) {
+    for (const jpg of fs.readdirSync(postDemoDir)) {
+      if (/^szu-real-[\w-]+\.jpg$/i.test(jpg)) {
+        copy(path.join(postDemoDir, jpg), path.join(mini, 'modules/post/demo', jpg));
+      }
+    }
+  }
   const file = path.join(mini, 'project.config.json');
   const project = JSON.parse(fs.readFileSync(file, 'utf8'));
   project.appid = appid;
@@ -56,7 +72,10 @@ function prepareMiniapp(out, config) {
   project.packOptions.include = [
     {type:'folder',value:'assets/scenery'},
     {type:'folder',value:'modules/scenery/maps'},
-    {type:'folder',value:'modules/agent/demo'}
+    {type:'folder',value:'modules/agent/demo'},
+    {type:'folder',value:'modules/social/demo'},
+    {type:'folder',value:'modules/post/demo'},
+    {type:'file',value:'modules/memory/afternoon.mp3'}
   ];
   fs.writeFileSync(file, JSON.stringify(project, null, 2));
   fs.writeFileSync(path.join(mini, 'config/release.js'), 'module.exports = ' + JSON.stringify({env, service}) + ';\n');
@@ -87,7 +106,7 @@ function prepareService(out, config) {
     copy(path.join(root, 'uploads/scenery', name), path.join(service, 'uploads/scenery', name));
   }
   for (const f of fs.readdirSync(path.join(root, 'uploads/scenery'))) {
-    if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.(?:webp|jpe?g|png)$/i.test(f)) {
+    if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art|buddy-photo|szu-real)-[\w-]+\.(?:webp|jpe?g|png)$/i.test(f)) {
       copy(path.join(root, 'uploads/scenery', f), path.join(service, 'uploads/scenery', f));
     }
   }

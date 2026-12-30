@@ -4,11 +4,15 @@ import * as THREE from 'three'
 export function addCampusBuildings({scene,spots,mesh,material,resources}){
  const walls=material('#f8f3e5'),trim=material('#d5c8ad'),glass=material('#b3c9be'),roof=material('#b6bea2'),warm=material('#e5d5a8')
  const heights=new Map()
+ const timber=material('#ae7651'), porch=material('#789987')
  function block(g,w,h,d,x,y,z,m=walls){return mesh(new THREE.BoxGeometry(w,h,d),m,x,y,z,g)}
  function windows(g,w,h,d,cols=5,rows=3){for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){const x=-w*.38+col*w*.76/Math.max(cols-1,1),y=.19+row*(h-.3)/Math.max(rows,1);block(g,.065,.09,.012,x,y,d/2+.008,glass);block(g,.065,.09,.012,x,y,-d/2-.008,glass)}for(let row=0;row<rows;row++)for(let col=0;col<3;col++){const z=-d*.32+col*d*.32,y=.19+row*(h-.3)/Math.max(rows,1);block(g,.012,.09,.065,w/2+.008,y,z,glass);block(g,.012,.09,.065,-w/2-.008,y,z,glass)}}
  for(const s of spots){if(s.category!=='ARCHITECTURE'&&!/图书馆|演会|汇元|启明|四方|惟品|听山/.test(s.name))continue
   const g=new THREE.Group();g.name='landmark-'+s.code;g.position.set((Number(s.mapX)/100-.5)*9,.015,(Number(s.mapY)/100-.5)*12);scene.add(g)
   let height=.9
+  for(let step=0;step<3;step++)block(g,.54-step*.04,.035,.13,0,.02+step*.03,.78-step*.1,step===2?timber:trim)
+  block(g,.56,.038,.23,0,.32,.52,porch)
+  for(const x of [-.23,.23])block(g,.028,.24,.028,x,.195,.602,timber)
   // 浅色地台遮盖底图原建筑的一小片区域，避免画面出现双重轮廓。
   block(g,1.4,.045,1.05,0,.022,0,trim);block(g,1.32,.025,.97,0,.057,0,walls)
   if(/惟品/.test(s.name)){height=.85;block(g,.16,.7,.22,-.48,.4,0);block(g,.16,.7,.22,.48,.4,0);block(g,1.2,.18,.28,0,.82,0,trim);block(g,.55,.08,.3,0,.95,0,warm)}

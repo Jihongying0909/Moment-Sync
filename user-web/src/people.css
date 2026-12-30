@@ -19,9 +19,22 @@ button.person-link,.person-link[role=button]{display:inline-flex;gap:.55rem;alig
 .card button[aria-pressed="true"]{background:#f8e4dc;color:#934525;border-color:#c18c74}
 .person-link:focus-visible,.person-result:focus-visible{outline:2px solid #617750;outline-offset:3px}
 
-.web-inbox{padding:clamp(1rem,3vw,2rem)}
-.web-inbox .toolbar strong{margin-right:auto}
-.web-inbox article{display:flex;align-items:center;gap:1rem;padding:.7rem;border-top:1px dashed #d5d6c7;flex-wrap:wrap}
-.web-inbox article.unread{background:#f3f6e9;border-left:3px solid #78935e}
-.web-inbox .notification-body{display:grid;flex:1 1 18rem;text-align:left;gap:.35rem;border:none;background:none;box-shadow:none;overflow-wrap:anywhere}
-.notification-body small{color:#616d58}
+.shell .contact-book .web-inbox{padding:0;margin:0;background:transparent;border:none;border-radius:0;box-shadow:none}
+.inbox-filter-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.inbox-filter-tabs{margin:0;gap:8px}
+.inbox-head-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.contact-book .inbox-link-btn{border:0;background:none;color:#657759;font-size:12px;padding:6px}
+.contact-book .inbox-link-btn:hover:not(:disabled){background:#eff2e6;border-radius:8px}
+.inbox-section-bar{margin:14px 0 6px;font-size:14px}
+.inbox-section-bar strong:before{content:"";display:inline-block;width:4px;height:14px;margin-right:8px;background:#92a67c;vertical-align:-2px;border-radius:3px}
+.inbox-unread-inline{font-weight:400;font-size:12px;color:#526b3f}
+
+.shell .contact-book .web-inbox .notice-row{padding:16px 4px;margin:0;border-top:1px dashed #dddfd2;border-radius:0;background:transparent}
+.shell .contact-book .web-inbox .notice-row.unread{background:#f6f9ef}
+.notice-avatar-btn{padding:0;border:0;background:none;box-shadow:none;flex:none}
+.notice-system-face{font-size:20px;background:#e5ebd7;color:#536740}
+.notice-system-face.tone-capsule{background:#f4ead0;color:#7a5b28}
+.notice-system-face.tone-like{background:#f6e6df;color:#8e4c3a}
+.notice-main-btn{flex:1;min-width:0;padding:0;border:0;background:none;box-shadow:none;text-align:left;white-space:normal}
+.notice-heading{display:inline-flex;align-items:center;gap:7px}
+.notice-unread-dot{width:7px;height:7px;border-radius:50%;background:#608046;display:inline-block}

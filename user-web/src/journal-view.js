@@ -3,7 +3,7 @@ import {byDay,dayOf,monthGrid,localDay,awards} from './journal.js'
 import './memory-view.css'
 
 export const JournalView={
- props:['posts','mode','stats'],emits:['open','publish'],
+ props:['posts','mode','stats','initialYear'],emits:['open','publish'],
  setup(props){
    const today=localDay(new Date()),selected=ref(today)
    const days=computed(()=>byDay(props.posts))
@@ -21,7 +21,40 @@ export const JournalView={
        selected.value=[...days.value.keys()].sort().pop()
    },{immediate:true})
    const cover=date=>days.value.get(date)?.find(p=>p.imageUrl)?.imageUrl
-   const slides=computed(()=>props.posts.filter(p=>p.imageUrl).slice().reverse())
+   const year=ref(props.initialYear||''),broken=ref(new Set()),music=ref(false),soundError=ref(''),screen=ref(null),transition=ref('fade')
+   const years=computed(()=>[...new Set([props.initialYear,...props.posts.map(p=>dayOf(p).slice(0,4))].filter(Boolean))].sort().reverse())
+   const candidates=computed(()=>props.posts.filter(p=>p.imageUrl&&(!year.value||dayOf(p).startsWith(year.value))).sort((a,b)=>dayOf(a).localeCompare(dayOf(b))))
+   const slides=computed(()=>candidates.value.filter(p=>!broken.value.has(p.id)))
+   function failed(id){
+     if(String(slide.value?.id)!==id)return
+     broken.value.add(slide.value.id)
+     if(frame.value>=slides.value.length)frame.value=0
+     if(slides.value.length<2){playing.value=false;stopSound()}
+   }
+   let audio,localUrl
+   function stopSound(){audio?.pause();music.value=false}
+   async function toggleSound(file){
+     if(music.value&&!file){stopSound();return}
+     if(file){
+       stopSound()
+       if(localUrl)URL.revokeObjectURL(localUrl)
+       localUrl=URL.createObjectURL(file)
+       audio=null
+     }
+     const player=audio ||= new Audio(localUrl||'/afternoon.mp3')
+     player.loop=true;player.volume=.24
+     soundError.value=''
+     try {await player.play();music.value=!player.paused}
+     catch {if(audio===player)soundError.value='配乐未能播放，请选择本地音乐'}
+   }
+   function hidden(){if(document.hidden){playing.value=false;stopSound()}}
+   if(typeof document!=='undefined')document.addEventListener('visibilitychange',hidden)
+   async function fullscreen(){
+     try{
+       if(document.fullscreenElement)await document.exitFullscreen()
+       else await screen.value.requestFullscreen()
+     }catch{soundError.value='此浏览器暂不支持全屏'}
+   }
    const frame=ref(0),playing=ref(false),speed=ref(4500)
    const slide=computed(()=>slides.value[frame.value])
    let timer
@@ -32,26 +65,43 @@ export const JournalView={
      clearInterval(timer)
      if(playing.value)timer=setInterval(()=>{if(!document.hidden)advance(1)},speed.value)
    })
-   watch(()=>[props.mode,props.posts],()=>{frame.value=0;playing.value=false})
+   watch(playing,on=>{if(!on)stopSound()})
+   const positionKey=()=> 'reel:'+String(props.posts[0]?.author?.id||props.posts[0]?.authorId||'')+':'+year.value
+   watch([()=>props.mode,()=>props.posts,year],()=>{
+     playing.value=false;stopSound();broken.value.clear()
+     let id
+     try{id=sessionStorage.getItem(positionKey())}catch{}
+     frame.value=Math.max(0,slides.value.findIndex(p=>String(p.id)===id))
+   },{immediate:true})
+   watch(slide,p=>{if(p)try{sessionStorage.setItem(positionKey(),String(p.id))}catch{}})
+   onUnmounted(()=>{if(typeof document!=='undefined')document.removeEventListener('visibilitychange',hidden);stopSound();if(localUrl)URL.revokeObjectURL(localUrl)})
    onUnmounted(()=>clearInterval(timer))
-   return{cover,today,days,selected,month,grid,recorded,shift,badges,slides,slide,frame,playing,speed,advance,dayOf}
+   return{music,stopSound,toggleSound,soundError,year,years,broken,failed,screen,fullscreen,transition,cover,today,days,selected,month,grid,recorded,shift,badges,slides,slide,frame,playing,speed,advance,dayOf}
  },
  template:`<div class="paper field-log" v-if="stats">
  <div><small>小拾 · {{stats.experience}} 经验</small><strong>{{stats.level}}</strong></div>
  <div><small>写过 {{stats.days}} 天 · 最长 {{stats.longest}} 天</small><strong>连续记录 {{stats.streak}} 天</strong></div>
  <button :disabled="stats.done&&mode!=='calendar'" @click="stats.done?selected=stats.today:$emit('publish',stats.today)">{{stats.done?'今日已记录 ✓':'今日灵感 · '+stats.prompt}}</button>
  </div>
- <section v-if="mode==='film'" class="paper reel">
+ <section v-if="mode==='film'" class="paper reel" ref="screen" :class="['projection-'+transition]">
+ <div class="project-tools">
+ <select v-model="year" aria-label="年度回忆电影"><option value="">全部年份</option><option v-for="y in years" :key="y" :value="y">{{y}} 年回忆电影</option></select>
+ <select v-model="transition" aria-label="转场"><option value="fade">柔和淡入</option><option value="still">直接切换</option></select>
+ <button @click="fullscreen">切换全屏</button>
+ <button :aria-pressed="music" @click="toggleSound()" :disabled="!slide">{{music?'♫ 关闭配乐':'♪ 轻音乐'}}</button>
+ <label>本地配乐<input type="file" accept="audio/*" @change="$event.target.files[0]&&toggleSound($event.target.files[0])"></label></div>
+ <small v-if="soundError" role="status">{{soundError}}</small>
+ <button v-if="broken.size" @click="broken.clear()">已跳过 {{broken.size}} 张无法显示的照片 · 重试</button>
  <template v-if="slide">
 <div class="cinema-label"><strong>拾光放映室</strong><span>{{playing?'正在放映':'手动翻看'}}　{{frame+1}} / {{slides.length}}</span></div>
- <figure :key="slide.id" tabindex="0" role="button" aria-label="打开当前印记" @keydown.enter.prevent="$event.currentTarget.click()" @keydown.space.prevent="$event.currentTarget.click()"  @click="playing=false;$emit('open',slide)">
- <div class="cinema-screen"><img class="cinema-glow" :src="$mediaSrc(slide.imageUrl)" alt="" aria-hidden="true"><img class="cinema-photo" :src="$mediaSrc(slide.imageUrl)" :alt="slide.title"></div>
+ <figure :key="slide.id" tabindex="0" role="button" aria-label="打开当前印记" @keydown.enter.prevent="$event.currentTarget.click()" @keydown.space.prevent="$event.currentTarget.click()"  @click="playing=false;stopSound();$emit('open',slide)">
+ <div class="cinema-screen"><img class="cinema-glow" :src="$mediaSrc(slide.imageUrl)" alt="" aria-hidden="true"><img class="cinema-photo" @error="failed($event.target.dataset.post)" :data-post="slide.id" :src="$mediaSrc(slide.imageUrl)" :alt="slide.title"></div>
  <figcaption><small>{{dayOf(slide)}}　{{slide.campusLocation}}</small><h2>{{slide.title}}</h2></figcaption></figure>
  <input class="film-position" aria-label="选择放映画面" type="range" min="0" :max="slides.length-1" :disabled="slides.length<2" v-model.number="frame">
  <div class="reel-bar">
  <button :disabled="slides.length<2" @click="advance(-1)">上一张</button><button class="primary" @click="playing=!playing" :disabled="slides.length<2">{{playing?'暂停':'播放'}}</button>
  <button :disabled="slides.length<2" @click="advance(1)">下一张</button><select aria-label="放映速度" v-model.number="speed"><option value="3000">3 秒</option><option value="4500">4.5 秒</option><option value="7000">7 秒</option></select></div>
- </template><p v-else>发布带照片的印记后，就可以在这里放映了。</p></section>
+ </template><p v-else-if="!broken.size">发布带照片的印记后，就可以在这里放映了。</p></section>
  <section class="paper diary" v-else-if="mode==='calendar'">
  <div><div class="diary-head"><div><small>拾光日历 · 本月记录 {{recorded.length}} 天</small><h2>{{month.slice(0,4)}} 年 {{Number(month.slice(5))}} 月</h2></div>
  <div><button aria-label="上个月" @click="shift(-1)">‹</button><button @click="selected=today">今天</button><button aria-label="下个月" @click="shift(1)">›</button></div></div>
@@ -82,7 +132,15 @@ export const StoryBook={
      if(direction.value)index.value+=direction.value
      direction.value=0
    }
-   watch(()=>props.posts,()=>{clearTimeout(timer);direction.value=0;index.value=0})
+   function resume(){
+     clearTimeout(timer);direction.value=0
+     let saved
+     try{saved=localStorage.getItem('bookmark:'+props.story.id)}catch{}
+     index.value=Math.max(0,props.posts.findIndex(p=>String(p.id)===saved))
+   }
+   watch([()=>props.story.id,()=>props.posts],resume,{immediate:true})
+   watch(current,p=>{if(p)try{localStorage.setItem('bookmark:'+props.story.id,String(p.id))}catch{}})
+
    onUnmounted(()=>clearTimeout(timer))
    function turn(delta){
      if(direction.value || !props.posts[index.value+delta])return
@@ -96,6 +154,7 @@ export const StoryBook={
    return {index,current,turn,dayOf,leaves,direction,settled}
  },
  template:`<section class="folio" v-if="current" tabindex="0" aria-label="电子回忆录" @keydown.left.prevent="turn(-1)" @keydown.right.prevent="turn(1)">
+ <div class="book-ribbon"><span>{{story.title}}</span><progress :value="index+1" :max="posts.length" aria-label="阅读进度"></progress></div>
  <div class="spread" :class="{forward:direction===1,backward:direction===-1}" @animationend="settled">
  <template v-for="(current,n) in leaves" :key="current.id">
  <div class="photo-leaf" :class="{incoming:n}" :aria-hidden="!!n"><img v-if="current.imageUrl||story.coverUrl" :src="$mediaSrc(current.imageUrl||story.coverUrl)" :alt="current.title"><strong v-else class="book-number">第 {{index+1}} 页</strong><small v-if="current.campusLocation">{{current.campusLocation}}</small></div>

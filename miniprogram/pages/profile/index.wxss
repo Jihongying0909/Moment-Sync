@@ -212,3 +212,8 @@
 .settings-group button:nth-child(4)::before{background:#81acb5}
 .notebook .logout-note{margin:40rpx auto 80rpx;width:60%;background:transparent;color:#924a36;font-size:26rpx;border:none}
 .logout-note::after{border:0}
+
+.my-cover{display:flex;justify-content:space-between;align-items:center;padding:18rpx 22rpx;border-radius:20rpx;margin-bottom:24rpx;background:linear-gradient(125deg,#e0ebcd,#c5d5ac);font-size:24rpx;letter-spacing:2rpx;color:#354933}
+.my-cover.cover-1{background:radial-gradient(circle at 56% 55%,#fff5c9 0 22rpx,transparent 24rpx),linear-gradient(156deg,#f8e8c8,#f1c9b4 62%,#c4a9ac)}
+.my-cover.cover-2{background:radial-gradient(ellipse at 52% 75%,#b6cda3 0 9%,transparent 10%),linear-gradient(120deg,#e9efe1,#acd4d3)}
+.my-cover .switch{border-radius:30rpx;padding:12rpx 20rpx;background:#fffcf1ca;letter-spacing:0}

@@ -306,9 +306,12 @@ CREATE TABLE IF NOT EXISTS buddy_post (
   category VARCHAR(30) NOT NULL,
   title VARCHAR(100) NOT NULL,
   description VARCHAR(500) NOT NULL,
+  cover_url VARCHAR(500) DEFAULT NULL,
   campus_location VARCHAR(100) DEFAULT NULL,
   event_time DATETIME DEFAULT NULL,
   max_members INT NOT NULL DEFAULT 2,
+  target_days INT NOT NULL DEFAULT 7,
+  daily_minutes INT NOT NULL DEFAULT 45,
   conversation_id BIGINT DEFAULT NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -328,6 +331,22 @@ CREATE TABLE IF NOT EXISTS buddy_signup (
   UNIQUE KEY uk_buddy_user (buddy_id, user_id),
   CONSTRAINT fk_bs_buddy FOREIGN KEY (buddy_id) REFERENCES buddy_post(id),
   CONSTRAINT fk_bs_user FOREIGN KEY (user_id) REFERENCES `user`(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS buddy_checkin (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  buddy_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  checkin_date DATE NOT NULL,
+  content VARCHAR(300) NOT NULL,
+  image_url VARCHAR(500) DEFAULT NULL,
+  focus_minutes INT NOT NULL DEFAULT 25,
+  post_id BIGINT DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_bchk_buddy FOREIGN KEY (buddy_id) REFERENCES buddy_post(id) ON DELETE CASCADE,
+  CONSTRAINT fk_bchk_user FOREIGN KEY (user_id) REFERENCES `user`(id) ON DELETE CASCADE,
+  INDEX idx_bchk_buddy_date (buddy_id, checkin_date, id),
+  INDEX idx_bchk_user_date (user_id, checkin_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS notification (

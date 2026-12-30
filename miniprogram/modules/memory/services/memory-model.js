@@ -82,7 +82,7 @@ function extractFirstImageUrl(raw) {
     : (Array.isArray(raw.postMedia) ? raw.postMedia : (Array.isArray(raw.media) ? raw.media : []));
   if (!media.length) return '';
   const sorted = media.slice().sort((a, b) => Number(a.sortOrder ?? a.sort_order ?? 0) - Number(b.sortOrder ?? b.sort_order ?? 0));
-  const img = sorted.find((m) => String(m.type ?? m.mediaType ?? m.media_type ?? 'IMAGE').toUpperCase() !== 'VIDEO') || sorted[0];
+  const img = sorted.find((m) => String(m.type ?? m.mediaType ?? m.media_type ?? 'IMAGE').toUpperCase() !== 'VIDEO');
   return cleanText(img && (img.mediaUrl ?? img.media_url ?? img.coverUrl ?? img.url));
 }
 
@@ -128,6 +128,7 @@ function normalizePostPreview(raw) {
     title,
     content,
     excerpt,
+    scenerySpotId: parseId(raw.scenerySpotId ?? raw.scenery_spot_id),
     imageUrl: extractFirstImageUrl(raw),
     mood: cleanText(raw.mood),
     campusLocation: cleanText(raw.campusLocation ?? raw.campus_location),

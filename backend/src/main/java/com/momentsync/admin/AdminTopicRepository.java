@@ -30,9 +30,38 @@ class AdminTopicRepository {
     PageResult<Row> list(String keyword, String status, PageRequest page) {
         return new AdminPage("FROM tag t WHERE 1=1")
                 .filter("status", status, "t.status=:status")
-                .filter("keyword", keyword.isEmpty() ? null : RequestValues.contains(keyword), "t.name LIKE :keyword ESCAPE '!'")
+                .filter("keyword", keyword.isEmpty() ? null : RequestValues.contains(keyword),
+                        "(t.name LIKE :keyword ESCAPE '!' OR t.description LIKE :keyword ESCAPE '!')")
                 .bind("now", PostVisibility.now())
                 .read(jdbc, SUMMARY, "t.created_at DESC,t.id DESC", page, AdminTopicRepository::row);
+    }
+
+    Detail detail(long id) {
+        Row base = jdbc.sql("SELECT " + SUMMARY + " FROM tag t WHERE t.id=:id")
+                .param("now", PostVisibility.now())
+                .param("id", id)
+                .query(AdminTopicRepository::row)
+                .optional()
+                .orElseThrow(() -> new com.momentsync.web.ApiException(404, 40401, "话题不存在"));
+
+        java.util.List<PostItem> posts = jdbc.sql("""
+                        SELECT p.id, p.title, p.visibility, p.status, p.user_id, u.nickname, p.created_at,
+                               (SELECT pm.media_url FROM post_media pm WHERE pm.post_id = p.id AND pm.media_type = 'IMAGE'
+                                ORDER BY pm.sort_order, pm.id LIMIT 1) AS image_url
+                        FROM post_tag pt
+                        JOIN post p ON p.id = pt.post_id
+                        JOIN `user` u ON u.id = p.user_id
+                        WHERE pt.tag_id = :id AND p.status IN ('PUBLISHED', 'OFFLINE')
+                        ORDER BY p.created_at DESC, p.id DESC
+                        LIMIT 20
+                        """)
+                .param("id", id)
+                .query((rs, row) -> new PostItem(rs.getString("id"), rs.getString("title"), rs.getString("visibility"),
+                        rs.getString("status"), rs.getString("user_id"), rs.getString("nickname"),
+                        rs.getString("image_url"), AdminPage.dateTime(rs, "created_at")))
+                .list();
+
+        return new Detail(base, posts);
     }
 
     long insert(AdminTopicInput input) {
@@ -69,4 +98,7 @@ class AdminTopicRepository {
 
     record State(String name, String description, String status) {}
     record Row(String id, String name, String description, String status, long postCount, long participantCount) {}
+    record PostItem(String id, String title, String visibility, String status, String authorId,
+                    String authorNickname, String imageUrl, String createdAt) {}
+    record Detail(Row topic, java.util.List<PostItem> posts) {}
 }

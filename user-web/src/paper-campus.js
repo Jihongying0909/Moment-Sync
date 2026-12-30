@@ -17,6 +17,9 @@ export function createPaperCampus(host,{campus,spots,landmarks=spots,onProject,o
  const cream=material('#fffaf0'),edge=material('#d1c5a7'),bark=material('#9d8767')
  function mesh(geometry,mat,x,y,z,parent=scene){resources.push(geometry);const m=new THREE.Mesh(geometry,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
  mesh(new THREE.BoxGeometry(9.3,.24,12.3),edge,0,-.24,0);mesh(new THREE.BoxGeometry(9.15,.10,12.15),cream,0,-.07,0)
+ // Alternating layers leave a visible cut edge around the foam board.
+ mesh(new THREE.BoxGeometry(9.44,.06,12.44),cream,0,-.39,0)
+ mesh(new THREE.BoxGeometry(9.52,.06,12.52),material('#9baa8c'),0,-.45,0)
  const floor=mesh(new THREE.PlaneGeometry(200,200),material('#f0eddf'),0,-.5,0);floor.rotation.x=-Math.PI/2;floor.castShadow=false
  const landscape=addCampusLandscape({scene,campus,spots:landmarks,mesh,material,resources})
  const landmarkHeights=addCampusBuildings({scene,spots:landmarks,mesh,material,resources})
@@ -28,6 +31,7 @@ export function createPaperCampus(host,{campus,spots,landmarks=spots,onProject,o
  scene.onBeforeRender=()=>{if(!reducedMotion)landscape.update(performance.now())}
  frame=requestAnimationFrame(animate);const interrupt=()=>{focus=null};controls.addEventListener('start',interrupt)
  return {light(night){
+   floor.material.color.set(night?'#32405b':'#f0eddf')
    scene.background.set(night?'#26334d':'#f0eddf')
    ambient.color.set(night?'#96baff':'#fff9e5')
    ambient.intensity=night?1.2:1.8

@@ -15,6 +15,7 @@
     </view>
   </view>
 
+  <button class="button" wx:if="{{report && !loading && !error}}" bindtap="openFilm">▷ 放映 {{year}} 年的照片</button>
   <view wx:if="{{loading}}" class="paper state">正在装订 {{year}} 年度拾光报告…</view>
 
   <view wx:elif="{{error}}" class="paper state error">

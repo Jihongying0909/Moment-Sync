@@ -119,7 +119,7 @@ DROP PROCEDURE IF EXISTS upgrade_week3_scenery_schema;
 -- 说明：现有 schema.sql 中 chat_message.message_type 已为 VARCHAR(20)，无需改表即可直接存入 'POSTCARD'。
 
 -- ----------------------------------------------------------------------------
--- 6. 初始化 20 处深大风物点位种子数据（粤海 12 处 + 丽湖 8 处）
+-- 6. 初始化 32 处深大风物点位种子数据（粤海 18 处 + 丽湖 14 处）
 -- ----------------------------------------------------------------------------
 INSERT INTO scenery_spot (
     code, name, campus, location_hint, category, bloom_months_json,

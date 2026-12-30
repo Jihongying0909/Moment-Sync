@@ -33,13 +33,17 @@ Page({
     const step=Number(e.currentTarget.dataset.step);
     const next=this.data.leaf+step;
     if(this.data.turning||!this.data.story.posts[next])return;
-    this.setData({leaf:next,reverse:step<0,turning:true});
+    this.bookmark(next);this.setData({leaf:next,reverse:step<0,turning:true});
     clearTimeout(this.flipTimer);
     this.flipTimer=setTimeout(()=>this.finishFlip(),1180);
   },
+  bookmark(leaf){
+    const post=this.data.story.posts[leaf]
+    if(post)try{wx.setStorageSync('bookmark:'+this.data.storyId,String(post.id))}catch(e){}
+  },
   finishFlip(){clearTimeout(this.flipTimer);this.setData({turning:false});},
   swipe(e){
-    const leaf=e.detail.current;
+    const leaf=e.detail.current;this.bookmark(leaf);
     if(leaf!==this.data.leaf)this.setData({leaf,reverse:leaf<this.data.leaf});
   },
   onUnload(){clearTimeout(this.flipTimer);},
@@ -68,7 +72,10 @@ Page({
     this.setData({ loading: true, error: '' });
     return memoryApi.getStory(this.data.storyId)
       .then((story) => {
-        this.setData({ story, leaf:0, reading:false, turning:false });
+        let saved
+        try{saved=wx.getStorageSync('bookmark:'+this.data.storyId)}catch(e){}
+        const leaf=Math.max(0,(story.posts||[]).findIndex(p=>String(p.id)===saved))
+        this.setData({ story, leaf, reading:false, turning:false });
       })
       .catch((err) => {
         this.setData({ error: (err && err.message) || '加载故事集详情失败' });

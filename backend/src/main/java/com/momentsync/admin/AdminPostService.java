@@ -23,7 +23,16 @@ class AdminPostService {
 
     AdminRepository.PostDetail detail(long id) {
         var post = admin.post(id);
-        return post.withImageUrl(preview.forAdminDetail(post.imageUrl()));
+        String resolvedCover = preview.forAdminDetail(post.imageUrl());
+        var resolvedImages = post.imageUrls() == null ? java.util.List.<String>of()
+                : post.imageUrls().stream().map(preview::forAdminDetail).toList();
+        var resolvedMedia = post.media() == null ? java.util.List.<AdminRepository.MediaItem>of()
+                : post.media().stream()
+                        .map(m -> new AdminRepository.MediaItem(
+                                m.mediaType(),
+                                "IMAGE".equalsIgnoreCase(m.mediaType()) ? preview.forAdminDetail(m.url()) : m.url()))
+                        .toList();
+        return post.withResolvedMedia(resolvedCover, resolvedImages, resolvedMedia);
     }
 
     @Transactional

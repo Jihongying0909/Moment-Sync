@@ -295,18 +295,22 @@ class ChatWebSocketIntegrationTest extends ChatSocketIntegrationFixture {
     }
 
     @Test
-    void queuedDirectMessageIsSuppressedAfterUnfriendWhileHttpHistoryRemainsReadable() throws Exception {
+    void nonFriendDirectAllowsOneReplyEachOverWebSocketThenBlocksSecondMessage() throws Exception {
         long conversation = direct();
-        try (Client removed = auth(3002)) {
+        try (Client sender = auth(3001); Client removed = auth(3002)) {
+            sender.await("NOTIFICATION_UNREAD_COUNT");
             removed.await("NOTIFICATION_UNREAD_COUNT");
             drainWorkers();
-            withBlockedPushes(() -> {
-                messages.send(3001, conversation, new SendChatMessage("TEXT", "queued-before-unfriend", null));
-                social.unfriend(3001, 3002);
-            });
-            drainWorkers();
-            removed.assertAbsent("MESSAGE");
-            removed.send(send(conversation, "blocked", "unfriend"));
+            social.unfriend(3001, 3002);
+            sender.send(send(conversation, "stranger-hello", "greet-1"));
+            assertThat(sender.await("ACK").at("/data/content").asText()).isEqualTo("stranger-hello");
+            assertThat(removed.await("MESSAGE").at("/data/content").asText()).isEqualTo("stranger-hello");
+            sender.send(send(conversation, "stranger-second-blocked", "greet-2"));
+            assertThat(sender.await("ERROR").path("code").asInt()).isEqualTo(40301);
+
+            removed.send(send(conversation, "stranger-reply-once", "reply-1"));
+            assertThat(removed.await("ACK").at("/data/content").asText()).isEqualTo("stranger-reply-once");
+            removed.send(send(conversation, "stranger-reply-second-blocked", "reply-2"));
             assertThat(removed.await("ERROR").path("code").asInt()).isEqualTo(40301);
             assertThat(request("GET", "/api/chats/conversations/" + conversation + "/messages", 3002, null).statusCode()).isEqualTo(200);
         }

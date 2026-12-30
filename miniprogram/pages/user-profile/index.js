@@ -119,7 +119,7 @@ Page({
   },
 
   openTimeline() {
-    return getServices().router.openDualTimeline(this.data.userId);
+    return getServices().router.openDualTimeline(this.data.userId, !!this.data.profile.friend);
   },
 
   async startChat() {

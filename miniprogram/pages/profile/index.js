@@ -7,7 +7,7 @@ Page({
   },
   data: {
     authenticated: false,
-    user: null,
+    user: null,theme:0,
     avatarInitial: '光',
     loading: false,
     error: '',
@@ -80,6 +80,7 @@ Page({
     const name = (user && user.nickname) || '校园同学';
     this.setData({
       authenticated,
+      theme:authenticated&&user?this.savedCover(user):0,
       user: authenticated ? user : null,
       avatarInitial: name.slice(0, 1)
     });
@@ -110,6 +111,14 @@ Page({
     return this.ensureAuthedNavigate('/modules/scenery/pages/album/index?tab=postcards', (router) =>
       router.openSceneryAlbum({ tab: 'postcards' })
     );
+  },
+  changeCover(){
+    const theme=(this.data.theme+1)%3
+    this.setData({theme})
+    try{wx.setStorageSync('cover:'+this.data.user.id,theme)}catch(e){}
+  },
+  savedCover(user){
+    try{return Number(wx.getStorageSync('cover:'+user.id))||0}catch(e){return 0}
   },
   onOpenMemoryView(event) {
     const view = event.currentTarget.dataset.view;

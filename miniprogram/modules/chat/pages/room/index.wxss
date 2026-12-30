@@ -21,12 +21,20 @@
 .message-row.self .bubble { background: #dce7cf; }
 .text { font-size: 30rpx; color: #302d28; white-space: pre-wrap; word-break: break-all; overflow-wrap: anywhere; }
 .img { max-width: 100%; border-radius: 8rpx; display: block; }
-.post-card { display: flex; flex-direction: column; border: 2rpx solid #4d5146; border-radius: 12rpx; overflow: hidden; background: #fffdf6; max-width: 100%; }
+.post-card { display: flex; flex-direction: column; width: 430rpx; border: 2rpx solid #cfd8c2; border-radius: 20rpx; overflow: hidden; background: #fffef9; max-width: 100%; box-shadow: 0 8rpx 22rpx rgba(52, 64, 41, 0.1); }
 .post-card.unavailable { opacity: 0.7; }
-.post-card-img { width: 320rpx; height: 200rpx; max-width: 100%; background: #f3eee1; }
-.post-card-body { padding: 14rpx 16rpx; display: flex; flex-direction: column; min-width: 0; }
-.post-card-label { font-size: 20rpx; color: #8c3b28; letter-spacing: 2rpx; }
-.post-card-title { font-size: 26rpx; font-weight: 600; color: #302d28; margin-top: 6rpx; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-card-cover { position: relative; width: 100%; height: 290rpx; background: #ebe7d8; }
+.post-card-img { width: 100%; height: 100%; display: block; background: #f3eee1; }
+.post-card-count { position: absolute; top: 12rpx; right: 12rpx; padding: 4rpx 14rpx; border-radius: 999rpx; background: rgba(30, 36, 27, 0.72); color: #fffef8; font-size: 20rpx; font-weight: 600; }
+.post-card-loc { position: absolute; left: 12rpx; bottom: 12rpx; max-width: 82%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4rpx 14rpx; border-radius: 999rpx; background: rgba(255, 253, 246, 0.9); color: #354a2d; font-size: 20rpx; font-weight: 600; }
+.post-card-body { padding: 16rpx 18rpx 14rpx; display: flex; flex-direction: column; gap: 8rpx; min-width: 0; }
+.post-card-title { font-size: 27rpx; font-weight: 700; color: #263020; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.post-card-excerpt { font-size: 23rpx; color: #676f5d; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.post-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10rpx; padding-top: 10rpx; margin-top: 4rpx; border-top: 1rpx dashed #e2e5d7; }
+.post-card-author { display: flex; align-items: center; gap: 8rpx; min-width: 0; }
+.post-card-avatar { width: 34rpx; height: 34rpx; border-radius: 50%; background: #dce6cf; flex-shrink: 0; }
+.post-card-author-name { font-size: 22rpx; color: #5e6654; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-card-label { font-size: 20rpx; font-weight: 600; color: #436141; background: #eaf1e2; padding: 3rpx 12rpx; border-radius: 999rpx; flex-shrink: 0; }
 .postcard-bubble { width: 420rpx; max-width: 100%; box-sizing: border-box; padding: 16rpx; border: 2rpx solid #4d5146; border-radius: 12rpx; background: #fffdf6; box-shadow: 4rpx 5rpx 0 #d8decf; }
 .postcard-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .postcard-stamp { font-size: 22rpx; font-weight: 700; color: #8c3b28; border: 2rpx solid #8c3b28; border-radius: 20rpx; padding: 2rpx 14rpx; }

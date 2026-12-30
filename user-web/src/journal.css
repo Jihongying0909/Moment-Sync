@@ -10,7 +10,7 @@
 .shell .journal>header .primary,.shell .feed-filters button.primary,.shell .people-search .primary{background:var(--leaf);color:#fffef8;border:1px solid var(--leaf);box-shadow:none;border-radius:12px;padding:11px 18px}
 .shell .profile-cover{height:132px;color:var(--ink);background-size:min(50%,400px) auto,cover;flex-direction:column;justify-content:flex-start;gap:8px}
 .shell .profile-cover>*{max-width:48%}
-.shell .profile-dashboard,.shell .feed-filters,.shell .people-search,.shell .web-inbox,.journal .card{border:1px solid var(--edge);background-color:var(--paper);border-radius:19px;box-shadow:0 5px 18px rgba(59,69,38,.035)}
+.shell .profile-dashboard,.shell .feed-filters,.shell .people-search,.journal .card{border:1px solid var(--edge);background-color:var(--paper);border-radius:19px;box-shadow:0 5px 18px rgba(59,69,38,.035)}
 .shell .feed-filters{margin-bottom:22px;padding:18px 22px}
 .shell .feed-filters .tabs{gap:5px;margin:0 0 14px;flex-wrap:wrap}
 .shell .feed-filters .tabs button{box-shadow:none;color:#586953;background:none;border:0;border-radius:9px;padding:9px 14px}

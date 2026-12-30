@@ -24,7 +24,8 @@ class CirclePosts {
         long total = query("SELECT COUNT(*) FROM post p" + READABLE_IN_CIRCLE, circleId, viewer, now)
                 .query(Long.class).single();
         var items = query("""
-                SELECT p.id,p.title,p.content,p.created_at,p.circle_pinned,author.id AS author_id,author.nickname,author.avatar_url
+                SELECT p.id,p.title,p.content,p.created_at,p.circle_pinned,author.id AS author_id,author.nickname,author.avatar_url,
+                       (SELECT pm.media_url FROM post_media pm WHERE pm.post_id=p.id AND pm.media_type='IMAGE' ORDER BY pm.sort_order,pm.id LIMIT 1) AS cover_url
                 FROM post p JOIN `user` author ON author.id=p.user_id
                 """ + READABLE_IN_CIRCLE + """
                 ORDER BY p.circle_pinned DESC,p.created_at DESC,p.id DESC LIMIT :limit OFFSET :offset
@@ -32,7 +33,7 @@ class CirclePosts {
                 .param("limit", page.pageSize()).param("offset", page.offset())
                 .query((rs, row) -> new CircleResponse.Post(rs.getString("id"), rs.getString("title"),
                         rs.getString("content"), CommunityPostRow.author(rs), CommunityPostRow.createdAt(rs),
-                        rs.getBoolean("circle_pinned"))).list();
+                        rs.getBoolean("circle_pinned"), rs.getString("cover_url"))).list();
         return new PageResult<>(items, total, page.page(), page.pageSize());
     }
 

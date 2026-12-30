@@ -118,3 +118,4 @@
 @keyframes leaf-load{to{opacity:.46}}
 
 .quiet-resonance,.quiet-resonance .link-button{font-size:24rpx;line-height:1.7;text-align:left;color:#617153;margin:12rpx 0 18rpx;padding:0 6rpx}
+.home-top{position:fixed;bottom:calc(36rpx + env(safe-area-inset-bottom));left:24rpx;z-index:3;padding:0 24rpx;font-size:24rpx;border-radius:40rpx;color:#fffdf1;background:#405e48;line-height:74rpx}

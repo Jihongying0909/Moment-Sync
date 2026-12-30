@@ -26,6 +26,10 @@ Page({
     this.setData({ loading: true, error: '' });
     return memoryApi.listCapsules()
       .then((res) => {
+        if(res.unlockedCount&&this.selectComponent){
+          const pal=this.selectComponent('#xiaoshi')
+          if(pal&&pal.remind)pal.remind('有已开启的时光胶囊，可以拆信啦。')
+        }
         this.setData({
           lockedList: res.lockedList,
           unlockedList: res.unlockedList,

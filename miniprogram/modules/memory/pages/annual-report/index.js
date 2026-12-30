@@ -1,6 +1,9 @@
 const memoryApi = require('../../services/client');
 
 Page({
+  openFilm(){
+    return require('../../../../app').getServices().router.openTimeline({view:'film',year:this.data.year})
+  },
   data: {
     year: String(new Date().getFullYear()),
     years: [],

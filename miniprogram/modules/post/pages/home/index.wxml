@@ -60,3 +60,4 @@
 </view>
 
 <camera-pal id="xiaoshi"/>
+<button wx:if="{{showTop}}" bindtap="backToTop" class="home-top" aria-label="返回顶部">↑ 顶部</button>

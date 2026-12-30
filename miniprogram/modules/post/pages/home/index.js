@@ -11,7 +11,10 @@ var TABS = [
 ];
 
 Page({
-  onPageScroll(){
+  backToTop(){wx.pageScrollTo({scrollTop:0,duration:280})},
+  onPageScroll(event){
+    const show=!!event&&event.scrollTop>750
+    if(show!==!!this.data.showTop)this.setData({showTop:show})
     const pal=this.selectComponent('#xiaoshi');
     if(pal)pal.scrolling();
   },

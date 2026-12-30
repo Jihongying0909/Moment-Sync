@@ -173,6 +173,104 @@ public class MemoryService {
         out.put("topTags", tagCounts(list));
         out.put("topLocations", counts(list, PostResponse::campusLocation, "location"));
         out.put("moodDistribution", counts(list, PostResponse::mood, "mood"));
+
+        // Additive visualization datasets for Annual Report charts & heatmaps
+        int[] monthBuckets = new int[13];
+        int[] seasonBuckets = new int[4]; // 春(3-5), 夏(6-8), 秋(9-11), 冬(12,1,2)
+        int[] slotBuckets = new int[4];   // 清晨(5-10), 午后(11-16), 日落(17-20), 星夜(21-4)
+        long totalWords = 0L;
+        Set<String> activeDates = new TreeSet<>();
+        List<Map<String, Object>> galleryPhotos = new ArrayList<>();
+        Set<String> seenGalleryUrls = new HashSet<>();
+
+        for (PostResponse p : list) {
+            LocalDate d = date(p);
+            activeDates.add(d.toString());
+            int m = d.getMonthValue();
+            monthBuckets[m]++;
+            if (m >= 3 && m <= 5) seasonBuckets[0]++;
+            else if (m >= 6 && m <= 8) seasonBuckets[1]++;
+            else if (m >= 9 && m <= 11) seasonBuckets[2]++;
+            else seasonBuckets[3]++;
+
+            int hour = 15;
+            if (p.createdAt() != null && p.createdAt().length() >= 13) {
+                try {
+                    hour = Integer.parseInt(p.createdAt().substring(11, 13));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            if (hour >= 5 && hour <= 10) slotBuckets[0]++;
+            else if (hour >= 11 && hour <= 16) slotBuckets[1]++;
+            else if (hour >= 17 && hour <= 20) slotBuckets[2]++;
+            else slotBuckets[3]++;
+
+            totalWords += (p.title() == null ? 0 : p.title().strip().length())
+                    + (p.content() == null ? 0 : p.content().strip().length());
+
+            String cover = p.imageUrl();
+            if ((cover == null || cover.isBlank()) && p.media() != null) {
+                cover = p.media().stream()
+                        .filter(med -> "IMAGE".equals(med.type()) && med.url() != null && !med.url().isBlank())
+                        .map(PostResponse.Media::url)
+                        .findFirst()
+                        .orElse(null);
+            }
+            if (cover != null && !cover.isBlank() && seenGalleryUrls.add(cover) && galleryPhotos.size() < 8) {
+                var gp = new LinkedHashMap<String, Object>();
+                gp.put("postId", p.id());
+                gp.put("title", p.title());
+                gp.put("imageUrl", cover);
+                gp.put("date", d.toString());
+                gp.put("location", p.campusLocation());
+                gp.put("mood", p.mood());
+                galleryPhotos.add(gp);
+            }
+        }
+
+        List<Map<String, Object>> monthlyCounts = new ArrayList<>(12);
+        for (int m = 1; m <= 12; m++) {
+            monthlyCounts.add(Map.of("month", m, "label", m + "月", "count", monthBuckets[m]));
+        }
+        out.put("monthlyCounts", monthlyCounts);
+        out.put(
+                "seasonCounts",
+                List.of(
+                        Map.of("season", "春", "label", "春日花信 (3–5月)", "count", seasonBuckets[0]),
+                        Map.of("season", "夏", "label", "盛夏绿荫 (6–8月)", "count", seasonBuckets[1]),
+                        Map.of("season", "秋", "label", "清秋晚风 (9–11月)", "count", seasonBuckets[2]),
+                        Map.of("season", "冬", "label", "暖冬斜阳 (12–2月)", "count", seasonBuckets[3])));
+        out.put(
+                "timePeriods",
+                List.of(
+                        Map.of("period", "清晨早八", "range", "05:00–10:59", "icon", "☼", "count", slotBuckets[0]),
+                        Map.of("period", "午后暖阳", "range", "11:00–16:59", "icon", "❀", "count", slotBuckets[1]),
+                        Map.of("period", "日落晚风", "range", "17:00–20:59", "icon", "✦", "count", slotBuckets[2]),
+                        Map.of("period", "星夜挑灯", "range", "21:00–04:59", "icon", "☾", "count", slotBuckets[3])));
+        out.put("totalWords", totalWords);
+        out.put("activeDates", new ArrayList<>(activeDates));
+        out.put("galleryPhotos", galleryPhotos);
+        long stampCount = 0L;
+        long checkinCount = 0L;
+        long focusMinutes = 0L;
+        try {
+            Long sc = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM scenery_stamp WHERE user_id=:u", Map.of("u", viewer), Long.class);
+            if (sc != null) stampCount = sc;
+        } catch (Exception ignored) {
+        }
+        try {
+            var chk = jdbc.queryForMap(
+                    "SELECT COUNT(*) AS cnt, COALESCE(SUM(focus_minutes),0) AS mins FROM buddy_checkin WHERE user_id=:u",
+                    Map.of("u", viewer));
+            checkinCount = ((Number) chk.get("cnt")).longValue();
+            focusMinutes = ((Number) chk.get("mins")).longValue();
+        } catch (Exception ignored) {
+        }
+        out.put("stampCount", stampCount);
+        out.put("checkinCount", checkinCount);
+        out.put("focusMinutes", focusMinutes);
+
         var interactions = new LinkedHashMap<String, Long>();
         for (String key : List.of("comments", "reactions", "favorites", "ratings"))
             interactions.put(key, 0L);
@@ -187,7 +285,7 @@ public class MemoryService {
                     "comments",
                     jdbc.queryForObject(
                             "SELECT COUNT(*) FROM comment WHERE post_id IN (:ids) AND"
-                                + " status='PUBLISHED' AND user_id<>:u",
+                                + " status IN ('PUBLISHED','VISIBLE') AND user_id<>:u",
                             params,
                             Long.class));
             interactions.put(

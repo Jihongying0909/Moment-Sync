@@ -1,7 +1,7 @@
 {
   "description": "拾光同频 Moment Sync 微信小程序工程配置",
   "packOptions": {
-    "include": [{ "type": "folder", "value": "modules/memory/covers" }],
+    "include": [{ "type": "file", "value": "modules/memory/afternoon.mp3" }, { "type": "folder", "value": "modules/memory/covers" }],
     "ignore": [
       { "type": "glob", "value": "**/tests/**" },
       { "type": "glob", "value": "**/*.test.cjs" },

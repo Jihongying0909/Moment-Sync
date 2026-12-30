@@ -42,13 +42,21 @@
       <view wx:for="{{badges}}" wx:key="name" class="award {{item.earned?'gold':''}}"><view>{{item.earned?'✦':'◇'}} {{item.name}}</view>
       <progress percent="{{item.progress}}" activeColor="#64805a" stroke-width="4"/>{{item.n}} / {{item.goal}}</view>
     </view>
-    <view class="reel" wx:elif="{{film.length}}">
-      <view class="reel-head"><text>拾光放映室</text><text>{{frame+1}} / {{film.length}}</text></view>
-      <swiper autoplay="{{playing}}" interval="{{[3000,4500,7000][speed]}}" circular="{{film.length>1}}" duration="800" current="{{frame}}" bindchange="filmChange">
-        <swiper-item wx:for="{{film}}" wx:key="id"><block wx:if="{{index>=frame-1 && index<=frame+1 || index===0 || index===film.length-1}}"><cloud-image class="wash" src="{{item.imageUrl}}" mode="aspectFill"/><cloud-image class="frame" src="{{item.imageUrl}}" mode="aspectFit" bindtap="onOpenPost" data-id="{{item.id}}"/></block></swiper-item>
+    <block wx:else>
+    <view class="film-bar">
+      <picker range="{{filmYears}}" bindchange="chooseYear">{{filmYear||'全部年份'}} ▾</picker>
+      <button bindtap="toggleSound" disabled="{{!film.length}}">{{music?'关闭配乐':'♪ 轻音乐'}}</button>
+      <button bindtap="localSong" disabled="{{!film.length}}">本地配乐</button>
+    </view>
+    <view wx:if="{{skipped}}" bindtap="retryFilm">已跳过 {{skipped}} 张照片 · 重试</view>
+    <view class="reel {{cinema?'expanded':''}}" wx:if="{{film.length}}">
+      <view class="reel-head"><text bindtap="expandFilm">{{cinema?'退出全屏':'全屏放映'}}</text><text bindtap="switchCut">{{cut?'直接切换':'平滑转场'}}</text><text>{{frame+1}} / {{film.length}}</text></view>
+      <swiper autoplay="{{playing}}" interval="{{[3000,4500,7000][speed]}}" circular="{{film.length>1}}" duration="{{cut?0:800}}" current="{{frame}}" bindchange="filmChange">
+        <swiper-item wx:for="{{film}}" wx:key="id"><block wx:if="{{index>=frame-1 && index<=frame+1 || index===0 || index===film.length-1}}"><cloud-image class="wash" src="{{item.imageUrl}}" mode="aspectFill"/><cloud-image class="frame" bind:failed="skipPhoto" src="{{item.imageUrl}}" mode="aspectFit" bindtap="onOpenPost" data-id="{{item.id}}"/></block></swiper-item>
       </swiper>
       <view>{{film[frame].displayDate}}　{{film[frame].campusLocation}}</view>
       <view class="daily-title">{{film[frame].title}}</view>
+      <view wx:if="{{cinema}}" bindtap="toggleSound">{{music?'♫ 关闭配乐':'♪ 轻音乐'}}</view>
       <progress percent="{{100*(frame+1)/film.length}}" activeColor="#648367" backgroundColor="#e3e1cf" stroke-width="3"/>
       <view class="film-bar">
         <button data-step="-1" bindtap="stepFilm" disabled="{{film.length<2}}">上一张</button>
@@ -57,7 +65,8 @@
         <picker range="{{speeds}}" value="{{speed}}" bindchange="speedChange">{{speeds[speed]}} ▾</picker>
       </view>
     </view>
-    <view wx:else class="paper state">发布带照片的印记后，就可以在这里放映了。</view>
+    <view wx:else class="paper state">当前没有可放映的照片。</view>
+    </block>
   </block>
   <!-- 视图一：时光归档 + 去年今日 -->
   <block wx:elif="{{activeView === 'archive'}}">
@@ -164,6 +173,20 @@
 
   <!-- 视图三：校园足迹 -->
   <block wx:elif="{{activeView === 'footprint'}}">
+    <view class="paper day-entry">
+      <view class="month"><view wx:for="{{['YUEHAI','LIHU']}}" wx:key="*this" class="memory-tab {{trailCampus===item?'active':''}}" data-campus="{{item}}" bindtap="loadTrail">{{index?'丽湖':'粤海'}}</view></view>
+      <view wx:if="{{trailError}}" bindtap="loadTrail">{{trailError}}</view>
+      <block wx:elif="{{trailUrl}}">
+        <view class="trail-map"><cloud-image class="trail-art" src="{{trailUrl}}" mode="scaleToFill"/>
+          <view wx:for="{{trailPins}}" wx:key="id" bindtap="selectTrail" data-id="{{item.id}}" aria-label="{{item.name}}" class="trail-point {{item.count?'lit':''}} {{trailId===item.id?'picked':''}}" style="left:{{item.x}}%;top:{{item.y}}%"></view>
+        </view>
+        <button class="button" bindtap="poster" wx:if="{{visited}}">生成足迹海报</button>
+        <canvas type="2d" id="trailPoster" class="poster-canvas"></canvas>
+        <view class="muted">已记录 {{visited}} / {{trailPins.length}} 处 · 点击圆点查看</view>
+        <view wx:if="{{trailId}}" class="daily-title">{{trailTitle}} · {{trailRows.length}} 条印记</view>
+        <view wx:for="{{trailRows}}" wx:key="id" data-id="{{item.id}}" bindtap="onOpenPost">{{item.displayDate}}　{{item.title}} ›</view>
+      </block>
+    </view>
     <view class="paper scenery-shortcut" bindtap="onOpenSceneryAlbum">
       <view>
         <view class="scenery-shortcut-title">🗺 校园风物集章册</view>
@@ -216,4 +239,4 @@
   </block>
 </view>
 
-<camera-pal id="xiaoshi" wx:if="{{activeView !== 'film'}}"/>
+<camera-pal id="xiaoshi" hidden="{{activeView === 'film'}}"/>

@@ -19,15 +19,30 @@ export function place(x,y,width,height,w,h){
 export const Companion = {
  components:{CameraPal},
  emits:['open'],
- props:['page','thinking','hidden'],
+ props:['page','thinking','hidden','account'],
  data(){
    let saved
    try{saved=JSON.parse(localStorage.getItem(key))}catch{}
    const mode=Object.keys(modes).includes(saved?.mode)?saved.mode:'auto'
-   return {modes,mode,compact:false,dock:!!saved?.dock,pose:mode==='auto'?contextual(this.page):mode,quiet:!!saved?.quiet,
+   return {growth:null,modes,mode,compact:false,dock:!!saved?.dock,pose:mode==='auto'?contextual(this.page):mode,quiet:!!saved?.quiet,
      point:null,anchor:Number.isFinite(saved?.anchor?.x)&&Number.isFinite(saved?.anchor?.y)?saved.anchor:null,menu:false,line:'',drag:null,moved:false,above:true,offset:0}
  },
  mounted(){
+   this.updateGrowth=e=>{
+     if(!this.account||String(e.detail.account)!==String(this.account))return
+     if(e.detail.memoryCount)this.remind({detail:'去年今天，你留下了 '+e.detail.memoryCount+' 条印记。'})
+     const xp=e.detail.experience||0
+     const icon=['','🌱','🌼','🌟','👑'][[30,80,200,500].filter(n=>xp>=n).length]
+     this.growth={icon,level:e.detail.level,xp,next:[30,80,200,500].find(n=>xp<n)}
+   }
+   this.remind=e=>{
+     if(this.quiet||this.hidden||this.menu||document.hidden||this.lastTip===e.detail)return
+     this.lastTip=e.detail;this.line=e.detail
+     clearTimeout(this.fade)
+     this.fade=setTimeout(()=>this.line='',4800)
+   }
+   window.addEventListener('pal-reminder',this.remind)
+   window.addEventListener('pal-growth',this.updateGrowth)
    this.layout()
    window.addEventListener('resize',this.layout)
    window.addEventListener('scroll',this.scrolling,true)
@@ -42,6 +57,8 @@ export const Companion = {
    this.schedule()
  },
  beforeUnmount(){
+   window.removeEventListener('pal-reminder',this.remind)
+   window.removeEventListener('pal-growth',this.updateGrowth)
    clearInterval(this.activity)
    clearTimeout(this.chatter)
    clearTimeout(this.fade)
@@ -50,6 +67,7 @@ export const Companion = {
    document.removeEventListener('pointerdown',this.outside)
  },
  watch:{
+   account(){this.growth=null;this.lastTip='';this.line=''},
    page(){if(this.mode==='auto')this.pose=contextual(this.page);this.menu=false;this.line='';this.layout()},
    hidden(){this.menu=false;this.line='';this.drag=null;this.$nextTick(this.layout)}
  },
@@ -131,12 +149,14 @@ export const Companion = {
  },
  template:`<div v-show="!hidden" class="pocket" :class="{above,compact:compact&&!menu&&!drag,moving:drag&&moved}" :style="point?{left:point.x+'px',top:point.y+'px','--offset':offset+'px'}:{}" @keydown.esc="menu=false;focus()">
    <button type="button" ref="face" class="pet-face" aria-label="和小拾聊聊，打开拾光助手" title="点击聊天 · 拖动换位置" @pointerdown="start" @pointermove="track" @pointerup="end" @lostpointercapture="end" @pointercancel="end" @click="open">
+     <span v-if="growth?.icon" aria-hidden="true" class="pal-award">{{growth.icon}}</span>
      <camera-pal :pose="thinking?'read':pose"/>
    </button>
    <button type="button" class="pet-mode" aria-label="小拾动作与设置" :aria-expanded="menu" @click="menu=!menu;line=''">小拾 <span>{{menu?'×':'···'}}</span></button>
    <section v-if="menu" class="pet-options" aria-label="小拾动作">
      <strong>小拾在做什么？</strong>
      <div><button type="button" v-for="(label,id) in modes" :aria-pressed="mode===id" @click="choose(id)">{{label}}</button></div>
+     <div v-if="growth" class="growth-stamp">{{growth.icon}} {{growth.level}} · {{growth.xp}} 经验<br>{{growth.next?'距下一枚装饰还差 '+(growth.next-growth.xp)+' 经验':'已解锁全部装饰'}}</div>
      <div class="pet-links"><button @click="jump('calendar')">拾光日历</button><button @click="jump('trail')">个人足迹</button><button @click="jump('stories')">回忆录</button><button @click="jump('badges')">我的徽章</button><button type="button" @click="jump('film')">时光放映机</button></div>
      <label><input type="checkbox" v-model="dock" @change="save"> 拖动后贴边</label>
      <label><input type="checkbox" v-model="quiet" @change="save"> 安静模式</label>

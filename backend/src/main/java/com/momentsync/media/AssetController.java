@@ -45,9 +45,11 @@ public class AssetController {
 
     @GetMapping("/api/files/assets/{key}")
     public ResponseEntity<Resource> read(
-            @PathVariable String key, @RequestParam(required = false) String ticket) {
+            @PathVariable String key, @RequestParam(required = false) String ticket,
+            @RequestParam(defaultValue = "false") boolean preview) {
         var asset = assets.verify(key, ticket);
         var file = asset.type().equals("VIDEO") ? videos.find(key) : images.find(key);
+        byte[] thumb = preview && "IMAGE".equals(asset.type()) ? FeedPreview.jpeg(file) : null;
         return ResponseEntity.ok()
                 .contentType(
                         MediaType.parseMediaType(
@@ -57,6 +59,6 @@ public class AssetController {
                 .header("Cache-Control", "private, no-store")
                 .header("X-Content-Type-Options", "nosniff")
                 .header("Referrer-Policy", "no-referrer")
-                .body(new FileSystemResource(file));
+                .body(thumb == null ? new FileSystemResource(file) : new org.springframework.core.io.ByteArrayResource(thumb));
     }
 }

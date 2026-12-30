@@ -1,7 +1,7 @@
 <view class="post-card paper" bindtap="open" hover-class="card-hover" aria-label="查看印记：{{post.title}}">
   <!-- 保留小图最多三张；用 cloud-image 兼容云端媒体路径 -->
   <view wx:if="{{coverImages.length}}" class="post-images photo-count-{{coverImages.length}}">
-    <cloud-image wx:for="{{coverImages}}" wx:key="*this" class="post-image" src="{{item}}" mode="aspectFill" />
+    <cloud-image wx:for="{{coverImages}}" wx:key="*this" class="post-image" preview="{{true}}" src="{{item}}" mode="aspectFill" />
   </view>
   <view class="post-body">
     <view catchtap="openPerson" data-person="{{post.author.id}}" class="post-meta">

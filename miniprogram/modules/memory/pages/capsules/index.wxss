@@ -69,3 +69,8 @@
 .card-stack .capsule-foot{font-size:22rpx;margin-top:16rpx;padding-top:12rpx;border-top:1rpx dashed #dedfce}
 .card-stack .capsule-cover{height:200rpx;border-radius:15rpx;overflow:hidden}
 .card-stack .capsule-excerpt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+@media(prefers-reduced-motion:no-preference){
+.capsule-open{animation:unfold-card .55s ease-out both}
+@keyframes unfold-card{from{opacity:.4;transform:translateY(18rpx) rotate(-1deg)}to{opacity:1;transform:none}}}
+.capsule-sealed .seal-top:before{content:'✦';color:#fff1bb;background:#a7573b;box-shadow:0 3rpx #813c2d;border-radius:50%;border:4rpx double #d89770;width:46rpx;height:46rpx;text-align:center;line-height:46rpx}

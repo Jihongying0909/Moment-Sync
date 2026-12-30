@@ -92,10 +92,21 @@
             data-post-id="{{item.cardPostId}}"
             bindtap="onOpenPostCard"
           >
-            <cloud-image wx:if="{{item.cardImage}}" class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></cloud-image>
+            <view wx:if="{{item.cardImage}}" class="post-card-cover">
+              <cloud-image class="post-card-img" src="{{item.cardImage}}" mode="aspectFill"></cloud-image>
+              <text wx:if="{{item.cardMediaCount > 1}}" class="post-card-count">共 {{item.cardMediaCount}} 图</text>
+              <text wx:if="{{item.cardLocation}}" class="post-card-loc">📍 {{item.cardLocation}}</text>
+            </view>
             <view class="post-card-body">
-              <text class="post-card-label">拾光印记</text>
               <text class="post-card-title">{{item.cardTitle}}</text>
+              <text wx:if="{{item.cardExcerpt}}" class="post-card-excerpt">{{item.cardExcerpt}}</text>
+              <view class="post-card-foot">
+                <view class="post-card-author">
+                  <cloud-image wx:if="{{item.cardAuthorAvatar}}" class="post-card-avatar" src="{{item.cardAuthorAvatar}}" mode="aspectFill"></cloud-image>
+                  <text class="post-card-author-name">{{item.cardAuthor}}</text>
+                </view>
+                <text class="post-card-label">拾光笔记 ↗</text>
+              </view>
             </view>
           </view>
           <view wx:else class="text muted">暂不支持的消息类型</view>

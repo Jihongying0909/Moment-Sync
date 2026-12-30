@@ -65,6 +65,12 @@ class CircleController {
         return ApiResponse.success(circles.leave(id, users.requireUserId()));
     }
 
+    @DeleteMapping("/{id}")
+    ApiResponse<java.util.Map<String, Object>> dissolve(@PathVariable long id) {
+        circles.dissolve(id, users.requireUserId());
+        return ApiResponse.success(java.util.Map.of("dissolved", true));
+    }
+
     @PutMapping("/{id}/posts/{postId}/pin")
     ApiResponse<CircleResponse.Pin> pin(@PathVariable long id, @PathVariable long postId, @RequestBody JsonNode body) {
         JsonNode pinned = body.path("pinned");

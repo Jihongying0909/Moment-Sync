@@ -2,7 +2,7 @@ const { getServices } = require('../../../app');
 const request = (path, options = {}) => getServices().http.request({ path, method: options.method || 'GET', data: options.data, authRequired: true });
 const id = (value) => encodeURIComponent(String(value));
 module.exports = {
-  listCircles: () => request('/circles'),
+  listCircles: (params) => request('/circles', params ? { data: params } : {}),
   getCircle: (circleId) => request(`/circles/${id(circleId)}`),
   createCircle: (data) => request('/circles', { method: 'POST', data }),
   updateCircle: (circleId, data) => request(`/circles/${id(circleId)}`, { method: 'PUT', data }),
@@ -13,16 +13,23 @@ module.exports = {
   submitReport: (targetType, targetId, reason) => request('/reports', { method: 'POST', data: { targetType, targetId: String(targetId), reason } }),
   listCircleReports: (circleId, params = {}) => request(`/circles/${id(circleId)}/reports`, { data: params }),
   handleCircleReport: (circleId, reportId, action, note = '') => request(`/circles/${id(circleId)}/reports/${id(reportId)}`, { method: 'PATCH', data: { action, note } }),
-  listTopics: () => request('/topics'),
+  listTopics: (params) => request('/topics', params ? { data: params } : {}),
   getTopic: (tagId) => request(`/topics/${id(tagId)}`),
-  listBuddies: () => request('/buddies'),
+  getBuddyPulse: () => request('/buddies/pulse'),
+  listBuddies: (params) => request('/buddies', params ? { data: params } : {}),
   getBuddy: (buddyId) => request(`/buddies/${id(buddyId)}`),
   createBuddy: (data) => request('/buddies', { method: 'POST', data }),
   signupBuddy: (buddyId, message) => request(`/buddies/${id(buddyId)}/signups`, { method: 'POST', data: { message } }),
+  leaveBuddy: (buddyId) => request(`/buddies/${id(buddyId)}/signups/me`, { method: 'DELETE' }),
+  closeBuddy: (buddyId) => request(`/buddies/${id(buddyId)}`, { method: 'DELETE' }),
+  checkinBuddy: (buddyId, data) => request(`/buddies/${id(buddyId)}/checkins`, { method: 'POST', data }),
   listBuddyMessages: (buddyId, page) => request(`/buddies/${id(buddyId)}/messages`, { data: { page, pageSize: 20 } }),
   postBuddyMessage: (buddyId, content) => request(`/buddies/${id(buddyId)}/messages`, { method: 'POST', data: { content } }),
   openBuddyDirect: (buddyId) => request(`/buddies/${id(buddyId)}/direct`, { method: 'POST' }),
   openBuddyGroup: (buddyId) => request(`/buddies/${id(buddyId)}/group`, { method: 'POST' }),
   listSimilarUsers: () => request('/social/similar-users'),
-  getDualTimeline: (userId) => request(`/social/dual-timeline/${id(userId)}`)
+  followUser: (userId) => request(`/users/${id(userId)}/follow`, { method: 'POST' }),
+  unfollowUser: (userId) => request(`/users/${id(userId)}/follow`, { method: 'DELETE' }),
+  createPairAlbum:(userId,name)=>request('/stories',{method:'POST',data:{title:'我和'+name+'的回忆册',visibility:'PRIVATE',collaboratorIds:[String(userId)],postIds:[]}}),
+  getDualTimeline: (userId,page=1) => request(`/social/dual-timeline/${id(userId)}?page=${page}&pageSize=20`)
 };

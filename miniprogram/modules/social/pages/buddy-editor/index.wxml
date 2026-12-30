@@ -1,26 +1,79 @@
 <view class="notebook">
-  <view class="eyebrow">校园搭子</view>
-  <view class="heading">贴一张<text class="marker">同行便签</text></view>
-  <view class="subtitle">说清时间、地点和想做的事，让合适的人来回应。</view>
+  <view class="eyebrow">同频共学与习惯打卡</view>
+  <view class="heading">发起<text class="marker">结伴打卡</text></view>
+  <view class="subtitle">选一个阅读、自习或运动目标，邀请同频同学每日晒图打卡。</view>
+
+  <view class="paper tpl-card">
+    <view class="tpl-caption">✨ 一键填入深大热门结伴灵感模板：</view>
+    <view class="tpl-wrap">
+      <view
+        wx:for="{{templates}}"
+        wx:key="badge"
+        class="tpl-pill"
+        data-idx="{{index}}"
+        bindtap="onApplyTemplate"
+      >{{item.badge}}</view>
+    </view>
+  </view>
+
   <view class="paper social-form">
-    <view class="field-label">招募标题</view>
-    <input class="field-input" maxlength="60" value="{{title}}" data-key="title" bindinput="setField"/>
-    <view class="field-label">类型</view>
-    <input class="field-input" maxlength="20" value="{{category}}" data-key="category" bindinput="setField" placeholder="自习 / 跑步 / 比赛 / 活动"/>
-    <view class="field-label">地点</view>
-    <input class="field-input" maxlength="100" value="{{campusLocation}}" data-key="campusLocation" bindinput="setField"/>
-    <view class="field-label">活动时间</view>
+    <view class="field-label">选择打卡场景分类</view>
+    <view class="scene-wrap">
+      <view
+        wx:for="{{scenes}}"
+        wx:key="key"
+        class="scene-opt {{category === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        data-cover="{{item.cover}}"
+        bindtap="onSelectScene"
+      >{{item.label}}</view>
+    </view>
+    <input class="field-input" maxlength="20" value="{{category}}" data-key="category" bindinput="setField" placeholder="也可自定义类型：阅读 / 自习 / 夜跑 / 约拍"/>
+
+    <view class="field-label">结伴打卡标题</view>
+    <input class="field-input" maxlength="60" value="{{title}}" data-key="title" bindinput="setField" placeholder="例如：《乡土中国》7天共读摘录局"/>
+
+    <view class="field-label">相约地点 / 线上打卡方式</view>
+    <input class="field-input" maxlength="100" value="{{campusLocation}}" data-key="campusLocation" bindinput="setField" placeholder="例如：粤海汇典楼三楼 / 双校区线上"/>
+
+    <view class="triple-row">
+      <view class="triple-col">
+        <view class="field-label">挑战天数</view>
+        <input class="field-input" type="number" value="{{targetDays}}" data-key="targetDays" bindinput="setField"/>
+      </view>
+      <view class="triple-col">
+        <view class="field-label">每日分钟</view>
+        <input class="field-input" type="number" value="{{dailyMinutes}}" data-key="dailyMinutes" bindinput="setField"/>
+      </view>
+      <view class="triple-col">
+        <view class="field-label">人数上限</view>
+        <input class="field-input" type="number" value="{{capacity}}" data-key="capacity" bindinput="setField"/>
+      </view>
+    </view>
+
+    <view class="field-label">首次线下集合时间（选填，每日长期打卡可留空）</view>
     <picker mode="date" value="{{date}}" data-key="date" bindchange="setField">
       <view class="field-input">{{date || '选择日期（选填）'}}</view>
     </picker>
     <picker mode="time" value="{{time}}" data-key="time" bindchange="setField">
-      <view class="field-input">{{time || '选择时间'}}</view>
+      <view class="field-input">{{time || '选择时间（选填）'}}</view>
     </picker>
-    <button wx:if="{{date || time}}" class="button" bindtap="clearTime">清除活动时间</button>
-    <view class="field-label">人数上限</view>
-    <input class="field-input" type="number" value="{{capacity}}" data-key="capacity" bindinput="setField"/>
-    <view class="field-label">详细说明</view>
-    <textarea class="social-textarea" maxlength="500" value="{{description}}" data-key="description" bindinput="setField"/>
-    <button class="button primary social-submit" disabled="{{saving}}" loading="{{saving}}" bindtap="submit">发布招募</button>
+    <button wx:if="{{date || time}}" class="button" bindtap="clearTime">清除集合时间</button>
+
+    <view class="field-label">详细说明与每日打卡约定</view>
+    <textarea class="social-textarea" maxlength="500" value="{{description}}" data-key="description" bindinput="setField" placeholder="写清每天打卡什么内容、共读书目或复习节奏…"/>
+
+    <view class="group-opt-card {{createGroupChat ? 'enabled' : ''}}">
+      <view class="group-opt-row" bindtap="toggleGroupChat">
+        <text class="group-opt-box {{createGroupChat ? 'checked' : ''}}">{{createGroupChat ? '✓' : ''}}</text>
+        <view class="group-opt-copy">
+          <view class="group-opt-title">💬 同时创建专属打卡群聊（可选）</view>
+          <view class="group-opt-sub">报名同行的同学自动入群交流与互相监督</view>
+        </view>
+      </view>
+      <input wx:if="{{createGroupChat}}" class="field-input group-name-input" maxlength="100" value="{{groupChatName}}" data-key="groupChatName" bindinput="setField" placeholder="群聊名称（选填，留空默认使用计划标题）"/>
+    </view>
+
+    <button class="button primary social-submit" disabled="{{saving}}" loading="{{saving}}" bindtap="submit">发布结伴打卡计划</button>
   </view>
 </view>

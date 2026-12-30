@@ -3,9 +3,9 @@ START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY;
 SELECT 'INFO', DATABASE(), VERSION(), @@character_set_database, @@collation_database;
 
 WITH checks AS (
-  SELECT 'base_tables' AS item, COUNT(*) AS actual, 33 AS expected
+  SELECT 'base_tables' AS item, COUNT(*) AS actual, 34 AS expected
   FROM information_schema.tables WHERE table_schema=DATABASE() AND engine='InnoDB' AND table_name<>'moment_image_bytes'
-  UNION ALL SELECT 'foreign_keys', COUNT(*), 53 FROM information_schema.referential_constraints
+  UNION ALL SELECT 'foreign_keys', COUNT(*), 55 FROM information_schema.referential_constraints
     WHERE constraint_schema=DATABASE()
   UNION ALL SELECT 'non_utf8mb4', COUNT(*) + (@@character_set_database <> 'utf8mb4'), 0
     FROM information_schema.columns WHERE table_schema=DATABASE() AND character_set_name <> 'utf8mb4'
