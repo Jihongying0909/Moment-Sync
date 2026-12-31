@@ -68,10 +68,18 @@ record CreatePostRequest(
         return Inputs.id(Inputs.text(body, "scenerySpotId", 19, true));
     }
 
+    private static final java.util.regex.Pattern CLOUD_VIDEO_URL =
+            java.util.regex.Pattern.compile(
+                    "^cloud://[A-Za-z0-9._-]+/videos/[A-Za-z0-9/_.-]{1,260}\\.(?:mp4|mov|m4v)$",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+
     static String url(String s) {
         if (s == null) return null;
         if (s.length() > 500 && !s.contains("/api/files/assets/"))
             throw ApiException.invalid("媒体地址过长");
+        if (CLOUD_VIDEO_URL.matcher(s).matches() && !s.contains("..")) {
+            return s;
+        }
         try {
             URI u = URI.create(s);
             if (s.startsWith("/") && !s.startsWith("//")
@@ -80,6 +88,6 @@ record CreatePostRequest(
                             && u.getUserInfo() == null) return s;
         } catch (IllegalArgumentException ignored) {
         }
-        throw ApiException.invalid("媒体引用须为上传后的 HTTP(S) 地址或站内路径");
+        throw ApiException.invalid("媒体引用须为上传后的 HTTP(S) 地址、云存储视频地址或站内路径");
     }
 }

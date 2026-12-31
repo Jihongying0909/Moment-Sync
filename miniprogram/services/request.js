@@ -134,8 +134,52 @@ function createHttpClient(deps = {}) {
   function rawUpload(options) {
     const api = getTransport();
     if (mode === 'cloud') {
+      if (options.url.endsWith('/files/videos')) {
+        if (!api || !api.cloud || typeof api.cloud.uploadFile !== 'function') {
+          options.success({statusCode:415,data:{code:41501,message:'当前微信版本暂不支持云存储视频上传，请升级微信'}});
+          return;
+        }
+        const rawPath = String(options.filePath || '');
+        const extMatch = /\.([A-Za-z0-9]+)$/.exec(rawPath);
+        const rawExt = extMatch ? extMatch[1].toLowerCase() : 'mp4';
+        const safeExt = /^(mp4|mov|m4v)$/.test(rawExt) ? rawExt : 'mp4';
+        const cloudPath = 'videos/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10) + '.' + safeExt;
+        const checkSize = () => new Promise((resolve, reject) => {
+          if (typeof api.getFileSystemManager !== 'function') return resolve();
+          try {
+            api.getFileSystemManager().getFileInfo({
+              filePath: rawPath,
+              success: info => {
+                if (info && info.size > 50 * 1024 * 1024) reject(new Error('单个视频不能超过 50 MB'));
+                else resolve();
+              },
+              fail: () => resolve()
+            });
+          } catch (_) { resolve(); }
+        });
+        return checkSize().then(() => new Promise((resolve, reject) => {
+          const uploadOpts = {
+            cloudPath,
+            filePath: rawPath,
+            success: res => resolve(res),
+            fail: err => reject(err)
+          };
+          if (cloudEnv) uploadOpts.config = { env: cloudEnv };
+          api.cloud.uploadFile(uploadOpts);
+        })).then(res => {
+          const fileID = res && String(res.fileID || '').trim();
+          if (!fileID) throw new Error('云存储未返回视频地址，请重试');
+          options.success({
+            statusCode: 200,
+            data: { code: 0, message: 'success', data: { url: fileID, videoUrl: fileID } }
+          });
+        }).catch(error => options.success({
+          statusCode: 400,
+          data: { code: 40001, message: (error && (error.message || error.errMsg)) || '视频上传失败，请检查云存储权限或网络' }
+        }));
+      }
       if (!options.url.endsWith('/files/images')) {
-        options.success({statusCode:415,data:{code:41501,message:'云联调版仅支持上传图片'}});
+        options.success({statusCode:415,data:{code:41501,message:'云联调版仅支持上传图片或视频'}});
         return;
       }
       return require('./cloud-images').encode(api, options.filePath).then(async base64 => {

@@ -160,11 +160,23 @@ public class MediaAssets {
         return asset.url();
     }
 
+    private static final java.util.regex.Pattern CLOUD_VIDEO_URL =
+            java.util.regex.Pattern.compile(
+                    "^cloud://[A-Za-z0-9._-]+/videos/[A-Za-z0-9/_.-]{1,260}\\.(?:mp4|mov|m4v)$",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static boolean isCloudVideoUrl(String url) {
+        return url != null && !url.contains("..") && CLOUD_VIDEO_URL.matcher(url).matches();
+    }
+
     @Transactional
     public String authorizeReference(
             String url, long user, String type, boolean restricted, Long editingPost) {
         String k = key(url);
         if (k == null) {
+            if ("VIDEO".equals(type) && isCloudVideoUrl(url)) {
+                return url;
+            }
             if (restricted || !"IMAGE".equals(type)) throw ApiException.invalid("受限内容须使用本站上传的媒体");
             return url; // Existing public image references retain the Week 1 contract.
         }

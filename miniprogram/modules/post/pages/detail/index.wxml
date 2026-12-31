@@ -14,7 +14,7 @@
     </view>
 
     <view wx:if="{{post.videoUrl}}" class="video-wrap paper">
-      <video src="{{post.videoUrl}}" />
+      <video src="{{post.videoUrl}}" controls show-center-play-btn enable-play-gesture object-fit="contain" />
     </view>
     <view wx:if="{{post.imageUrls.length}}" class="photo-stage">
       <swiper class="photo-deck" current="{{photoIndex}}" bindchange="onPhotoChange" circular="{{post.imageUrls.length > 1}}" duration="320">

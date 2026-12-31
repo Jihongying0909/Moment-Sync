@@ -244,3 +244,34 @@ test('分片上传限制请求体、按序传输并保留 POST 签名地址',asy
  });
  assert.equal(sent.map(o=>o.data.data).join(''),data);
 });
+
+test('云端视频通过 wx.cloud.uploadFile 直传对象存储并返回 cloud:// 地址', async () => {
+ const { createHttpClient } = require('../services/request');
+ let captured = null;
+ const mockWx = {
+   getFileSystemManager: () => ({
+     getFileInfo: ({ success }) => success({ size: 8 * 1024 * 1024 })
+   }),
+   cloud: {
+     uploadFile(opts) {
+       captured = opts;
+       opts.success({ fileID: 'cloud://prod-env.7072-prod-env/' + opts.cloudPath });
+     }
+   }
+ };
+ const http = createHttpClient({
+   wx: mockWx, mode: 'cloud', baseUrl: '/api',
+   cloudEnv: container.env, cloudService: container.service,
+   auth: { getToken: () => 'mock' }
+ });
+ const res = await new Promise(resolve => http.rawUpload({
+   url: '/api/files/videos',
+   filePath: 'wxfile://tmp_clip.mp4',
+   header: { Authorization: 'Bearer mock' },
+   success: resolve
+ }));
+ assert.equal(res.statusCode, 200);
+ assert.equal(res.data.code, 0);
+ assert.ok(/^cloud:\/\/prod-env\.7072-prod-env\/videos\/[\w-]+\.mp4$/.test(res.data.data.url));
+ assert.equal(captured.config.env, container.env);
+});

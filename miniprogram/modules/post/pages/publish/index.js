@@ -4,7 +4,7 @@ var week2 = require('../../services/week2-model');
 
 var DRAFT_KEY = 'moment_sync_post_draft';
 function remoteMedia(path) {
-  return /^(https?:\/\/(?!(?:tmp|usr)\/)|\/api\/|\/uploads\/)/i.test(path||'');
+  return /^(https?:\/\/(?!(?:tmp|usr)\/)|cloud:\/\/|\/api\/|\/uploads\/)/i.test(path||'');
 }
 var SCENERY_CAMPUSES = [
   { value: 'YUEHAI', label: '粤海校区' },
@@ -120,7 +120,8 @@ Page({
     var host=this.getHostServices();
     var me=host && host.auth && host.auth.getUser();
     this._draftKey=me && me.id ? DRAFT_KEY+':'+String(me.id) : '';
-    this.setData({imageOnly:!!(host && host.env && host.env.mode==='cloud')});
+    var canCloudVideo = typeof wx !== 'undefined' && wx && wx.cloud && typeof wx.cloud.uploadFile === 'function';
+    this.setData({imageOnly:!!(host && host.env && host.env.mode==='cloud' && !canCloudVideo)});
     var bounds = dateBounds(new Date());
     this.setData({ maxEventDate: bounds.maxEventDate, minUnlockDate: bounds.minUnlockDate });
     var id = options && options.id;

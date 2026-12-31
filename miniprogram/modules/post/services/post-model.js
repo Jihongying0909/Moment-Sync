@@ -165,7 +165,7 @@ function normalizeTagIds(input) {
 
 function validImagePath(value) {
   if (!value) return true;
-  return /^(https?:\/\/|wxfile:\/\/|file:\/\/|http:\/\/tmp\/|\/)/i.test(value);
+  return /^(https?:\/\/|cloud:\/\/|wxfile:\/\/|file:\/\/|http:\/\/tmp\/|\/)/i.test(value);
 }
 
 function validateDraft(draft) {
@@ -216,7 +216,7 @@ function toCreatePayload(draft, uploadedUrl) {
 function extractUploadedUrl(data) {
   if (typeof data === 'string') return text(data);
   if (!data || typeof data !== 'object') return '';
-  var url = text(firstValue(data.url, data.imageUrl, data.mediaUrl, data.fileUrl, data.path));
+  var url = text(firstValue(data.url, data.videoUrl, data.imageUrl, data.mediaUrl, data.fileUrl, data.path));
   if (url) return url;
   if (data.data && typeof data.data === 'object' && data.data !== data) {
     var nested = extractUploadedUrl(data.data);
