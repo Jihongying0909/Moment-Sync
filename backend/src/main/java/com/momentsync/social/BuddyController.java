@@ -3,6 +3,7 @@ package com.momentsync.social;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.momentsync.auth.CurrentUserProvider;
 import com.momentsync.chat.ChatConversations;
+import com.momentsync.media.MediaAssets;
 import com.momentsync.moderation.ContentPolicy;
 import com.momentsync.user.UserRelationshipService;
 import com.momentsync.web.*;
@@ -25,6 +26,7 @@ class BuddyController {
     private final ChatConversations chats;
     private final ContentPolicy policy;
     private final UserRelationshipService relationships;
+    private final MediaAssets mediaAssets;
     private volatile boolean schemaReady = false;
 
     BuddyController(
@@ -32,12 +34,14 @@ class BuddyController {
             CurrentUserProvider users,
             ChatConversations chats,
             ContentPolicy policy,
-            UserRelationshipService relationships) {
+            UserRelationshipService relationships,
+            MediaAssets mediaAssets) {
         this.jdbc = jdbc;
         this.users = users;
         this.chats = chats;
         this.policy = policy;
         this.relationships = relationships;
+        this.mediaAssets = mediaAssets;
     }
 
     record Draft(
@@ -828,6 +832,9 @@ WHERE b.status='OPEN'
         }
         String content = checked(draft.content(), 300);
         String imageUrl = cleanUrl(draft.imageUrl());
+        if (imageUrl != null) {
+            imageUrl = mediaAssets.authorizeReference(imageUrl, viewer, "IMAGE", false, null);
+        }
         int focusMinutes =
                 draft.focusMinutes() == null ? post.dailyMinutes() : draft.focusMinutes();
         if (focusMinutes < 1 || focusMinutes > 720) {
