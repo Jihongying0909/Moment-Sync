@@ -121,9 +121,10 @@ test('stamp modal close returns locked capsule posts to capsules', async () => {
     }
   });
   page._generation = 0;
+  const futureUnlock = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
   page.setData({
     title: '胶囊', content: '留给未来', isCapsule: true,
-    eventDate: '2026-12-01', unlockAt: '2026-12-31', status: 'idle'
+    eventDate: '2026-12-01', unlockAt: futureUnlock, status: 'idle'
   });
   await page.onSubmit();
   assert.equal(page.data.stampVisible, true);

@@ -55,4 +55,37 @@ class CloudImagesControllerTest {
         verify(visible, times(2)).requireReadable(name);
         assertThrows(ApiException.class, () -> controller.read("images", name, null, 2));
     }
+
+    @Test
+    void readSceneryPrefersMiniJpgAndSupportsBatchWithBudget(@TempDir Path dir) throws Exception {
+        Path sceneryDir = Files.createDirectories(dir.resolve("scenery"));
+        Path miniDir = Files.createDirectories(dir.resolve("scenery-mini"));
+        byte[] origWebp = "orig-webp-bytes".getBytes();
+        byte[] miniJpg = new byte[]{(byte) 0xFF, (byte) 0xD8, 1, 2, 3};
+        byte[] fallbackPng = new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47};
+        Files.write(sceneryDir.resolve("szu-real-01.webp"), origWebp);
+        Files.write(miniDir.resolve("szu-real-01.jpg"), miniJpg);
+        Files.write(sceneryDir.resolve("spot-inner-01.png"), fallbackPng);
+
+        CloudImagesController sceneryController = new CloudImagesController(storage, visible, user::get, assets, dir.toString());
+
+        var single = sceneryController.readScenery("szu-real-01.webp", 0).data();
+        assertFalse(single.more());
+        assertEquals("jpg", single.ext());
+        assertArrayEquals(miniJpg, Base64.getDecoder().decode(single.base64()));
+
+        var fallback = sceneryController.readScenery("spot-inner-01.png", 0).data();
+        assertEquals("png", fallback.ext());
+        assertArrayEquals(fallbackPng, Base64.getDecoder().decode(fallback.base64()));
+
+        assertThrows(ApiException.class, () -> sceneryController.readScenery("../secret.jpg", 0));
+
+        var batch = sceneryController.readSceneryBatch(
+                new CloudImagesController.SceneryBatchRequest(java.util.List.of("szu-real-01.webp", "spot-inner-01.png", "missing.webp"))
+        ).data();
+        assertEquals(2, batch.items().size());
+        assertEquals("jpg", batch.items().get("szu-real-01.webp").ext());
+        assertEquals("png", batch.items().get("spot-inner-01.png").ext());
+        assertTrue(batch.remaining().isEmpty());
+    }
 }

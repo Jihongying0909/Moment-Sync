@@ -73,12 +73,11 @@ function resolveImg(url, env) {
   if (env && env.mode === 'cloud') {
     const cover = /\/uploads\/scenery\/(szu-(?:yh-(?:0[1-9]|1[0-8])|lh-(?:0[1-9]|1[0-4])))\.(?:webp|jpg)/i.exec(url);
     if (cover) return '/assets/scenery/' + cover[1].toLowerCase() + '.jpg';
-    const buddy = /^\/uploads\/scenery\/(buddy-photo-[\w-]+)\.webp$/.exec(url);
+    const avatar = /^(?:https?:\/\/[^/]+)?\/uploads\/scenery\/(avatar-[\w-]+)\.(?:webp|jpg)$/i.exec(url);
+    if (avatar) return '/assets/demo/' + avatar[1] + '.jpg';
+    const buddy = /^(?:https?:\/\/[^/]+)?\/uploads\/scenery\/(buddy-photo-[\w-]+)\.(?:webp|jpg)$/i.exec(url);
     if (buddy) return '/modules/social/demo/' + buddy[1] + '.jpg';
-    const real = /^\/uploads\/scenery\/(szu-real-[\w-]+)\.webp$/.exec(url);
-    if (real) return '/modules/post/demo/' + real[1] + '.jpg';
-    const demo = /^\/uploads\/scenery\/((?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+)\.webp$/.exec(url);
-    if (demo) return '/modules/agent/demo/' + demo[1] + '.jpg';
+    return url;
   }
   if (env && /^\/(?:uploads\/|api\/files\/)/.test(url) && /^https?:\/\//.test(env.apiBaseUrl || '')) {
     return env.apiBaseUrl.replace(/\/api\/?$/, '').replace(/\/$/, '') + url;

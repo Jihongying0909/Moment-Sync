@@ -43,8 +43,10 @@ function prepareMiniapp(out, config) {
   const demoDir = path.join(__dirname, 'demo');
   if (fs.existsSync(demoDir)) {
     for (const jpg of fs.readdirSync(demoDir)) {
-      if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art)-[\w-]+\.jpg$/i.test(jpg)) {
-        copy(path.join(demoDir, jpg), path.join(mini, 'modules/agent/demo', jpg));
+      // 仅将演示头像放入主包 assets/demo/（~70KB，全站 0ms 秒开、避免主包跨分包读 modules/agent 裂图）；
+      // 其余演示大图统一放入后端 service/uploads/scenery-mini/ 走云端微批与手机本地持久化缓存。
+      if (/^avatar-[\w-]+\.jpg$/i.test(jpg)) {
+        copy(path.join(demoDir, jpg), path.join(mini, 'assets/demo', jpg));
       }
     }
   }
@@ -56,14 +58,6 @@ function prepareMiniapp(out, config) {
       }
     }
   }
-  const postDemoDir = path.join(__dirname, 'post-demo');
-  if (fs.existsSync(postDemoDir)) {
-    for (const jpg of fs.readdirSync(postDemoDir)) {
-      if (/^szu-real-[\w-]+\.jpg$/i.test(jpg)) {
-        copy(path.join(postDemoDir, jpg), path.join(mini, 'modules/post/demo', jpg));
-      }
-    }
-  }
   const file = path.join(mini, 'project.config.json');
   const project = JSON.parse(fs.readFileSync(file, 'utf8'));
   project.appid = appid;
@@ -71,10 +65,9 @@ function prepareMiniapp(out, config) {
     ignoreUploadUnusedFiles:false, ignoreDevUnusedFiles:false});
   project.packOptions.include = [
     {type:'folder',value:'assets/scenery'},
+    {type:'folder',value:'assets/demo'},
     {type:'folder',value:'modules/scenery/maps'},
-    {type:'folder',value:'modules/agent/demo'},
     {type:'folder',value:'modules/social/demo'},
-    {type:'folder',value:'modules/post/demo'},
     {type:'file',value:'modules/memory/afternoon.mp3'}
   ];
   fs.writeFileSync(file, JSON.stringify(project, null, 2));
@@ -108,6 +101,15 @@ function prepareService(out, config) {
   for (const f of fs.readdirSync(path.join(root, 'uploads/scenery'))) {
     if (/^(?:avatar|demo-photo|user-photo|spot-inner|postcard-art|buddy-photo|szu-real)-[\w-]+\.(?:webp|jpe?g|png)$/i.test(f)) {
       copy(path.join(root, 'uploads/scenery', f), path.join(service, 'uploads/scenery', f));
+    }
+  }
+  for (const sub of ['covers', 'demo', 'social-demo', 'post-demo']) {
+    const dir = path.join(__dirname, sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const f of fs.readdirSync(dir)) {
+      if (/^[a-z0-9][a-z0-9_-]*\.jpg$/i.test(f)) {
+        copy(path.join(dir, f), path.join(service, 'uploads/scenery-mini', f));
+      }
     }
   }
 }
