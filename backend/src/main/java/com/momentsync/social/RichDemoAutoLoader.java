@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.util.List;
+import java.util.Map;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +56,7 @@ class RichDemoAutoLoader {
             if (!autoSeedEnabled) {
                 return;
             }
+            repairDuplicateSceneryMedia();
             long spotCount =
                     jdbc.sql("SELECT COUNT(*) FROM scenery_spot")
                             .query(Long.class)
@@ -127,6 +130,164 @@ CREATE TABLE IF NOT EXISTS buddy_checkin (
                 .params(table, col)
                 .query(Long.class)
                 .single();
+    }
+
+    private static final Map<String, List<String>> CURATED_MULTI_MEDIA_BY_TITLE =
+            Map.ofEntries(
+                    Map.entry(
+                            "岁末杜鹃山红杉与时光广场苹果灯：祝我们新岁皆胜意🍎",
+                            List.of(
+                                    "/uploads/scenery/spot-inner-03.webp",
+                                    "/uploads/scenery/spot-inner-34.webp",
+                                    "/uploads/scenery/szu-real-129.webp")),
+                    Map.entry(
+                            "期末冲刺夜的汇典楼：暖黄窗格与满桌彩色复习手账",
+                            List.of(
+                                    "/uploads/scenery/szu-real-21.webp",
+                                    "/uploads/scenery/buddy-photo-07.webp")),
+                    Map.entry(
+                            "金秋十月异木棉大道：抬头撞见满树温柔粉云",
+                            List.of(
+                                    "/uploads/scenery/demo-photo-06.webp",
+                                    "/uploads/scenery/szu-real-45.webp")),
+                    Map.entry(
+                            "盛夏清晨八点的文山湖：第一朵舒展的青荷与黑天鹅",
+                            List.of(
+                                    "/uploads/scenery/spot-inner-01.webp",
+                                    "/uploads/scenery/szu-real-63.webp")),
+                    Map.entry(
+                            "春日丽湖寻花手账：三月风铃木与五月蓝花楹",
+                            List.of(
+                                    "/uploads/scenery/spot-inner-21.webp",
+                                    "/uploads/scenery/spot-inner-19.webp")),
+                    Map.entry(
+                            "演会中心广场亮起了巨型红苹果灯，岁末氛围感拉满🍎",
+                            List.of(
+                                    "/uploads/scenery/szu-real-129.webp",
+                                    "/uploads/scenery/szu-real-130.webp")),
+                    Map.entry(
+                            "《写给深大的情书》：草坪满月灯与红台阶之夜",
+                            List.of(
+                                    "/uploads/scenery/szu-real-01.webp",
+                                    "/uploads/scenery/szu-real-02.webp",
+                                    "/uploads/scenery/szu-real-03.webp")),
+                    Map.entry(
+                            "10590 毕业歌会现场直击！今夜演会星海沸腾",
+                            List.of(
+                                    "/uploads/scenery/szu-real-04.webp",
+                                    "/uploads/scenery/szu-real-05.webp",
+                                    "/uploads/scenery/szu-real-06.webp")),
+                    Map.entry(
+                            "高处俯瞰荔园晚霞三部曲：球场灯火与咸蛋黄落日同框",
+                            List.of(
+                                    "/uploads/scenery/szu-real-49.webp",
+                                    "/uploads/scenery/szu-real-50.webp",
+                                    "/uploads/scenery/szu-real-51.webp")),
+                    Map.entry(
+                            "晚上十点半的图书馆：每一扇暖光窗格都在发光",
+                            List.of(
+                                    "/uploads/scenery/szu-real-21.webp",
+                                    "/uploads/scenery/szu-real-22.webp",
+                                    "/uploads/scenery/szu-real-23.webp")),
+                    Map.entry(
+                            "元平田径场三部曲：晴空双子塔、落日金跑道与雨夜灯光",
+                            List.of(
+                                    "/uploads/scenery/szu-real-24.webp",
+                                    "/uploads/scenery/szu-real-25.webp",
+                                    "/uploads/scenery/szu-real-26.webp")),
+                    Map.entry(
+                            "夜色里的汇星楼方洞灯火与南区圆环连廊暮色",
+                            List.of(
+                                    "/uploads/scenery/szu-real-134.webp",
+                                    "/uploads/scenery/szu-real-135.webp",
+                                    "/uploads/scenery/szu-real-133.webp")),
+                    Map.entry(
+                            "纯白几何洞洞楼：百看不厌的深大建筑线条美学",
+                            List.of(
+                                    "/uploads/scenery/szu-real-16.webp",
+                                    "/uploads/scenery/szu-real-17.webp",
+                                    "/uploads/scenery/szu-real-18.webp")));
+
+    private static final Map<Long, List<String>> FALLBACK_MEDIA_BY_SPOT =
+            Map.ofEntries(
+                    Map.entry(1L, List.of("/uploads/scenery/spot-inner-01.webp", "/uploads/scenery/szu-real-63.webp", "/uploads/scenery/szu-real-64.webp")),
+                    Map.entry(2L, List.of("/uploads/scenery/spot-inner-02.webp", "/uploads/scenery/szu-real-67.webp", "/uploads/scenery/szu-real-68.webp")),
+                    Map.entry(3L, List.of("/uploads/scenery/spot-inner-03.webp", "/uploads/scenery/demo-photo-02.webp", "/uploads/scenery/spot-inner-34.webp")),
+                    Map.entry(4L, List.of("/uploads/scenery/spot-inner-04.webp", "/uploads/scenery/demo-photo-08.webp", "/uploads/scenery/spot-inner-33.webp")),
+                    Map.entry(5L, List.of("/uploads/scenery/demo-photo-06.webp", "/uploads/scenery/spot-inner-05.webp", "/uploads/scenery/szu-real-45.webp")),
+                    Map.entry(7L, List.of("/uploads/scenery/spot-inner-07.webp", "/uploads/scenery/szu-real-16.webp", "/uploads/scenery/szu-real-18.webp")),
+                    Map.entry(8L, List.of("/uploads/scenery/spot-inner-08.webp", "/uploads/scenery/demo-photo-01.webp", "/uploads/scenery/buddy-photo-07.webp")),
+                    Map.entry(9L, List.of("/uploads/scenery/spot-inner-09.webp", "/uploads/scenery/szu-real-04.webp", "/uploads/scenery/szu-real-01.webp")),
+                    Map.entry(10L, List.of("/uploads/scenery/spot-inner-10.webp", "/uploads/scenery/szu-real-79.webp", "/uploads/scenery/szu-real-80.webp")),
+                    Map.entry(11L, List.of("/uploads/scenery/spot-inner-11.webp", "/uploads/scenery/demo-photo-05.webp", "/uploads/scenery/szu-real-75.webp")),
+                    Map.entry(12L, List.of("/uploads/scenery/spot-inner-12.webp", "/uploads/scenery/demo-photo-03.webp", "/uploads/scenery/buddy-photo-15.webp")),
+                    Map.entry(13L, List.of("/uploads/scenery/spot-inner-19.webp", "/uploads/scenery/szu-real-14.webp", "/uploads/scenery/szu-real-15.webp")),
+                    Map.entry(14L, List.of("/uploads/scenery/spot-inner-20.webp", "/uploads/scenery/szu-real-34.webp", "/uploads/scenery/szu-real-65.webp")),
+                    Map.entry(16L, List.of("/uploads/scenery/spot-inner-22.webp", "/uploads/scenery/szu-real-49.webp", "/uploads/scenery/szu-real-51.webp")),
+                    Map.entry(17L, List.of("/uploads/scenery/spot-inner-23.webp", "/uploads/scenery/szu-real-71.webp", "/uploads/scenery/szu-real-73.webp")),
+                    Map.entry(18L, List.of("/uploads/scenery/spot-inner-24.webp", "/uploads/scenery/szu-real-74.webp", "/uploads/scenery/szu-real-07.webp")),
+                    Map.entry(19L, List.of("/uploads/scenery/spot-inner-25.webp", "/uploads/scenery/szu-real-35.webp", "/uploads/scenery/szu-real-70.webp")),
+                    Map.entry(20L, List.of("/uploads/scenery/spot-inner-26.webp", "/uploads/scenery/szu-real-10.webp", "/uploads/scenery/szu-real-83.webp")));
+
+    /**
+     * 幂等修复早期 seed_rich_demo_cloud.sql 按 p.id 取模覆写导致的“同帖多图全变成同一张 /uploads/scenery/*”历史数据。
+     * 仅作用于同一 post_id 下存在多条且全部指向同一张 /uploads/scenery/ 图片的记录，绝不改动用户实拍图。
+     */
+    private void repairDuplicateSceneryMedia() {
+        List<Long> affectedPostIds =
+                jdbc.sql(
+                                """
+                                SELECT post_id
+                                FROM post_media
+                                GROUP BY post_id
+                                HAVING COUNT(*) > 1
+                                   AND COUNT(DISTINCT media_url) = 1
+                                   AND MIN(media_url) LIKE '/uploads/scenery/%'
+                                """)
+                        .query(Long.class)
+                        .list();
+        if (affectedPostIds.isEmpty()) {
+            return;
+        }
+        int repairedPosts = 0;
+        for (Long postId : affectedPostIds) {
+            var postMeta =
+                    jdbc.sql("SELECT title, scenery_spot_id FROM post WHERE id = ?")
+                            .param(postId)
+                            .query((rs, rowNum) -> Map.entry(
+                                    rs.getString("title") == null ? "" : rs.getString("title"),
+                                    rs.getObject("scenery_spot_id") == null
+                                            ? 0L
+                                            : rs.getLong("scenery_spot_id")))
+                            .optional();
+            if (postMeta.isEmpty()) {
+                continue;
+            }
+            String title = postMeta.get().getKey();
+            long spotId = postMeta.get().getValue();
+            List<String> urls = CURATED_MULTI_MEDIA_BY_TITLE.get(title);
+            if (urls == null && spotId > 0) {
+                urls = FALLBACK_MEDIA_BY_SPOT.get(spotId);
+            }
+            if (urls == null || urls.size() < 2) {
+                continue;
+            }
+            List<Long> mediaIds =
+                    jdbc.sql("SELECT id FROM post_media WHERE post_id = ? ORDER BY sort_order ASC, id ASC")
+                            .param(postId)
+                            .query(Long.class)
+                            .list();
+            for (int i = 0; i < mediaIds.size(); i++) {
+                String targetUrl = urls.get(i % urls.size());
+                jdbc.sql("UPDATE post_media SET media_url = ? WHERE id = ?")
+                        .params(targetUrl, mediaIds.get(i))
+                        .update();
+            }
+            repairedPosts++;
+        }
+        if (repairedPosts > 0) {
+            log.info("Repaired duplicate scenery media URLs on {} posts", repairedPosts);
+        }
     }
 
     private String loadSeedSql() throws Exception {
