@@ -53,12 +53,27 @@ class Week2DiscoveryAdapters {
                                 new AgentRecommendation.Match(
                                         Long.parseLong(m.userId()),
                                         m.similarityPercent(),
-                                        m.common().values().stream()
-                                                .flatMap(Collection::stream)
-                                                .distinct()
-                                                .toList(),
+                                        readableCommonPoints(m.common()),
                                         "按公开标签、圈子、地点和互动计算"))
                         .toList();
+    }
+
+    static List<String> readableCommonPoints(Map<String, List<String>> common) {
+        if (common == null || common.isEmpty()) return List.of();
+        var points = new LinkedHashSet<String>();
+        common.forEach((key, values) -> {
+            if (values == null || values.isEmpty()) return;
+            if ("INTERACTION".equals(key)) {
+                points.add("共同互动过 " + values.size() + " 篇印记");
+            } else {
+                for (String value : values) {
+                    if (value != null && !value.isBlank()) {
+                        points.add(value.strip());
+                    }
+                }
+            }
+        });
+        return List.copyOf(points);
     }
 
     private static void put(Map<String, String> values, String key, Object value) {

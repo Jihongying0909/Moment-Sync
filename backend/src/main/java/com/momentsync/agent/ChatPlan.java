@@ -5,14 +5,14 @@ import java.time.format.DateTimeParseException;
 import java.util.Set;
 
 record ChatPlan(Intent intent, AgentSearch.Criteria criteria, String title, String description, String reply) {
-    enum Intent { SEARCH, SIMILAR_USERS, STORY_DRAFT, GENERAL }
+    enum Intent { SEARCH, SIMILAR_USERS, STORY_DRAFT, SCENERY, GENERAL }
 
     static ChatPlan from(ModelOutput model) {
         try {
             var intent = Intent.valueOf(model.text("intent", 20));
             return switch (intent) {
                 case GENERAL -> new ChatPlan(intent, null, "", "", model.text("reply", 600));
-                case SIMILAR_USERS -> new ChatPlan(intent, null, "", "", "");
+                case SIMILAR_USERS, SCENERY -> new ChatPlan(intent, null, "", "", "");
                 case SEARCH -> new ChatPlan(intent, criteria(model, false), "", "", "");
                 case STORY_DRAFT -> new ChatPlan(intent, criteria(model, true),
                         model.text("storyTitle", 100), model.text("storyDescription", 500), "");

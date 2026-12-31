@@ -278,7 +278,17 @@ const app = createApp({components:{Inbox,MailPrint,CameraPal,Companion,UserCard,
    if(!q||thinking.value)return
    thinking.value=true
    guideError.value=''
-   const history=agentMessages.value.slice(-6)
+   const history=agentMessages.value.slice(-6).map(m=>{
+     let text=String(m.content||'')
+     if(m.role==='assistant'&&m.result){
+       const extra=[]
+       if(m.result.posts?.length)extra.push('查到印记：'+m.result.posts.slice(0,5).map(p=>`${p.title}(#${p.id})`).join('、'))
+       if(m.result.scenerySpots?.length)extra.push('推荐风物：'+m.result.scenerySpots.map(s=>s.name).join('、'))
+       if(m.result.storyDraft?.title)extra.push('已生成草稿：《'+m.result.storyDraft.title+'》')
+       if(extra.length)text+=' ['+extra.join('；')+']'
+     }
+     return {role:m.role==='assistant'?'assistant':'user',content:text.slice(0,900)}
+   })
    agentMessages.value.push({role:'user',content:q})
    question.value=''
    showLatestReply()
@@ -447,8 +457,8 @@ const app = createApp({components:{Inbox,MailPrint,CameraPal,Companion,UserCard,
 <div :class="['agent-message',m.role]">
   <div class="msg-meta-row">
     <small>{{m.role==='user'?'我':'小拾 · 记忆向导'}}</small>
-    <span v-if="m.role!=='user'&&(m.result?.posts?.length||m.result?.similarUsers?.length||m.result?.storyDraft)" class="msg-type-pill">
-      {{m.result?.storyDraft?'▤ 故事集策展草稿':m.result?.posts?.length?('☼ 关联印记 '+m.result.posts.length+' 篇'):('◎ 同频推荐 '+m.result.similarUsers.length+' 人')}}
+    <span v-if="m.role!=='user'&&(m.result?.posts?.length||m.result?.similarUsers?.length||m.result?.storyDraft||m.result?.scenerySpots?.length)" class="msg-type-pill">
+      {{m.result?.storyDraft?'▤ 故事集策展草稿':m.result?.scenerySpots?.length&&!m.result?.posts?.length?('❀ 当季风物 '+m.result.scenerySpots.length+' 处'):m.result?.posts?.length?('☼ 关联印记 '+m.result.posts.length+' 篇'):('◎ 同频推荐 '+m.result.similarUsers.length+' 人')}}
     </span>
   </div>
   <p>{{m.content}}</p>
@@ -462,6 +472,21 @@ const app = createApp({components:{Inbox,MailPrint,CameraPal,Companion,UserCard,
         <div class="ai-post-copy">
           <strong>{{p.title||'未命名印记'}}</strong>
           <small>{{[String(p.eventDate||p.createdAt||'').slice(0,10),p.campusLocation,p.mood].filter(Boolean).join(' · ')||'点击翻阅详情'}}</small>
+        </div>
+        <em class="ai-card-arrow">↗</em>
+      </button>
+    </div>
+  </div>
+
+  <div v-if="m.result?.scenerySpots?.length" class="ai-cards-section">
+    <span class="ai-sec-label">❀ 为你推荐的当季校园风物</span>
+    <div class="ai-post-grid">
+      <button type="button" class="ai-post-card ai-spot-card" v-for="s in m.result.scenerySpots" :key="s.id" @click="palOpen=false;go('scenery')">
+        <img v-if="s.coverUrl" :src="$mediaSrc(s.coverUrl)" :alt="s.name" loading="lazy">
+        <span v-else class="ai-post-fallback">❀</span>
+        <div class="ai-post-copy">
+          <strong>{{s.name}} · {{s.campus==='LIHU'?'丽湖':'粤海'}}</strong>
+          <small>{{s.photoTip||s.locationHint||s.description}}</small>
         </div>
         <em class="ai-card-arrow">↗</em>
       </button>

@@ -40,7 +40,7 @@ function settings() {
   throw createError('拾光助手尚未完成宿主初始化', 'NOT_CONFIGURED');
 }
 
-function apiRequest(path, method, data, timeout = 30000) {
+function apiRequest(path, method, data, timeout = 50000) {
   const current = settings();
   return current.request({ path, method, data, authRequired: true, timeout });
 }

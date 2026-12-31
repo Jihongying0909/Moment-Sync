@@ -51,6 +51,34 @@ class ScenerySeasonService {
         return fallback(candidates.stream().limit(3).toList());
     }
 
+    List<SpotView> findSpots(String campus, int month, int limit) {
+        int safeMonth = (month >= 1 && month <= 12) ? month : com.momentsync.post.PostVisibility.now().getMonthValue();
+        int safeLimit = Math.max(1, Math.min(6, limit));
+        String normalized = campus == null ? "" : campus.strip().toUpperCase(Locale.ROOT);
+        List<Spot> pool;
+        if ("YUEHAI".equals(normalized) || "LIHU".equals(normalized)) {
+            pool = candidates(normalized, safeMonth);
+        } else {
+            List<Spot> all = spots.all();
+            List<Spot> inSeason = new ArrayList<>();
+            Set<String> chosen = new HashSet<>();
+            for (Spot spot : all) {
+                if (spot.bloomMonths().contains(safeMonth) && chosen.add(spot.id())) {
+                    inSeason.add(spot);
+                }
+            }
+            if (inSeason.size() < safeLimit) {
+                for (Spot spot : all) {
+                    if (spot.bloomMonths().size() == 12 && chosen.add(spot.id())) {
+                        inSeason.add(spot);
+                    }
+                }
+            }
+            pool = inSeason;
+        }
+        return pool.stream().limit(safeLimit).map(SpotView::of).toList();
+    }
+
     private List<Spot> candidates(String campus, int month) {
         List<Spot> sameCampus = spots.all().stream().filter(spot -> spot.campus().equals(campus)).toList();
         List<Spot> candidates = new ArrayList<>();

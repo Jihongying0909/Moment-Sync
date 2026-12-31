@@ -58,7 +58,26 @@ async function executeConfirmed(){
   }
 }
 
-async function suggest(row){suggesting.value=String(row.id);actionError.value='';try{const data=await getReportAiSuggestion(row.id);row.aiSuggestion=data?.suggestion||data?.recommendation||data?.content||JSON.stringify(data);row.aiRisk=data?.riskLevel||data?.risk||''}catch(e){actionError.value=`AI 建议暂不可用：${e.message}`}finally{suggesting.value=''}}
+const RISK_LABELS={HIGH:'高风险',MEDIUM:'中风险',LOW:'低风险'}
+const ACTION_LABELS={OFFLINE:'建议下架印记',DELETE_COMMENT:'建议删除评论',REJECT:'建议驳回',NONE:'建议人工复核'}
+function riskLabel(risk){return RISK_LABELS[risk]||risk||''}
+function actionLabel(action){return ACTION_LABELS[action]||''}
+
+async function suggest(row){
+  suggesting.value=String(row.id)
+  actionError.value=''
+  try{
+    const data=await getReportAiSuggestion(row.id)
+    row.aiSuggestion=data?.suggestion||data?.recommendation||data?.content||JSON.stringify(data)
+    row.aiRisk=data?.riskLevel||data?.risk||''
+    row.aiAction=data?.recommendedAction||''
+    row.aiSource=data?.source||''
+  }catch(e){
+    actionError.value=`AI 建议暂不可用：${e.message}`
+  }finally{
+    suggesting.value=''
+  }
+}
 onMounted(load)
 </script>
 <template>
@@ -80,10 +99,26 @@ onMounted(load)
               查看原印记详情
             </button>
           </p>
-          <div v-if="row.aiSuggestion" class="ai-suggestion"><strong>AI 建议 <span v-if="row.aiRisk">· {{row.aiRisk}}</span></strong><p>{{row.aiSuggestion}}</p></div>
+          <div v-if="row.aiSuggestion" class="ai-suggestion">
+            <div class="ai-suggestion__head">
+              <strong>AI 建议</strong>
+              <span v-if="row.aiRisk" class="ai-risk-badge" :class="`is-${row.aiRisk}`">{{riskLabel(row.aiRisk)}}</span>
+              <span v-if="row.aiAction" class="ai-action-badge">{{actionLabel(row.aiAction)}}</span>
+              <span v-if="row.aiSource" class="agent-source-badge" :class="{'is-fallback':row.aiSource==='FALLBACK'}">{{row.aiSource==='FALLBACK'?'规则兜底':'AI 分析'}}</span>
+            </div>
+            <p>{{row.aiSuggestion}}</p>
+            <button
+              v-if="(row.status==='PENDING'||status==='PENDING')&&['OFFLINE','DELETE_COMMENT','REJECT'].includes(row.aiAction)"
+              type="button"
+              class="ai-apply-btn"
+              @click="askAct(row,row.aiAction)"
+            >
+              按建议去确认（{{actionLabel(row.aiAction).replace('建议','')}}）→
+            </button>
+          </div>
         </div>
         <div class="report-card__actions">
-          <button class="secondary-button" type="button" :disabled="suggesting===String(row.id)" @click="suggest(row)">{{suggesting===String(row.id)?'分析中…':'✨ AI 处理建议'}}</button>
+          <button v-if="row.status==='PENDING'||status==='PENDING'" class="secondary-button" type="button" :disabled="suggesting===String(row.id)" @click="suggest(row)">{{suggesting===String(row.id)?'分析中…':'✨ AI 处理建议'}}</button>
           <template v-if="row.status==='PENDING'||status==='PENDING'">
             <button class="danger-button" type="button" @click="askAct(row,row.targetType==='COMMENT'?'DELETE_COMMENT':'OFFLINE')">确认违规</button>
             <button class="secondary-button" type="button" @click="askAct(row,'REJECT')">驳回</button>
