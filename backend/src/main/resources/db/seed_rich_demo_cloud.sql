@@ -357,76 +357,77 @@ CREATE TABLE IF NOT EXISTS buddy_checkin (
   INDEX idx_bchk_user_date (user_id, checkin_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 按帖子所属风物点位与标题语义精准校准全部历史帖子（post_id < 200）配图，杜绝“写荷花配云吞面/写跑步配竹影”的图文错位！
+-- 按帖子所属风物点位与标题语义精准校准旧测试封面图（post_id < 200 且仍指向 szu-yh/lh 点位封面），绝不覆盖用户真实上传图片，且按 sort_order 区分同帖多图
 UPDATE post_media pm
 JOIN post p ON p.id = pm.post_id
 SET pm.media_url = CASE
   WHEN p.id = 122 THEN '/uploads/scenery/spot-inner-14.webp'
   WHEN p.id IN (106, 144) THEN '/uploads/scenery/spot-inner-01.webp'
-  WHEN p.scenery_spot_id = 1 THEN ELT((p.id MOD 5) + 1,
+  WHEN p.scenery_spot_id = 1 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 5) + 1,
     '/uploads/scenery/spot-inner-01.webp', '/uploads/scenery/szu-real-63.webp',
     '/uploads/scenery/szu-real-64.webp',   '/uploads/scenery/szu-real-65.webp',
     '/uploads/scenery/szu-real-66.webp')
-  WHEN p.scenery_spot_id = 2 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 2 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-02.webp', '/uploads/scenery/szu-real-67.webp',
     '/uploads/scenery/szu-real-68.webp',   '/uploads/scenery/szu-real-69.webp')
-  WHEN p.scenery_spot_id = 3 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 3 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-03.webp', '/uploads/scenery/demo-photo-02.webp',
     '/uploads/scenery/spot-inner-34.webp', '/uploads/scenery/buddy-photo-12.webp')
-  WHEN p.scenery_spot_id = 4 THEN ELT((p.id MOD 3) + 1,
+  WHEN p.scenery_spot_id = 4 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 3) + 1,
     '/uploads/scenery/spot-inner-04.webp', '/uploads/scenery/demo-photo-08.webp',
     '/uploads/scenery/spot-inner-33.webp')
-  WHEN p.scenery_spot_id = 5 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 5 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/demo-photo-06.webp', '/uploads/scenery/spot-inner-05.webp',
     '/uploads/scenery/szu-real-45.webp',   '/uploads/scenery/szu-real-46.webp')
   WHEN p.scenery_spot_id = 6 THEN '/uploads/scenery/spot-inner-06.webp'
-  WHEN p.scenery_spot_id = 7 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 7 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-07.webp', '/uploads/scenery/szu-real-16.webp',
     '/uploads/scenery/szu-real-18.webp',   '/uploads/scenery/szu-real-72.webp')
-  WHEN p.scenery_spot_id = 8 THEN ELT((p.id MOD 6) + 1,
+  WHEN p.scenery_spot_id = 8 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 6) + 1,
     '/uploads/scenery/spot-inner-08.webp', '/uploads/scenery/demo-photo-01.webp',
     '/uploads/scenery/buddy-photo-01.webp','/uploads/scenery/buddy-photo-02.webp',
     '/uploads/scenery/buddy-photo-05.webp','/uploads/scenery/buddy-photo-07.webp')
-  WHEN p.scenery_spot_id = 9 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 9 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-09.webp', '/uploads/scenery/szu-real-04.webp',
     '/uploads/scenery/szu-real-06.webp',   '/uploads/scenery/szu-real-01.webp')
-  WHEN p.scenery_spot_id = 10 THEN ELT((p.id MOD 5) + 1,
+  WHEN p.scenery_spot_id = 10 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 5) + 1,
     '/uploads/scenery/spot-inner-10.webp', '/uploads/scenery/szu-real-79.webp',
     '/uploads/scenery/szu-real-80.webp',   '/uploads/scenery/szu-real-81.webp',
     '/uploads/scenery/szu-real-82.webp')
-  WHEN p.scenery_spot_id = 11 THEN ELT((p.id MOD 6) + 1,
+  WHEN p.scenery_spot_id = 11 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 6) + 1,
     '/uploads/scenery/spot-inner-11.webp', '/uploads/scenery/demo-photo-05.webp',
     '/uploads/scenery/szu-real-75.webp',   '/uploads/scenery/szu-real-76.webp',
     '/uploads/scenery/szu-real-77.webp',   '/uploads/scenery/szu-real-78.webp')
-  WHEN p.scenery_spot_id = 12 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 12 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-12.webp', '/uploads/scenery/demo-photo-03.webp',
     '/uploads/scenery/buddy-photo-15.webp','/uploads/scenery/spot-inner-31.webp')
-  WHEN p.scenery_spot_id = 13 THEN ELT((p.id MOD 3) + 1,
+  WHEN p.scenery_spot_id = 13 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 3) + 1,
     '/uploads/scenery/spot-inner-19.webp', '/uploads/scenery/szu-real-14.webp',
     '/uploads/scenery/szu-real-15.webp')
-  WHEN p.scenery_spot_id = 14 THEN ELT((p.id MOD 3) + 1,
+  WHEN p.scenery_spot_id = 14 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 3) + 1,
     '/uploads/scenery/spot-inner-20.webp', '/uploads/scenery/szu-real-34.webp',
     '/uploads/scenery/szu-real-65.webp')
   WHEN p.scenery_spot_id = 15 THEN '/uploads/scenery/spot-inner-21.webp'
-  WHEN p.scenery_spot_id = 16 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 16 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-22.webp', '/uploads/scenery/szu-real-49.webp',
     '/uploads/scenery/szu-real-51.webp',   '/uploads/scenery/szu-real-81.webp')
-  WHEN p.scenery_spot_id = 17 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 17 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-23.webp', '/uploads/scenery/szu-real-71.webp',
     '/uploads/scenery/szu-real-73.webp',   '/uploads/scenery/szu-real-61.webp')
-  WHEN p.scenery_spot_id = 18 THEN ELT((p.id MOD 3) + 1,
+  WHEN p.scenery_spot_id = 18 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 3) + 1,
     '/uploads/scenery/spot-inner-24.webp', '/uploads/scenery/szu-real-74.webp',
     '/uploads/scenery/szu-real-07.webp')
-  WHEN p.scenery_spot_id = 19 THEN ELT((p.id MOD 4) + 1,
+  WHEN p.scenery_spot_id = 19 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 4) + 1,
     '/uploads/scenery/spot-inner-25.webp', '/uploads/scenery/szu-real-35.webp',
     '/uploads/scenery/szu-real-70.webp',   '/uploads/scenery/szu-real-69.webp')
-  WHEN p.scenery_spot_id = 20 THEN ELT((p.id MOD 5) + 1,
+  WHEN p.scenery_spot_id = 20 THEN ELT(((p.id + COALESCE(pm.sort_order, 0)) MOD 5) + 1,
     '/uploads/scenery/spot-inner-26.webp', '/uploads/scenery/szu-real-10.webp',
     '/uploads/scenery/szu-real-83.webp',   '/uploads/scenery/szu-real-84.webp',
     '/uploads/scenery/szu-real-85.webp')
   ELSE pm.media_url
 END
-WHERE p.id < 200;
+WHERE p.id < 200
+  AND (pm.media_url LIKE '/uploads/scenery/szu-yh-%' OR pm.media_url LIKE '/uploads/scenery/szu-lh-%');
 
 INSERT INTO post_media (id, post_id, media_type, media_url, sort_order)
 SELECT 191, 1, 'IMAGE', '/uploads/scenery/buddy-photo-05.webp', 0 FROM post WHERE id = 1
