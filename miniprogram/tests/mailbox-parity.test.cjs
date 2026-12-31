@@ -31,7 +31,7 @@ test('信箱置顶、未读和草稿按用户隔离',()=>{
   p.pickMode({currentTarget:{dataset:{mode:'unread'}}})
   assert.equal(p.data.visibleRooms.length,1)
 })
-test('查记录可按发送人和类型定位且表情不超过上限',()=>{
+test('查记录可按发送人和类型定位',()=>{
  const p=load('chat/pages/room')
  p.data.memberNames={'9':'小云'}
  p.data.messages=[{id:'11',messageType:'IMAGE',senderId:'9'},{id:'12',messageType:'TEXT',text:'早安',senderId:'9'}]
@@ -41,9 +41,51 @@ test('查记录可按发送人和类型定位且表情不超过上限',()=>{
  assert.equal(p.data.hits.length,1)
  p.jumpRecord({currentTarget:{dataset:{id:p.data.hits[0].id}}})
  assert.equal(p.data.scrollIntoView,'msg-11')
- p.data.inputText='a'.repeat(1999)
+})
+test('聊天输入允许超长草稿，表情按码点计数，只有发送时限制 2000 字',async()=>{
+ const sent=[], notices=[]
+ const p=load('chat/pages/room',{}, {showToast:o=>notices.push(o.title)})
+ p.dispatchSend=async msg=>{sent.push(msg.content);return true}
+ const body='字'.repeat(1999)+'😊'
+ p.onInput({detail:{value:body.slice(0,1999)}})
  p.addFace({currentTarget:{dataset:{face:'😊'}}})
- assert.equal(p.data.inputText.length,1999)
+ assert.equal(p.data.inputText,body)
+ assert.equal(p.data.messageLength,2000)
+ p.addFace({currentTarget:{dataset:{face:'丙'}}})
+ assert.equal(p.data.messageLength,2001)
+ await p.onSend()
+ assert.equal(sent.length,0)
+ assert.equal(p.data.inputText,body+'丙')
+ assert.match(notices[0],/分开发送/)
+ p.onInput({detail:{value:body}})
+ await p.onSend()
+ assert.deepEqual(sent,[body])
+ assert.equal(p.data.messageLength,0)
+})
+test('引用、换行和去除首尾空格后的正文一起计数，取消引用立即恢复',async()=>{
+ const p=load('chat/pages/room',{}, {showActionSheet:o=>o.success({tapIndex:1}),showToast:()=>{}})
+ p.data.messages=[{text:'好'}]
+ p.onInput({detail:{value:'  '+'文'.repeat(1997)+'  '}})
+ p.textActions({currentTarget:{dataset:{index:0}}})
+ assert.equal(p.data.messageLength,2001)
+ p.dispatchSend=async()=>assert.fail('超长消息不应提交')
+ await p.onSend()
+ p.cancelQuote()
+ assert.equal(p.data.messageLength,1997)
+})
+test('从本地恢复超长草稿不会截掉末尾的表情，多行输入仍可增长至三行',()=>{
+ const body='字'.repeat(1999)+'😊结束'
+ const p=load('chat/pages/room',{auth:{getUser:()=>({id:6})}},{getStorageSync:()=>body})
+ p.initWebSocket=()=>{}
+ p.loadHistory=()=>{}
+ p.onLoad({id:'b'})
+ assert.equal(p.data.inputText,body)
+ assert.equal(p.data.messageLength,2002)
+ p.onInputLineChange({detail:{lineCount:20}})
+ assert.equal(p.data.inputHeight,152)
+ const view=fs.readFileSync(path.join(__dirname,'../modules/chat/pages/room/index.wxml'),'utf8')
+ assert.match(view,/<textarea[^>]*maxlength="-1"/)
+ assert.match(view,/disabled="[^"]*messageLength > messageLimit/)
 })
 test('跨页好友去重，筛选不丢失勾选',async()=>{
  const more=require('../modules/chat/more-friends')

@@ -9,6 +9,18 @@
 
 const { getServices } = require('../../../../app');
 
+// 与后端 ChatMessages 的 codePointCount 一致，限制单次发送，不截断编辑中的草稿。
+const MESSAGE_LIMIT = 2000;
+
+function messageContent(text, quote) {
+  const body = text.trim();
+  return quote ? '「' + quote + '」\n' + body : body;
+}
+
+function messageLength(text, quote) {
+  return Array.from(messageContent(text, quote)).length;
+}
+
 function compareMessageIds(first, second) {
   return first.length - second.length || first.localeCompare(second);
 }
@@ -197,7 +209,7 @@ Page({
     sharing:false, sharePage:1, shareRows:[], shareMore:false, shareBusy:false, shareError:'',
     inputText: '', memberNames:{}, finding:false, recordQuery:'', hits:[], kind:0,
     kinds:['全部','文字','图片','明信片','印记'], faces:['😊','😂','🥹','🥳','🤔','😴','😭','🤗','👍','👏','🙌','💪','❤️','🌷','🍀','☀️','🌙','📷','✨','🎓'], showFaces:false,
-    inputHeight: 72,
+    inputHeight: 72, quote: '', messageLimit: MESSAGE_LIMIT, messageLength: 0,
     status: 'connecting',
     myId: '',
     scrollIntoView: '', newBelow:0,
@@ -264,12 +276,12 @@ Page({
       const app=getApp();
       this.drafts=app.chatDrafts || (app.chatDrafts={});
       this.draftKey=this.data.myId+':'+this.data.conversationId;
-      this.setData({inputText:this.drafts[this.draftKey]||''});
+      this.updateComposer(this.drafts[this.draftKey] || '');
     }
     if(this.draftKey){
       try{
         const stored=wx.getStorageSync('draft.'+this.draftKey);
-        if(typeof stored==='string' && !this.data.inputText)this.setData({inputText:stored.slice(0,2000)});
+        if (typeof stored === 'string' && !this.data.inputText) this.updateComposer(stored);
       }catch(_){}
     }
     this.initWebSocket();
@@ -503,8 +515,7 @@ Page({
 
   toggleFaces(){this.setData({showFaces:!this.data.showFaces,sharing:false,finding:false});},
   addFace(e){
-    const next=this.data.inputText+e.currentTarget.dataset.face;
-    if(!this.data.sending && next.length<=2000)this.setData({inputText:next});
+    if (!this.data.sending) this.editText(this.data.inputText + e.currentTarget.dataset.face);
   },
   toggleFinder(){
     this.setData({finding:!this.data.finding,showFaces:false,sharing:false});
@@ -570,10 +581,18 @@ Page({
     else delete this.drafts[this.draftKey];
     try{if(value)wx.setStorageSync(storage,value);else wx.removeStorageSync(storage);}catch(_){}
   },
+  updateComposer(inputText, quote = this.data.quote) {
+    this.setData({ inputText, quote, messageLength: messageLength(inputText, quote) });
+  },
+
+  editText(value) {
+    this.updateComposer(value);
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = setTimeout(() => this.saveDraft(this.data.inputText), 450);
+  },
+
   onInput(e) {
-    if(this.saveTimer)clearTimeout(this.saveTimer);
-    this.saveTimer=setTimeout(()=>this.saveDraft(this.data.inputText),450);
-    this.setData({ inputText: e.detail.value });
+    this.editText(e.detail.value);
   },
 
   // 输入行高随内容增长：默认一行、最多三行；超过三行高度固定，由 textarea 自身内部滚动查看上下文。
@@ -731,23 +750,25 @@ Page({
       if(tapIndex===0)return wx.setClipboardData({data:message.text});
       if(tapIndex===1 && canReply){
         const chars=Array.from(message.text.replace(/\s+/g,' ').trim());
-        this.setData({quote:chars.slice(0,100).join('')+(chars.length>100?'…':'')});
+        this.updateComposer(this.data.inputText, chars.slice(0, 100).join('') + (chars.length > 100 ? '…' : ''));
       }
     }});
   },
-  cancelQuote(){this.setData({quote:''});},
+  cancelQuote() { this.updateComposer(this.data.inputText, ''); },
   async onSend() {
     const typed=this.data.inputText.trim();
     if(!typed||this.data.sending)return;
-    const content=this.data.quote?'「'+this.data.quote+'」\n'+typed:typed;
-    if(Array.from(content).length>2000)return wx.showToast({title:'含引用最多 2000 字，请缩短回复',icon:'none'});
+    const content = messageContent(typed, this.data.quote);
+    if (Array.from(content).length > MESSAGE_LIMIT) {
+      return wx.showToast({ title: '单条最多 ' + MESSAGE_LIMIT + ' 字，请分开发送', icon: 'none' });
+    }
 
     this.setData({ sending: true });
     try {
       const ok = await this.dispatchSend({ messageType: 'TEXT', content });
       if (ok) {
         if(this.saveTimer)clearTimeout(this.saveTimer);this.saveDraft("");
-        this.setData({ inputText: '', quote:'', inputHeight: 72,showFaces:false });
+        this.setData({ inputText: '', quote:'', messageLength: 0, inputHeight: 72,showFaces:false });
       }
     } finally {
       this.setData({ sending: false });

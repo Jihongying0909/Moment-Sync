@@ -144,6 +144,11 @@
     <button class="tool-btn" disabled="{{sending}}" bindtap="onSendImage">图片</button>
     <button class="tool-btn" disabled="{{sending}}" bindtap="onSharePostCard">{{sharing?"收起":"分享印记"}}</button>
   </view>
+  <view wx:if="{{messageLength >= messageLimit - 200}}" class="length-hint {{messageLength > messageLimit ? 'over-limit' : ''}}">
+    <text wx:if="{{messageLength > messageLimit}}">已超出 {{messageLength - messageLimit}} 字，请分开发送</text>
+    <text wx:elif="{{messageLength === messageLimit}}">已达单条上限</text>
+    <text>{{quote ? '含引用 ' : ''}}{{messageLength}} / {{messageLimit}}</text>
+  </view>
   <view class="input-bar">
     <textarea
       class="input"
@@ -155,9 +160,9 @@
       confirm-type="send"
       bindconfirm="onSend"
       cursor-spacing="20"
-      maxlength="2000"
+      maxlength="-1"
       style="height: {{inputHeight}}rpx;"
     ></textarea>
-    <button class="send-btn" loading="{{sending}}" disabled="{{sending || !inputText}}" bindtap="onSend">发送</button>
+    <button class="send-btn" loading="{{sending}}" disabled="{{sending || !inputText || messageLength > messageLimit}}" bindtap="onSend">发送</button>
   </view>
 </view>
