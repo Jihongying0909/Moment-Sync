@@ -50,6 +50,18 @@
 .bubble-state { font-size: 20rpx; color: #95988b; }
 .bubble-state.failed { color: #8c3b28; text-decoration: underline; }
 .muted { color: #95988b; font-size: 26rpx; }
+.length-hint {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  padding: 4rpx 24rpx 8rpx;
+  background: #fffdf6;
+  color: #505d43;
+  font-size: 24rpx;
+}
+.length-hint text:last-child { margin-left: auto; }
+.length-hint.over-limit { color: #9b3527; }
+
 /* 输入栏固定在底部：flex-shrink:0 防止被消息区挤压；
    padding-bottom 叠加安全区，键盘弹起时输入框与按钮浮于键盘上方。 */
 .input-bar { display: flex; flex-shrink: 0; padding: 20rpx; background: #fffdf6; align-items: flex-end; border-top: 2rpx solid #d8decf; padding-bottom: calc(20rpx + env(safe-area-inset-bottom)); }
