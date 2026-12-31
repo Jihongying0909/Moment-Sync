@@ -84,7 +84,7 @@ test('同频广场 hub 解析共学看板、六大场景筛选及云端 buddy-ph
   assert.equal(lastBuddyParams.category, 'READING');
   assert.equal(hub.data.items[0].categoryLabel, '📖 阅读摘录');
   assert.equal(hub.data.items[0].photos[0], '/modules/social/demo/buddy-photo-02.jpg');
-  assert.equal(hub.data.items[0].avatars[0].avatarUrl, '/modules/agent/demo/avatar-01.jpg');
+  assert.equal(hub.data.items[0].avatars[0].avatarUrl, '/assets/demo/avatar-01.jpg');
 });
 
 test('结伴详情页支持番茄专注计时完成带入与提交今日图文打卡', async () => {

@@ -6,7 +6,7 @@
     <!-- 1. 顶部场景封面与结伴概览 -->
     <view class="paper room-card">
       <view class="room-banner" wx:if="{{detail.displayCover}}">
-        <image class="room-banner-img" src="{{detail.displayCover}}" mode="aspectFill"/>
+        <cloud-image class="room-banner-img" src="{{detail.displayCover}}" mode="aspectFill"/>
         <text class="room-scene-pill">{{sceneBadge}}</text>
         <text class="room-team-pill">{{detail.signupCount}}/{{detail.capacity}} 人同行</text>
       </view>
@@ -22,7 +22,7 @@
         <view class="owner-row" data-uid="{{detail.userId}}" bindtap="onOpenUser">
           <view class="mini-face">
             <text>{{detail.ownerInitial}}</text>
-            <image wx:if="{{detail.displayOwnerAvatar}}" class="mini-face-img" src="{{detail.displayOwnerAvatar}}" mode="aspectFill"/>
+            <cloud-image wx:if="{{detail.displayOwnerAvatar}}" class="mini-face-img" src="{{detail.displayOwnerAvatar}}" mode="aspectFill"/>
           </view>
           <text class="owner-name">发起人：{{detail.ownerNickname || ('同学 ' + detail.userId)}}</text>
         </view>
@@ -102,7 +102,7 @@
             data-display="{{item.display}}"
             bindtap="onPickPresetPhoto"
           >
-            <image class="preset-img" src="{{item.display}}" mode="aspectFill"/>
+            <cloud-image class="preset-img" src="{{item.display}}" mode="aspectFill"/>
           </view>
           <view class="preset-upload" bindtap="onChooseAlbumPhoto">
             <image wx:if="{{localTempImage}}" class="preset-img" src="{{localTempImage}}" mode="aspectFill"/>
@@ -132,7 +132,7 @@
           <text class="leader-rank">#{{item.rank}}</text>
           <view class="mini-face">
             <text>{{item.initial}}</text>
-            <image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
+            <cloud-image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
           </view>
           <view class="leader-info">
             <view class="leader-name-row">
@@ -157,13 +157,13 @@
       <view wx:if="{{!detail.checkins || !detail.checkins.length}}" class="muted">还没有人晒出第一张打卡照片，快来开启第一条记录吧！</view>
       <view wx:else class="wall-list">
         <view wx:for="{{detail.checkins}}" wx:key="id" class="wall-card">
-          <image wx:if="{{item.displayImage}}" class="wall-photo" src="{{item.displayImage}}" mode="aspectFill" data-src="{{item.displayImage}}" bindtap="onPreviewPhoto" lazy-load/>
+          <cloud-image wx:if="{{item.displayImage}}" class="wall-photo" src="{{item.displayImage}}" mode="aspectFill" data-src="{{item.displayImage}}" bindtap="onPreviewPhoto"/>
           <view class="wall-body">
             <view class="wall-top">
               <view class="wall-author" data-uid="{{item.userId}}" bindtap="onOpenUser">
                 <view class="mini-face sm">
                   <text>{{item.initial}}</text>
-                  <image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
+                  <cloud-image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
                 </view>
                 <text class="wall-name">{{item.nickname}}</text>
               </view>
@@ -197,7 +197,7 @@
         <view class="wall-author" data-uid="{{item.userId}}" bindtap="onOpenUser">
           <view class="mini-face sm">
             <text>{{item.initial}}</text>
-            <image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
+            <cloud-image wx:if="{{item.displayAvatar}}" class="mini-face-img" src="{{item.displayAvatar}}" mode="aspectFill"/>
           </view>
           <text class="wall-name">{{item.nickname || ('同学 ' + item.userId)}}</text>
           <text class="muted-sm">{{item.timeText}}</text>

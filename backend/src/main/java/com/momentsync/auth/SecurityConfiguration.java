@@ -55,6 +55,10 @@ class SecurityConfiguration {
     private static final RequestMatcher CHAT_SOCKET = PathPatternRequestMatcher.withDefaults()
             .matcher(HttpMethod.GET, "/ws/chat");
 
+    private static final RequestMatcher PUBLIC_CLOUD_SCENERY = new OrRequestMatcher(
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/cloud-images/scenery/*"),
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/cloud-images/scenery-batch"));
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountAuthentication accounts,
                                             ObjectMapper json, UrlBasedCorsConfigurationSource cors)
@@ -77,6 +81,7 @@ class SecurityConfiguration {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/files/images/*", "/api/files/assets/*").permitAll()
+                        .requestMatchers(PUBLIC_CLOUD_SCENERY).permitAll()
                         .requestMatchers(HttpMethod.GET, "/uploads/scenery/**").permitAll()
                         .requestMatchers(LOGIN_ENDPOINTS).permitAll()
                         .requestMatchers(CHAT_SOCKET).permitAll()
@@ -87,7 +92,7 @@ class SecurityConfiguration {
                         .accessDeniedHandler((request, response, exception) ->
                                 writeError(response, json, 403, 40301, "没有操作权限")))
                 .oauth2ResourceServer(server -> server.authenticationEntryPoint(unauthorized)
-                        .bearerTokenResolver(request -> (LOGIN_ENDPOINTS.matches(request) || CHAT_SOCKET.matches(request)) ? null : bearerTokens.resolve(request))
+                        .bearerTokenResolver(request -> (LOGIN_ENDPOINTS.matches(request) || CHAT_SOCKET.matches(request) || PUBLIC_CLOUD_SCENERY.matches(request)) ? null : bearerTokens.resolve(request))
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(accounts::authenticate)))
                 .build();
     }

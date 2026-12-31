@@ -59,12 +59,118 @@ test('34 张校园图均解析到联调项目内的真实文件',t=>{
     assert.equal(data.readUInt16BE(0),0xffd8);
   } else assert.ok(data.equals(fs.readFileSync(path.join(root,'uploads/scenery',file))));
  }
- const realPhotos=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^(szu-real-|buddy-photo-)/.test(n));
- assert.ok(realPhotos.length>=112);
- for(const file of realPhotos) {
+ const buddyPhotos=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^buddy-photo-/.test(n));
+ assert.ok(buddyPhotos.length>=16);
+ for(const file of buddyPhotos) {
   const url=scenery.resolveAssetUrl('/uploads/scenery/'+file,'/api');
-  assert.ok(url.startsWith('/modules/post/demo/')||url.startsWith('/modules/social/demo/'));
+  assert.ok(url.startsWith('/modules/social/demo/'));
   assert.equal(fs.readFileSync(mini+url).readUInt16BE(0),0xffd8);
+ }
+ const avatars=fs.readdirSync(path.join(root,'uploads/scenery')).filter(n=>/^avatar-/.test(n));
+ assert.ok(avatars.length>=14);
+ for(const file of avatars) {
+  const url=scenery.resolveAssetUrl('/uploads/scenery/'+file,'/api');
+  assert.ok(url.startsWith('/assets/demo/'));
+  assert.equal(fs.readFileSync(mini+url).readUInt16BE(0),0xffd8);
+ }
+ // 主包与各分包严格控制在微信 2MB 限制以内，且禁止主包跨分包引用 /modules/agent/demo/
+ const subs=['modules/scenery/','modules/memory/','modules/agent/'];
+ const pkgBytes={MAIN:0,'modules/scenery/':0,'modules/memory/':0,'modules/agent/':0};
+ const walk=(dir)=>{
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+   const full=path.join(dir,entry.name);
+   if(entry.isDirectory()) walk(full);
+   else {
+    const rel=path.relative(mini,full).replace(/\\/g,'/');
+    const sub=subs.find(s=>rel.startsWith(s));
+    pkgBytes[sub||'MAIN']+=fs.statSync(full).size;
+   }
+  }
+ };
+ walk(mini);
+ for(const [pkg,bytes] of Object.entries(pkgBytes)){
+  assert.ok(bytes < 2*1024*1024, `${pkg} exceeds 2MB WeChat limit: ${bytes} bytes`);
+ }
+ assert.equal(fs.existsSync(path.join(mini,'modules/agent/demo')), false);
+});
+
+test('云端校园演示图走微批合并与本地磁盘永久缓存，私有图限并发且重试会清缓存', async () => {
+ const images = require('../services/cloud-images');
+ const disk = new Map();
+ const reqs = [];
+ const prevWx = global.wx;
+ const prevGetApp = global.getApp;
+ const prevGetCurrentPages = global.getCurrentPages;
+ let inFlight = 0;
+ let maxInFlight = 0;
+ global.wx = {
+  env: { USER_DATA_PATH: '/mock-user-data' },
+  getFileSystemManager() {
+   return {
+    accessSync(p) { if (!disk.has(p)) throw new Error('ENOENT'); },
+    writeFile({ filePath, data, success }) { disk.set(filePath, data); success && success(); },
+    unlink({ filePath, success }) { disk.delete(filePath); success && success(); },
+    readdirSync() { return []; }
+   };
+  }
+ };
+ global.getCurrentPages = () => [{ route: 'modules/post/pages/home/index' }];
+ const services = {
+  env: { mode: 'cloud', apiBaseUrl: '/api' },
+  auth: { isAuthenticated: () => true },
+  http: {
+   async request(opts) {
+    reqs.push(opts);
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    await new Promise(r => setTimeout(r, 15));
+    inFlight -= 1;
+    if (opts.path === '/cloud-images/scenery-batch') {
+     const items = {};
+     for (const n of opts.data.names) {
+      items[n] = { base64: Buffer.from('img-' + n).toString('base64'), ext: 'jpg' };
+     }
+     return { items, remaining: [] };
+    }
+    return { base64: Buffer.from('priv-' + opts.path).toString('base64'), more: false };
+   }
+  }
+ };
+ global.getApp = () => ({ globalData: { services } });
+ try {
+  // 1. 同屏 4 张非内置演示图自动合并成 1 次 scenery-batch 请求
+  const p = await Promise.all([
+   images.resolve('/uploads/scenery/szu-real-01.webp'),
+   images.resolve('/uploads/scenery/szu-real-02.webp'),
+   images.resolve('/uploads/scenery/spot-inner-01.webp'),
+   images.resolve('/uploads/scenery/demo-photo-01.webp')
+  ]);
+  assert.equal(p[0], '/mock-user-data/ms-scenery-szu-real-01.jpg');
+  assert.equal(reqs.filter(r => r.path === '/cloud-images/scenery-batch').length, 1);
+
+  // 2. 再次读取直接命中缓存，不再发任何请求
+  const before = reqs.length;
+  assert.equal(await images.resolve('/uploads/scenery/szu-real-01.webp'), '/mock-user-data/ms-scenery-szu-real-01.jpg');
+  assert.equal(reqs.length, before);
+
+  // 3. invalidate 后重新拉取
+  images.invalidate('/uploads/scenery/szu-real-01.webp');
+  assert.equal(await images.resolve('/uploads/scenery/szu-real-01.webp'), '/mock-user-data/ms-scenery-szu-real-01.jpg');
+  assert.equal(reqs.length, before + 1);
+
+  // 4. 8 张私有上传图并发下载被限制在 <= 4 路
+  const privJobs = [];
+  for (let i = 1; i <= 8; i += 1) {
+   const id = `00000000-0000-4000-8000-00000000000${i}.jpg`;
+   privJobs.push(images.resolve(`/api/files/images/${id}`, true));
+  }
+  await Promise.all(privJobs);
+  assert.ok(maxInFlight <= 4, `Expected max concurrency <= 4, got ${maxInFlight}`);
+ } finally {
+  images.clear();
+  global.wx = prevWx;
+  global.getApp = prevGetApp;
+  global.getCurrentPages = prevGetCurrentPages;
  }
 });
 test('轮询同步会话摘要，离开页面后停止，过期结果不覆盖通知列表',async()=>{

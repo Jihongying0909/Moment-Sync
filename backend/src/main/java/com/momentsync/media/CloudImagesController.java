@@ -6,7 +6,18 @@ import com.momentsync.web.ApiResponse;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -16,20 +27,42 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/cloud-images")
 public class CloudImagesController {
     private static final int PART = 480 * 1024;
+    private static final int BATCH_MAX_ITEMS = 16;
+    private static final int BATCH_MAX_BYTES = 340 * 1024;
+    private static final Pattern SCENERY_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\\.(?:webp|jpg|jpeg|png)$", Pattern.CASE_INSENSITIVE);
     private final ImageStorage storage;
     private final PublicImages visible;
     private final CurrentUserProvider users;
     private final MediaAssets assets;
+    private final Path sceneryRoot;
+    private final Path sceneryMiniRoot;
 
     CloudImagesController(ImageStorage storage, PublicImages visible, CurrentUserProvider users, MediaAssets assets) {
+        this(storage, visible, users, assets, "./uploads");
+    }
+
+    @Autowired
+    CloudImagesController(
+            ImageStorage storage,
+            PublicImages visible,
+            CurrentUserProvider users,
+            MediaAssets assets,
+            @Value("${moment.media.directory:./uploads}") String mediaDirectory) {
         this.storage = storage;
         this.visible = visible;
         this.users = users;
         this.assets = assets;
+        Path base = Path.of(mediaDirectory).toAbsolutePath().normalize();
+        this.sceneryRoot = base.resolve("scenery");
+        this.sceneryMiniRoot = base.resolve("scenery-mini");
     }
 
     public record Upload(String base64, String purpose) {}
     public record Chunk(String base64, boolean more) {}
+    public record SceneryChunk(String base64, boolean more, String ext) {}
+    public record SceneryBatchRequest(List<String> names) {}
+    public record SceneryItem(String base64, String ext) {}
+    public record SceneryBatchResponse(Map<String, SceneryItem> items, List<String> remaining) {}
 
     // One instance for this coursework environment. Bound the number, size and lifetime of partial uploads.
     private record Key(long owner, String uploadId) {}
@@ -120,6 +153,103 @@ public class CloudImagesController {
             stream.skipNBytes(start);
             byte[] data = stream.readNBytes(PART);
             return ApiResponse.success(new Chunk(Base64.getEncoder().encodeToString(data), start + data.length < size));
+        }
+    }
+
+    @GetMapping("/scenery/{name}")
+    public ApiResponse<SceneryChunk> readScenery(
+            @PathVariable String name,
+            @RequestParam(defaultValue = "0") int part) throws IOException {
+        if (part < 0 || part > ImageStorage.MAX_BYTES / PART) {
+            throw ApiException.invalid("无效的图片请求");
+        }
+        ResolvedScenery resolved = resolveSceneryFile(name);
+        long start = (long) part * PART;
+        long size = Files.size(resolved.file());
+        if (start >= size) {
+            throw ApiException.invalid("图片分段不存在");
+        }
+        try (var stream = Files.newInputStream(resolved.file())) {
+            stream.skipNBytes(start);
+            byte[] data = stream.readNBytes(PART);
+            return ApiResponse.success(new SceneryChunk(
+                    Base64.getEncoder().encodeToString(data),
+                    start + data.length < size,
+                    resolved.ext()));
+        }
+    }
+
+    @PostMapping("/scenery-batch")
+    public ApiResponse<SceneryBatchResponse> readSceneryBatch(@RequestBody SceneryBatchRequest body) throws IOException {
+        if (body == null || body.names() == null || body.names().isEmpty()) {
+            return ApiResponse.success(new SceneryBatchResponse(Map.of(), List.of()));
+        }
+        LinkedHashSet<String> unique = new LinkedHashSet<>();
+        for (String raw : body.names()) {
+            if (raw == null) continue;
+            String trimmed = raw.trim();
+            if (!trimmed.isEmpty()) {
+                unique.add(trimmed);
+                if (unique.size() >= BATCH_MAX_ITEMS) break;
+            }
+        }
+        Map<String, SceneryItem> items = new LinkedHashMap<>();
+        List<String> remaining = new ArrayList<>();
+        int totalBytes = 0;
+        for (String name : unique) {
+            ResolvedScenery resolved;
+            try {
+                resolved = resolveSceneryFile(name);
+            } catch (ApiException ignored) {
+                continue;
+            }
+            long size = Files.size(resolved.file());
+            if (size <= 0 || size > PART) {
+                remaining.add(name);
+                continue;
+            }
+            if (!items.isEmpty() && totalBytes + size > BATCH_MAX_BYTES) {
+                remaining.add(name);
+                continue;
+            }
+            byte[] bytes = Files.readAllBytes(resolved.file());
+            items.put(name, new SceneryItem(Base64.getEncoder().encodeToString(bytes), resolved.ext()));
+            totalBytes += bytes.length;
+        }
+        return ApiResponse.success(new SceneryBatchResponse(items, remaining));
+    }
+
+    private record ResolvedScenery(Path file, String ext) {}
+
+    private ResolvedScenery resolveSceneryFile(String name) {
+        if (name == null || !SCENERY_NAME.matcher(name).matches()) {
+            throw ApiException.invalid("无效的风物图片名");
+        }
+        int dot = name.lastIndexOf('.');
+        String stem = name.substring(0, dot);
+        String origExt = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        Path mini = safeRegularFile(sceneryMiniRoot, stem + ".jpg");
+        if (mini != null) {
+            return new ResolvedScenery(mini, "jpg");
+        }
+        Path orig = safeRegularFile(sceneryRoot, name);
+        if (orig != null) {
+            return new ResolvedScenery(orig, "jpeg".equals(origExt) ? "jpg" : origExt);
+        }
+        throw new ApiException(404, 40401, "风物图片不存在");
+    }
+
+    private static Path safeRegularFile(Path dir, String filename) {
+        Path candidate = dir.resolve(filename).normalize();
+        if (!candidate.startsWith(dir)) return null;
+        if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)) return null;
+        try {
+            Path realDir = dir.toRealPath();
+            Path realFile = candidate.toRealPath();
+            if (!realFile.startsWith(realDir)) return null;
+            return realFile;
+        } catch (IOException ex) {
+            return null;
         }
     }
 }
