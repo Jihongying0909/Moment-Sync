@@ -56,6 +56,7 @@ class RichDemoAutoLoader {
             if (!autoSeedEnabled) {
                 return;
             }
+            repairSignedAssetUrls();
             repairDuplicateSceneryMedia();
             long spotCount =
                     jdbc.sql("SELECT COUNT(*) FROM scenery_spot")
@@ -228,6 +229,40 @@ CREATE TABLE IF NOT EXISTS buddy_checkin (
                     Map.entry(18L, List.of("/uploads/scenery/spot-inner-24.webp", "/uploads/scenery/szu-real-74.webp", "/uploads/scenery/szu-real-07.webp")),
                     Map.entry(19L, List.of("/uploads/scenery/spot-inner-25.webp", "/uploads/scenery/szu-real-35.webp", "/uploads/scenery/szu-real-70.webp")),
                     Map.entry(20L, List.of("/uploads/scenery/spot-inner-26.webp", "/uploads/scenery/szu-real-10.webp", "/uploads/scenery/szu-real-83.webp")));
+
+    /**
+     * 幂等修复 BuddyController 早期未调用 MediaAssets.authorizeReference() 时，
+     * 将带临时票据的 /api/files/assets/<key>?ticket=... 误写入 post_media / buddy_checkin 的历史记录，
+     * 还原为 media_asset.source_url 以便票据校验通过。
+     */
+    private void repairSignedAssetUrls() {
+        int fixedPostMedia =
+                jdbc.sql(
+                                """
+                                UPDATE post_media pm
+                                JOIN media_asset ma
+                                  ON pm.media_url LIKE CONCAT('%/api/files/assets/', ma.asset_key, '?ticket=%')
+                                SET pm.media_url = ma.source_url
+                                WHERE pm.media_url LIKE '%/api/files/assets/%?ticket=%'
+                                """)
+                        .update();
+        int fixedCheckins =
+                jdbc.sql(
+                                """
+                                UPDATE buddy_checkin bc
+                                JOIN media_asset ma
+                                  ON bc.image_url LIKE CONCAT('%/api/files/assets/', ma.asset_key, '?ticket=%')
+                                SET bc.image_url = ma.source_url
+                                WHERE bc.image_url LIKE '%/api/files/assets/%?ticket=%'
+                                """)
+                        .update();
+        if (fixedPostMedia > 0 || fixedCheckins > 0) {
+            log.info(
+                    "Repaired signed asset URLs: post_media={}, buddy_checkin={}",
+                    fixedPostMedia,
+                    fixedCheckins);
+        }
+    }
 
     /**
      * 幂等修复早期 seed_rich_demo_cloud.sql 按 p.id 取模覆写导致的“同帖多图全变成同一张 /uploads/scenery/*”历史数据。
