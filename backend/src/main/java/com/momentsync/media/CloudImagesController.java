@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.*;
 public class CloudImagesController {
     private static final int PART = 480 * 1024;
     private static final int BATCH_MAX_ITEMS = 16;
-    private static final int BATCH_MAX_BYTES = 340 * 1024;
+    private static final int BATCH_MAX_BYTES = 580 * 1024;
     private static final Pattern SCENERY_NAME = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9_-]{0,80}\\.(?:webp|jpg|jpeg|png)$", Pattern.CASE_INSENSITIVE);
     private final ImageStorage storage;
     private final PublicImages visible;
@@ -159,11 +159,12 @@ public class CloudImagesController {
     @GetMapping("/scenery/{name}")
     public ApiResponse<SceneryChunk> readScenery(
             @PathVariable String name,
-            @RequestParam(defaultValue = "0") int part) throws IOException {
+            @RequestParam(defaultValue = "0") int part,
+            @RequestParam(defaultValue = "false") boolean hd) throws IOException {
         if (part < 0 || part > ImageStorage.MAX_BYTES / PART) {
             throw ApiException.invalid("无效的图片请求");
         }
-        ResolvedScenery resolved = resolveSceneryFile(name);
+        ResolvedScenery resolved = resolveSceneryFile(name, hd);
         long start = (long) part * PART;
         long size = Files.size(resolved.file());
         if (start >= size) {
@@ -222,12 +223,22 @@ public class CloudImagesController {
     private record ResolvedScenery(Path file, String ext) {}
 
     private ResolvedScenery resolveSceneryFile(String name) {
+        return resolveSceneryFile(name, false);
+    }
+
+    private ResolvedScenery resolveSceneryFile(String name, boolean hd) {
         if (name == null || !SCENERY_NAME.matcher(name).matches()) {
             throw ApiException.invalid("无效的风物图片名");
         }
         int dot = name.lastIndexOf('.');
         String stem = name.substring(0, dot);
         String origExt = name.substring(dot + 1).toLowerCase(Locale.ROOT);
+        if (hd) {
+            Path origFirst = safeRegularFile(sceneryRoot, name);
+            if (origFirst != null) {
+                return new ResolvedScenery(origFirst, "jpeg".equals(origExt) ? "jpg" : origExt);
+            }
+        }
         Path mini = safeRegularFile(sceneryMiniRoot, stem + ".jpg");
         if (mini != null) {
             return new ResolvedScenery(mini, "jpg");
