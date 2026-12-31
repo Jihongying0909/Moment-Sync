@@ -69,16 +69,20 @@ class CloudImagesControllerTest {
 
         CloudImagesController sceneryController = new CloudImagesController(storage, visible, user::get, assets, dir.toString());
 
-        var single = sceneryController.readScenery("szu-real-01.webp", 0).data();
+        var single = sceneryController.readScenery("szu-real-01.webp", 0, false).data();
         assertFalse(single.more());
         assertEquals("jpg", single.ext());
         assertArrayEquals(miniJpg, Base64.getDecoder().decode(single.base64()));
 
-        var fallback = sceneryController.readScenery("spot-inner-01.png", 0).data();
+        var hdSingle = sceneryController.readScenery("szu-real-01.webp", 0, true).data();
+        assertEquals("webp", hdSingle.ext());
+        assertArrayEquals(origWebp, Base64.getDecoder().decode(hdSingle.base64()));
+
+        var fallback = sceneryController.readScenery("spot-inner-01.png", 0, false).data();
         assertEquals("png", fallback.ext());
         assertArrayEquals(fallbackPng, Base64.getDecoder().decode(fallback.base64()));
 
-        assertThrows(ApiException.class, () -> sceneryController.readScenery("../secret.jpg", 0));
+        assertThrows(ApiException.class, () -> sceneryController.readScenery("../secret.jpg", 0, false));
 
         var batch = sceneryController.readSceneryBatch(
                 new CloudImagesController.SceneryBatchRequest(java.util.List.of("szu-real-01.webp", "spot-inner-01.png", "missing.webp"))

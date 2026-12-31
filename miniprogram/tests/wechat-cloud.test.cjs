@@ -158,14 +158,24 @@ test('云端校园演示图走微批合并与本地磁盘永久缓存，私有�
   assert.equal(await images.resolve('/uploads/scenery/szu-real-01.webp'), '/mock-user-data/ms-scenery-szu-real-01.jpg');
   assert.equal(reqs.length, before + 1);
 
-  // 4. 8 张私有上传图并发下载被限制在 <= 4 路
+  // 4. 8 张私有上传图并发下载被限制在 <= 6 路
   const privJobs = [];
   for (let i = 1; i <= 8; i += 1) {
    const id = `00000000-0000-4000-8000-00000000000${i}.jpg`;
    privJobs.push(images.resolve(`/api/files/images/${id}`, true));
   }
   await Promise.all(privJobs);
-  assert.ok(maxInFlight <= 4, `Expected max concurrency <= 4, got ${maxInFlight}`);
+  assert.ok(maxInFlight <= 6, `Expected max concurrency <= 6, got ${maxInFlight}`);
+
+  // 5. preview() 点击已缓存图片立刻复用缓存弹窗，不因同组未就绪图片卡死
+  let previewArgs = null;
+  global.wx.previewImage = (opts) => { previewArgs = opts; return Promise.resolve(); };
+  await images.preview({
+   current: '/uploads/scenery/szu-real-01.webp',
+   urls: ['/uploads/scenery/szu-real-01.webp', '/uploads/scenery/szu-real-02.webp']
+  });
+  assert.ok(previewArgs && previewArgs.current === '/mock-user-data/ms-scenery-szu-real-01.jpg');
+  assert.equal(previewArgs.urls.length, 2);
  } finally {
   images.clear();
   global.wx = prevWx;

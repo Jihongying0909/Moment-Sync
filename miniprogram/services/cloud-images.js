@@ -2,10 +2,11 @@
 const ref = /^(?:http:\/\/(?:127\.0\.0\.1|localhost):8080)?\/api\/files\/(images|assets)\/([0-9a-f-]{36}\.(?:jpg|png))(\?ticket=[A-Za-z0-9._-]+)?$/;
 const sceneryDemoRef = /^(?:https?:\/\/[^/]+)?\/uploads\/scenery\/([A-Za-z0-9][A-Za-z0-9_-]{0,80}\.(?:webp|jpg|jpeg|png))(?:[?#].*)?$/i;
 
-const MAX_CONCURRENT = 4;
+const MAX_CONCURRENT = 6;
 const PRIVATE_CACHE_LIMIT = 120;
-const BATCH_WINDOW_MS = 40;
+const BATCH_WINDOW_MS = 25;
 const BATCH_MAX_SIZE = 12;
+const PREVIEW_SIBLING_BUDGET_MS = 600;
 
 const files = new Map();
 const sceneryFiles = new Map();
@@ -330,11 +331,44 @@ function invalidate(url, preview = false) {
   }
 }
 
+function resolveFastForPreview(url) {
+  // 优先复用当前页已经下载到本地的缓存（包含列表 preview=true 缓存），实现点击 0ms 秒开
+  const app = typeof getApp === 'function' && getApp();
+  const services = app && app.globalData && app.globalData.services;
+  const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : [];
+  const page = pages[pages.length - 1];
+  const mapped = displayUrl(url, services && services.env, !!page && String(page.route).startsWith('modules/memory/'));
+  if (files.has(mapped)) return files.get(mapped);
+  if (files.has(mapped + '#feed-preview')) return files.get(mapped + '#feed-preview');
+  return resolve(url, false);
+}
+
 function preview(options) {
-  if (!options.urls.some(u => ref.test(u) || /^\/uploads\//.test(u))) return wx.previewImage(options);
-  const i = options.urls.indexOf(options.current);
-  return Promise.all(options.urls.map(u => resolve(u))).then(urls => wx.previewImage({ urls, current: urls[i] || urls[0] }))
-    .catch(() => wx.showToast({ title: '图片暂不可用，请刷新重试', icon: 'none' }));
+  const list = Array.isArray(options && options.urls) ? options.urls.filter(Boolean) : [];
+  if (!list.length) return Promise.resolve();
+  if (!list.some(u => ref.test(u) || /^\/uploads\//.test(u))) return wx.previewImage(options);
+  const currentIdx = Math.max(0, list.indexOf(options.current));
+  const currentUrl = list[currentIdx] || list[0];
+
+  // 先确保用户点击的那一张图立刻就绪；其余同组图最多等待 600ms，绝不因等待整组 9 图而卡死弹窗
+  const jobs = list.map(u => resolveFastForPreview(u).catch(() => ''));
+  const currentJob = jobs[currentIdx];
+
+  return currentJob.then(currentLocal => {
+    if (!currentLocal) throw Error('当前图片加载失败');
+    if (list.length === 1) {
+      return wx.previewImage({ urls: [currentLocal], current: currentLocal });
+    }
+    const boundedSiblings = jobs.map((job, idx) => idx === currentIdx
+      ? Promise.resolve(currentLocal)
+      : Promise.race([job, new Promise(r => setTimeout(() => r(''), PREVIEW_SIBLING_BUDGET_MS))])
+    );
+    return Promise.all(boundedSiblings).then(resolved => {
+      const ready = resolved.filter(Boolean);
+      const urls = ready.length ? ready : [currentLocal];
+      return wx.previewImage({ urls, current: currentLocal });
+    });
+  }).catch(() => wx.showToast({ title: '图片暂不可用，请刷新重试', icon: 'none' }));
 }
 
 module.exports = { encode, clear, resolve, invalidate, preview, displayUrl };
